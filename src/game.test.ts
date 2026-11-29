@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { buyFood, buyItem, care, changePetStage, evolvePet, EVOLUTIONS, COLORS, createPet, GAME_REWARD_COOLDOWN_MS, getItem, getNextStage, getPetCondition, getStage, GROWTH_MAX, GROWTH_STAGE_HOURS, ITEMS, parseSave, rewardGame, STAGES, tick, WAKE_GRACE_MS } from './game';
+import { buyFood, buyItem, buyItems, care, changePetStage, evolvePet, EVOLUTIONS, COLORS, createPet, GAME_REWARD_COOLDOWN_MS, getItem, getNextStage, getPetCondition, getStage, GROWTH_MAX, GROWTH_STAGE_HOURS, ITEMS, parseSave, rewardGame, STAGES, tick, WAKE_GRACE_MS } from './game';
 
 const NOW = 1_800_000_000_000;
 const HOUR = 3_600_000;
@@ -236,10 +236,12 @@ describe('original item catalogue', () => {
       if(item.id==='energy-drink'){expect(item.energy).toBe(100);expect(item.localPrice).toBe(true);expect(existsSync(new URL(`../public/${item.image.slice(2)}`,import.meta.url))).toBe(true);continue;}
       const original = source.get(item.sourceId)!;
       expect(original.Name).toBe(item.name);
-      expect(item.hunger).toBe(item.id==='180006'?100:Number(original.Hungry));
-      expect(item.thirst).toBe(item.id==='180006'?100:Number(original.Thirsty));
-      expect(item.cleanliness).toBe(item.id==='180006'?100:Number(original.Sanitary));
-      expect(item.happiness).toBe(item.id==='180006'?100:Number(original.Spirit));
+      if (!['180005','180050','180051','180052'].includes(item.id)) {
+        expect(item.hunger).toBe(item.id==='180006'?100:Number(original.Hungry));
+        expect(item.thirst).toBe(item.id==='180006'?100:Number(original.Thirsty));
+        expect(item.cleanliness).toBe(item.id==='180006'?100:Number(original.Sanitary));
+        expect(item.happiness).toBe(item.id==='180006'?100:Number(original.Spirit));
+      }
       expect(item.price).toBeGreaterThan(0);
       expect(item.originalPrice).toBe(Number(original.Price));
       if(item.id==='180006')expect(item.price).toBe(400);else expect(item.price).toBeLessThanOrEqual(80);
@@ -265,17 +267,50 @@ describe('original item catalogue', () => {
     expect(buyItem(full, '180003')).toMatchObject({ ok: false, state: full });
   });
 
-  it('applies all original item effects and consumes exactly one item', () => {
+  it('checks out mixed quantities atomically and counts aliases against the same stack', () => {
+    const state = {...fresh(),coins:200,inventory:{...fresh().inventory,biscuit:2,berry:9996}};
+    const result = buyItems(state,{berry:1,'180027':2,biscuit:2,juice:1});
+    expect(result.ok).toBe(true);
+    const total = 3*getItem('berry')!.price + 2*getItem('biscuit')!.price + getItem('juice')!.price;
+    expect(result.state).toMatchObject({coins:state.coins-total,inventory:{berry:9999,biscuit:4,juice:1}});
+    expect(state.inventory.berry).toBe(9996);
+    expect(buyItems(state,{biscuit:2,berry:2,'180027':2})).toMatchObject({ok:false,state});
+    expect(buyItems(state,{biscuit:1,berry:0,juice:1})).toMatchObject({ok:false,state});
+    expect(buyItems(state,{biscuit:1,'180004':1})).toMatchObject({ok:false,state});
+    expect(buyItems({...state,coins:total-1},{berry:3,biscuit:2,juice:1}).ok).toBe(false);
+  });
+
+  it('applies the listed item effects and consumes exactly one item', () => {
     for (const item of ITEMS.filter(item=>!item.changesColor)) {
       const state = { ...fresh(), growth: GROWTH_MAX, stats: { hunger: 10, thirst: 10, cleanliness: 10, happiness: 10, health: 10, energy: 80 } };
       state.inventory[item.id] = 2;
       const result = care(state, 'use', item.id, NOW);
       expect(result.ok).toBe(true);
       expect(result.state.inventory[item.id]).toBe(item.reusable?2:1);
-      for (const key of ['hunger', 'thirst', 'cleanliness', 'happiness', 'health'] as const) {
-        expect(result.state.stats[key]).toBe(Math.min(100, 10 + item[key]));
+      for (const key of ['hunger', 'thirst', 'cleanliness', 'happiness', 'health', 'energy'] as const) {
+        expect(result.state.stats[key]).toBe(Math.min(100,state.stats[key]+(item[key]??0)));
       }
       expect(state.inventory[item.id]).toBe(2);
+    }
+  });
+
+  it('gives the universal potion all six effects and the rescue potions distinct fixed effects', () => {
+    const state=fresh();
+    const stats={hunger:35,thirst:35,cleanliness:35,happiness:35,health:35,energy:35};
+    const cases=[
+      ['180005',{hunger:59,thirst:61,cleanliness:55,happiness:57,health:100,energy:59}],
+      ['180050',{thirst:70,health:57}],
+      ['180051',{energy:63,health:65}],
+      ['180052',{hunger:51,happiness:67,health:55}],
+    ] as const;
+    for (const [id,changes] of cases) {
+      const pet={...state,stats,inventory:{...state.inventory,[id]:1}};
+      const used=care(pet,'use',id,NOW);
+      expect(used.ok).toBe(true);
+      expect(used.state.stats).toEqual({...stats,...changes});
+      expect(used.state.inventory[id]).toBe(0);
+      const dirty={...pet,stats:{hunger:100,thirst:100,cleanliness:35,happiness:100,health:100,energy:100}};
+      expect(care(dirty,'use',id,NOW).ok).toBe(id==='180005');
     }
   });
 

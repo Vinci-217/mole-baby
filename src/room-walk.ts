@@ -1,7 +1,8 @@
 import {roomPetMaxScale, roomPetScale} from './room-pet-size'
 
 export interface RoomPoint {x:number;y:number}
-export interface RoomWalkArea {width:number;height:number;left:number;right:number;top:number;bottom:number}
+interface DockSpan {left:number;right:number}
+export interface RoomWalkArea {width:number;height:number;left:number;right:number;top:number;bottom:number;dock?:DockSpan&{bottom:number}}
 const clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(max,n))
 const WALK_STRIP_HEIGHT=44
 const ART_MARGIN=4
@@ -17,25 +18,28 @@ export function roomWalkArea(width:number,height:number,dockTop=height-145,petSc
 
 /** Reserve the complete movement silhouette before drawing any pose. Both
  * idle and walking use the same room scale, including in a short window. */
-export function roomWalkLayout(width:number,height:number,dockTop=height-145,requestedScale:number,headroom=0) {
+export function roomWalkLayout(width:number,height:number,dockTop=height-145,requestedScale:number,headroom=0,dockSpan?:DockSpan,restingHeadroom=headroom) {
  const captionClearance=Math.min(CAPTION_CLEARANCE,Math.max(18,dockTop-Math.ceil(.5*headroom)-ART_MARGIN-WALK_STRIP_HEIGHT))
- const floor=roomWalkArea(width,height,dockTop,1,captionClearance)
- const heightLimit=headroom>0?Math.max(.5,Math.floor((floor.bottom-WALK_STRIP_HEIGHT-ART_MARGIN)/headroom*100)/100):Infinity
+ const floorBottom=roomWalkArea(width,height,dockTop,1,captionClearance).bottom
+ const heightLimit=headroom>0?Math.max(.5,Math.floor((floorBottom-WALK_STRIP_HEIGHT-ART_MARGIN)/headroom*100)/100):Infinity
  const maxScale=Math.min(roomPetMaxScale(width),heightLimit)
  const scale=Math.min(roomPetScale(requestedScale),maxScale)
- const area=roomWalkArea(width,height,dockTop,scale,captionClearance)
- if(headroom>0)area.top=Math.max(area.top,Math.min(area.bottom-1,Math.ceil(scale*headroom)+ART_MARGIN))
- return {area,scale,maxScale}
-}
-/**
- * The image contains a wall and furniture above the walkable floor. Keep the
- * pointer, autonomous and keyboard movement use the same floor boundary.
- */
-export function roomWalkClickTop(area:RoomWalkArea):number {
- return area.top
+ const floor=roomWalkArea(width,height,dockTop,scale,captionClearance)
+ const walkTop=Math.min(floor.bottom-1,Math.ceil(scale*headroom)+ART_MARGIN)
+ floor.top=Math.max(floor.top,walkTop)
+ const area:RoomWalkArea={...floor,top:Math.min(walkTop,Math.ceil(scale*restingHeadroom)+ART_MARGIN)}
+ if(dockSpan){
+  // The lower corners remain usable when the dock only spans part of the room.
+  const inset=75*scale+16
+  area.bottom=Math.max(floor.bottom,height-CAPTION_CLEARANCE)
+  area.dock={left:dockSpan.left-inset,right:dockSpan.right+inset,bottom:floor.bottom}
+ }
+ return {area,floor,walkTop,scale,maxScale}
 }
 export function roomWalkTarget(point:RoomPoint,area:RoomWalkArea):RoomPoint {
- return {x:clamp(point.x,area.left,area.right),y:clamp(point.y,area.top,area.bottom)}
+ const x=clamp(point.x,area.left,area.right)
+ const bottom=area.dock&&x>=area.dock.left&&x<=area.dock.right?area.dock.bottom:area.bottom
+ return {x,y:clamp(point.y,area.top,bottom)}
 }
 /** Constant travel speed, normalized diagonal movement, no overshoot after a
  * slow frame. Suspension pauses travel instead of teleporting on return. */

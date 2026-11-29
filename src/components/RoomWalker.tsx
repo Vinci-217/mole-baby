@@ -3,7 +3,7 @@ import type {CSSProperties,KeyboardEvent,PointerEvent,ReactNode} from 'react'
 import type {Stage,Evolution} from '../game'
 import visibility from '../../electron/edge-visibility.json'
 import {ramForm} from '../original-actions'
-import {roomWalkLayout,roomWalkClickTop,roomWalkTarget,stepRoomWalk,type RoomPoint} from '../room-walk'
+import {roomWalkLayout,roomWalkTarget,stepRoomWalk,type RoomPoint} from '../room-walk'
 import {fitRoomDrawing,useNativeDrawingBounds} from '../original-viewport'
 import {MIDDLE_WALK_RISE} from '../frame-registration'
 import './RoomWalker.css'
@@ -17,12 +17,14 @@ export default function RoomWalker({stage,evolution,blocked:interactionBlocked,r
  const point=useRef<RoomPoint>({x:0,y:0}),positioned=useRef(false)
  const paintPosition=useRef<(point:RoomPoint)=>void>(()=>{})
  const drawing=useNativeDrawingBounds(root)
- const headroom=stage===2?MIDDLE_WALK_RISE*ROOM_PET_BASE.height:0
- const [{area,scale:effectiveScale,maxScale},setLayout]=useState(()=>roomWalkLayout(1000,750,undefined,scale,headroom))
+ const body=visibility.forms[ramForm(stage,evolution)].body
+ const restingHeadroom=(body[3]-body[1])*1.5
+ const headroom=Math.max(restingHeadroom,stage===2?MIDDLE_WALK_RISE*ROOM_PET_BASE.height:0)
+ const [{area,floor,walkTop,scale:effectiveScale,maxScale},setLayout]=useState(()=>roomWalkLayout(1000,750,undefined,scale,headroom,undefined,restingHeadroom))
  const [drawingArea,setDrawingArea]=useState({top:0,width:1000,height:750})
  const [target,setTarget]=useState<RoomPoint|null>(null),[walkAction,setWalkAction]=useState<string|null>(null)
  // Keep the original body baseline registered independently of the name label.
- const footOffset=ROOM_PET_BASE.nameOffset+(ROOM_PET_BASE.height-visibility.forms[ramForm(stage,evolution)].body[3]*1.5)*effectiveScale
+ const footOffset=ROOM_PET_BASE.nameOffset+(ROOM_PET_BASE.height-body[3]*1.5)*effectiveScale
  useLayoutEffect(()=>{
   const element=root.current;if(!element)return
   const room=element.parentElement;
@@ -34,15 +36,16 @@ export default function RoomWalker({stage,evolution,blocked:interactionBlocked,r
    const bottom=Math.min(dockRect?.top??box.bottom,footer?.getBoundingClientRect().top??box.bottom)-box.top;
    const width=Math.max(1,(tools?.getBoundingClientRect().left??box.right)-box.left);
    setDrawingArea({top,width,height:Math.max(1,bottom-top-28)});
-   const layout=roomWalkLayout(box.width,box.height,dockRect?dockRect.top-box.top:undefined,scale,headroom),next=layout.area
+   const dockSpan=dockRect?{left:dockRect.left-box.left,right:dockRect.right-box.left}:undefined
+   const layout=roomWalkLayout(box.width,box.height,dockRect?dockRect.top-box.top:undefined,scale,headroom,dockSpan,restingHeadroom),next=layout.area
    setLayout(layout)
-   point.current=roomWalkTarget(positioned.current?point.current:{x:box.width/2,y:next.bottom-25},next);positioned.current=true
+   point.current=roomWalkTarget(positioned.current?point.current:{x:box.width/2,y:layout.floor.bottom-25},next);positioned.current=true
    setTarget(t=>t?roomWalkTarget(t,next):null)
   }
   const observer=new ResizeObserver(measure);observer.observe(element)
   for(const chrome of [header,dock,tools,footer])if(chrome)observer.observe(chrome);
   measure();return()=>observer.disconnect()
- },[scale,headroom])
+ },[scale,headroom,restingHeadroom])
  useLayoutEffect(()=>{
   const element=petAnchor.current;if(!element)return
   const paint=(position:RoomPoint)=>{
@@ -75,7 +78,8 @@ export default function RoomWalker({stage,evolution,blocked:interactionBlocked,r
  useEffect(()=>{
   if(walkingBlocked||!target){setWalkAction(null);if(walkingBlocked)setTarget(null);onWalkingChange?.(false);return}
   const media=window.matchMedia('(prefers-reduced-motion: reduce)')
-  const direction=target.x<point.current.x?'walk-left':'walk-right'
+  // The middle form's hop needs more room above its feet than its idle pose.
+  const travelPose=Math.min(point.current.y,target.y)<walkTop?'still':target.x<point.current.x?'walk-left':'walk-right'
   let frame=0,last=0,started=false
   const finish=()=>{point.current=target;paintPosition.current(target);setWalkAction(null);setTarget(null)}
   const tick=(now:number)=>{
@@ -84,23 +88,23 @@ export default function RoomWalker({stage,evolution,blocked:interactionBlocked,r
    const result=stepRoomWalk(point.current,target,delta,stage>=3?105:125)
    if(result.finished){finish();return}
    point.current=result.point;paintPosition.current(result.point)
-   if(!started){started=true;setWalkAction(direction)}
+   if(!started){started=true;setWalkAction(travelPose)}
    frame=requestAnimationFrame(tick)
   }
   frame=requestAnimationFrame(tick)
   return()=>cancelAnimationFrame(frame)
- },[target,walkingBlocked,stage,onWalkingChange])
+ },[target,walkingBlocked,stage,walkTop,onWalkingChange])
  useEffect(()=>{
   if(!randomWalk||walkingBlocked||target||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   const timer=window.setInterval(()=>{
    if(document.hidden)return;
    onWalkingChange?.(true);
-   setTarget(roomWalkTarget({x:area.left+Math.random()*(area.right-area.left),y:area.top+Math.random()*(area.bottom-area.top)},area));
+   setTarget({x:floor.left+Math.random()*(floor.right-floor.left),y:floor.top+Math.random()*(floor.bottom-floor.top)});
   },10000+Math.random()*8000);
   return()=>window.clearInterval(timer);
- },[randomWalk,walkingBlocked,target,stage,area,onWalkingChange]);
- const go=(next:RoomPoint,manual=false)=>{
-  if(blocked||(!furnitureSeat&&manual&&next.y<roomWalkClickTop(area)))return
+ },[randomWalk,walkingBlocked,target,stage,floor,onWalkingChange]);
+ const go=(next:RoomPoint)=>{
+  if(blocked)return
   onWalkingChange?.(true)
   if(furnitureSeat)onDismount?.()
   setTarget(roomWalkTarget(next,area))
@@ -113,13 +117,13 @@ export default function RoomWalker({stage,evolution,blocked:interactionBlocked,r
    // underneath it before treating the point as a floor destination.
    const furniture=document.elementsFromPoint(detail.clientX,detail.clientY).map(node=>node.closest<HTMLButtonElement>('[data-room-interactive="true"]')).find(Boolean)
    if(furniture){furniture.click();return}
-   go({x:detail.clientX-box.left,y:detail.clientY-box.top},true)
+   go({x:detail.clientX-box.left,y:detail.clientY-box.top})
   }
   element.addEventListener('room-walk-redirect',redirect);return()=>element.removeEventListener('room-walk-redirect',redirect)
  },[area,blocked,furnitureSeat,onDismount,onWalkingChange])
  const down=(e:PointerEvent<HTMLButtonElement>)=>{
-  if(e.button!==0)return
-  const box=root.current?.getBoundingClientRect();if(box)go({x:e.clientX-box.left,y:e.clientY-box.top},true)
+  if(e.button!==0||!e.isPrimary)return
+  const box=root.current?.getBoundingClientRect();if(box)go({x:e.clientX-box.left,y:e.clientY-box.top})
  }
  const key=(e:KeyboardEvent<HTMLButtonElement>)=>{
   const delta=({ArrowLeft:[-50,0],ArrowRight:[50,0],ArrowUp:[0,-30],ArrowDown:[0,30]} as Record<string,number[]>)[e.key]
@@ -128,8 +132,7 @@ export default function RoomWalker({stage,evolution,blocked:interactionBlocked,r
  const motion=walkingBlocked?null:walkAction
  return <div ref={root} className={`room-walker ${motion?'is-moving':''} ${sizing?'is-sizing':''}`} data-stage={stage} data-moving={Boolean(motion)} data-pet-scale={effectiveScale}
   style={{'--room-pet-width':`${ROOM_PET_BASE.width*effectiveScale}px`,'--room-pet-height':`${ROOM_PET_BASE.height*effectiveScale}px`,'--room-pet-foot-offset':`${footOffset}px`} as CSSProperties}>
-  <button className="room-walk-surface" aria-label="小屋地面，点击让拉姆走过去" disabled={blocked} onPointerDown={down} onKeyDown={key}
-  style={furnitureSeat?{left:0,top:0,width:area.width,height:area.height}:{left:area.left,top:roomWalkClickTop(area),width:area.right-area.left,height:area.bottom-roomWalkClickTop(area)}}/>
+  <button className="room-walk-surface" aria-label="小屋地面，点击让拉姆走过去" disabled={blocked} onPointerDown={down} onKeyDown={key}/>
   {!walkingBlocked&&target&&<span className="room-walk-target" aria-hidden="true" style={{left:target.x,top:target.y}}/>}
   <div ref={petAnchor} className="room-pet-position">{children(motion)}{sizing&&onScale&&onSizeFinish&&<RoomPetSizeEditor scale={effectiveScale} maxScale={maxScale} onChange={onScale}/>}</div>
   {sizing&&onScale&&onSizeFinish&&<RoomPetSizeActions scale={effectiveScale} onDefault={()=>onScale(1)} onFinish={onSizeFinish}/>}

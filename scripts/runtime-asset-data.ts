@@ -1,17 +1,34 @@
 import type {Plugin} from 'vite';
 import type {BookPageFrame,BookPageLayouts} from '../src/reading-page-layout';
 
-type BookLayouts=Record<string,{frames:BookPageFrame[]}>;
+type ExportedControl=BookPageFrame['controls'][number]&{path?:string};
+type BookLayouts=Record<string,{frames:(Omit<BookPageFrame,'controls'|'purchases'>&{controls:ExportedControl[]})[]}>;
 const pageControls=new Set(['pre_btn','next_btn','close_btn']);
 
-/** The runtime needs paper geometry and navigation hit boxes from the export. */
+// Indexed by the original petBookView.swf btnmc/__idN_/btn_1 symbols.
+const handbookItems=[
+ '180064','180060','180055',
+ '180047','180020',
+ '180022','180049','180014',
+ '180002','180001','180008',
+ '180003','180005','180009','180024',
+ '180004','180023','180097','180115',
+];
+
+/** Retain the paper bounds and interactive button bounds from the export. */
 export function packReadingGeometry(layouts:BookLayouts):BookPageLayouts {
  const unique=new Map<string,number>(),frames:BookPageFrame[]=[];
  const books=Object.fromEntries(Object.entries(layouts).map(([id,layout])=>[id,
   layout.frames.map(({rect,viewRect,controls})=>{
    const close=controls.find(control=>/close/i.test(control.name));
-   const frame={rect,viewRect,controls:controls.filter(control=>pageControls.has(control.name)||control===close)
+   const purchases=id==='supplies'?controls.flatMap(({path,rect})=>{
+    const index=path?.match(/^btnmc\/__id(\d+)_\/btn_1$/)?.[1];
+    const itemId=index===undefined?undefined:handbookItems[Number(index)];
+    return itemId?[{itemId,rect}]:[];
+   }):[];
+   const frame:BookPageFrame={rect,viewRect,controls:controls.filter(control=>pageControls.has(control.name)||control===close)
     .map(({name,rect})=>({name,rect}))};
+   if(purchases.length)frame.purchases=purchases;
    const key=JSON.stringify(frame),existing=unique.get(key);
    if(existing!==undefined)return existing;
    const index=frames.push(frame)-1;

@@ -85,7 +85,7 @@ for row in latest:
  catalog.append(dict(id=key,title=row['title'],description=row['description'],source=row['source'],pages=pages,cover=cover_url))
  sources.append(dict(id=key,path=row['source'],**{k:v for k,v in receipt.items()if k not in ['source']},frames=len(pages),pages=checksums))
  layouts[key]=json.loads((folder/'layout.json').read_text())
-source_doc.update(sources=sources,artwork='原客户端 SWF 的派生静态书页与原插图；原 SWF 不改写，新增书页的文字排版适配见各来源回执。',adaptation='家具书脊、书架分页、书页角点击区与进度为本地适配；书页在内存中恢复原 Flash 正文软换行及自动换行，征文集另适配正文字号和段落宽度。原购买与账号按钮仅为历史画面。')
+source_doc.update(sources=sources,artwork='原客户端 SWF 的派生静态书页与原插图；原 SWF 不改写，新增书页的文字排版适配见各来源回执。',adaptation='家具书脊、书架分页、书页角点击区与进度为本地适配；书页在内存中恢复原 Flash 正文软换行及自动换行，征文集另适配正文字号和段落宽度。《拉姆手册》的购买按钮接入本地商城与背包，其余账号和交易画面保留历史内容。')
 for filename,value in [('catalog.json',catalog),('source.json',source_doc),('layout.json',layouts)]:
  temporary=OUT/(filename+'.tmp');temporary.write_text(json.dumps(value,ensure_ascii=False,indent=2)+'\n');temporary.replace(OUT/filename)
 (ROOT/'src/reading-book-page-counts.json').write_text(json.dumps({book['id']:len(book['pages']) for book in catalog},indent=2)+'\n')

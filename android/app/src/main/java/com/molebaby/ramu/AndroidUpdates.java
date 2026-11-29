@@ -101,10 +101,29 @@ final class AndroidUpdates {
         JSONObject index=new JSONObject(new String(data,java.nio.charset.StandardCharsets.UTF_8));if(!resource.getString("revision").equals(index.getString("revision"))||!resource.getString("sha256").equals(index.getJSONObject("pack").getString("sha256"))||resource.getLong("size")!=index.getJSONObject("pack").getLong("size"))throw new IOException("素材索引与包不匹配");if(!Objects.equals(host.resources.rendererHash,index.optString("rendererHash")))throw new IOException("素材需要不同的程序版本，请先更新 APK。");return index;
     }
     static Set<String> signers(PackageInfo info)throws Exception{android.content.pm.Signature[] signatures;if(Build.VERSION.SDK_INT>=28){if(info.signingInfo==null)throw new IOException("APK 缺少签名");signatures=info.signingInfo.getApkContentsSigners();}else signatures=info.signatures;if(signatures==null||signatures.length==0)throw new IOException("APK 缺少签名");Set<String> result=new HashSet<>();for(android.content.pm.Signature signature:signatures)result.add(SafeFiles.hex(MessageDigest.getInstance("SHA-256").digest(signature.toByteArray())));return result;}
+    @SuppressWarnings("deprecation")
+    static PackageInfo readSignedArchive(PackageManager pm, File file) {
+        // Early Android 13 only collects and verifies archive certificates when
+        // GET_SIGNATURES is set. Also request the current signers on API 28+.
+        int flags = PackageManager.GET_SIGNATURES;
+        if (Build.VERSION.SDK_INT >= 28) flags |= PackageManager.GET_SIGNING_CERTIFICATES;
+        return pm.getPackageArchiveInfo(file.getPath(), flags);
+    }
     private void verifyApk(File file,JSONObject selected,int expectedCode)throws Exception{
-        PackageManager pm=host.context.getPackageManager();int flags=Build.VERSION.SDK_INT>=28?PackageManager.GET_SIGNING_CERTIFICATES:PackageManager.GET_SIGNATURES;
-        PackageInfo target=pm.getPackageArchiveInfo(file.getPath(),flags),current=pm.getPackageInfo(host.context.getPackageName(),flags);
-        if(target==null||!host.context.getPackageName().equals(target.packageName)||(Build.VERSION.SDK_INT>=28?target.getLongVersionCode():target.versionCode)!=expectedCode||expectedCode<=BuildConfig.VERSION_CODE||!signers(current).equals(signers(target))||!signers(target).contains(selected.getString("signerSha256")))throw new IOException("APK 包名、版本或签名不匹配；已阻止安装");
+        PackageManager pm = host.context.getPackageManager();
+        String packageName = host.context.getPackageName();
+        PackageInfo target = readSignedArchive(pm, file);
+        if (target == null || !packageName.equals(target.packageName)
+                || (Build.VERSION.SDK_INT >= 28 ? target.getLongVersionCode() : target.versionCode) != expectedCode
+                || expectedCode <= BuildConfig.VERSION_CODE) {
+            throw new IOException("APK 包名、版本或签名不匹配；已阻止安装");
+        }
+        int flags = Build.VERSION.SDK_INT >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
+        Set<String> targetSigners = signers(target);
+        if (!targetSigners.equals(signers(pm.getPackageInfo(packageName, flags)))
+                || !targetSigners.contains(selected.getString("signerSha256"))) {
+            throw new IOException("APK 包名、版本或签名不匹配；已阻止安装");
+        }
     }
     synchronized void install(){if(working||verified==null||manifest==null||artifact==null)return;if(busy)throw new IllegalStateException("请先结束当前小游戏或互动，再更新。");
         if(kind.equals("apk")&&!host.context.getPackageManager().canRequestPackageInstalls()){host.openPermission("install");patch("message","允许安装此来源后，回来再次点击确认安装。");return;}

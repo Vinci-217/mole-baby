@@ -5,7 +5,7 @@ require.extensions['.ts']=(module,file)=>module._compile(ts.transpileModule(fs.r
 const root=path.resolve(__dirname,'..'),{ITEMS}=require('../src/catalog.ts'),{ALL_OUTFITS}=require('../src/wardrobe.ts'),{FURNITURE}=require('../src/room-furnishings.ts');
 const game=require('../src/game.ts'),economy=require('../src/economy.ts'),status=require('../src/pet-status.ts'),{DAILY_BEANS}=require('../src/daily-check-in.ts'),{JOB_PAY,JOB_MS,COURSES}=require('../src/pet-school.ts');
 const labels={food:'食物',drink:'饮品',clean:'清洁',medicine:'药水',toy:'玩具'},fields=status.STATUS_FIELDS;
-const effects=item=>fields.filter(([key])=>(item[key]??0)>0).map(([key,label])=>`${label}+${item[key]}`).join('、')||(item.changesColor?'永久换色':'免费动作');
+const effects=item=>fields.filter(([key])=>(item[key]??0)>0).map(([key,label])=>`${label}+${item[key]??0}`).join('、')||(item.changesColor?'永久换色':'免费动作');
 const table=(headers,rows)=>[headers,'---|'.repeat(headers.split('|').length-1)+'---',...rows].join('\n');
 let coins=`# 摩尔豆数值\n\n本文件记录本地预览的现行规则，正式发布仍以发布版本为准。由 \`node scripts/write-balance-docs.cjs\` 根据代码生成。用户确认规则：十字架 400 豆，普通用品 10～80 豆，可购买衣服和家具统一 80 豆，餐厅每秒 1 豆。\n\n## 收入\n\n`;
 coins+=table('来源 | 数值 | 条件',[
@@ -18,7 +18,7 @@ coins+=table('来源 | 数值 | 条件',[
 ]);
 coins+='\n\n小游戏适用于接果子、翻翻乐、拍拍乐、采果、拼图和寻宝。暂停和后台时间不计入奖励；0 分、中途退出不领奖。不设每日收益递减。每局使用独立局号，最近 80 个已结算局号保存到原存档；重复局号不重复发奖，任意两次领取还须间隔至少 10 秒。\n\n';
 coins+=table('有效时长 | 5 分 | 8 分 | 10 分',[10,15,20,30,45,60].map(seconds=>`${seconds} 秒 | ${economy.gameBeans(5,seconds*1000)} | ${economy.gameBeans(8,seconds*1000)} | ${economy.gameBeans(10,seconds*1000)}`));
-coins+='\n\n## 随机奖品\n\n每个有效局额外从当前可获得的奖池里随机发一件：\n\n- 用品：当前阶段可用的食物、饮品、清洁品和药水，包含全能十字架；每种堆叠上限 9999。免费玩耍道具已可直接使用，不重复作为无效库存发放。\n- 服装：尚未拥有的普通衣橱装扮，直接解锁到衣橱；种子可以收藏，长大后才能穿。魔法法杖仍由魔法课结业获得。\n- 家具：尚未解锁的家具，直接解锁到仓库；不会自动摆放，不修改原有布局。留言板和证书按已有赠送/课程规则获得。\n\n所有剩余候选条目等概率；已拥有的服装、家具和满堆叠用品会跳过。全部奖池条目都不可获得时只发摩尔豆。领奖不会自动换装。\n\n## 消费\n\n普通照料用品按“饱食＋水分＋清洁＋心情＋健康＋精力”的标注恢复量之和定价：\n\n`价格 = clamp(ceil(总恢复量 / 10) × 5, 10, 80)`。固定换色药水 80 豆，全能十字架固定 400 豆，自调色药水免费制作，免费玩具直接使用。恢复效果保持原设定，价格适配不修改本地原 XML 或 SWF。\n\n';
+coins+='\n\n## 随机奖品\n\n每个有效局额外从当前可获得的奖池里随机发一件：\n\n- 用品：当前阶段可用的食物、饮品、清洁品和药水，包含全能十字架；每种堆叠上限 9999。免费玩耍道具已可直接使用，不重复作为无效库存发放。\n- 服装：尚未拥有的普通衣橱装扮，直接解锁到衣橱；种子可以收藏，长大后才能穿。魔法法杖仍由魔法课结业获得。\n- 家具：尚未解锁的家具，直接解锁到仓库；不会自动摆放，不修改原有布局。留言板和证书按已有赠送/课程规则获得。\n\n所有剩余候选条目等概率；已拥有的服装、家具和满堆叠用品会跳过。全部奖池条目都不可获得时只发摩尔豆。领奖不会自动换装。\n\n## 消费\n\n普通照料用品按“饱食＋水分＋清洁＋心情＋健康＋精力”的标注恢复量之和定价：\n\n`价格 = clamp(ceil(总恢复量 / 10) × 5, 10, 80)`。水萤、炎火和金沙救治药水各 25 豆，固定换色药水 80 豆，全能十字架固定 400 豆，自调色药水免费制作，免费玩具直接使用。药水的固定恢复效果为桌宠设定，原 XML 和 SWF 继续作为来源记录。\n\n';
 coins+=table('用品（ID） | 分类 | 价格/豆 | 恢复效果',ITEMS.map(i=>`${i.name}（${i.id}） | ${labels[i.category]} | ${i.price} | ${effects(i)}`));
 coins+='\n\n所有可购买衣服、家具统一 80 豆，不划分大小或稀有度档位。解锁同种家具后，重复摆放、缩放和移动免费，最多同时摆放 200 件。留言板已免费赠送，结业证书及法杖继续按课程规则获得。\n\n';
 coins+=table('衣服（ID） | 标价/豆 | 获得方式',ALL_OUTFITS.map(o=>`${o.name}（${o.id}） | ${o.price} | ${o.id==='star-wand'?'魔法课结业奖励，不出售':'购买或游戏奖品'}`));
@@ -38,7 +38,7 @@ stats+=table('行为 | 饱食 | 水分 | 清洁 | 心情 | 健康 | 精力',[
  '普通阅读、免费原版动作、魔法展示、外出 | — | — | — | — | — | —',
 ]);
 stats+='\n\n表中“—”表示没有额外的瞬时增减，期间仍按清醒/睡眠自然变化。小游戏奖品与摩尔豆不额外增加成长。旧版有限餐厅班次完成时心情 +5；当前连续在线打工仅在开始时扣 2 精力，不是每秒或每分钟扣。\n\n## 用品恢复表\n\n';
-stats+=table('用品（ID） | 饱食 | 水分 | 清洁 | 心情 | 健康 | 精力 | 备注',ITEMS.map(i=>`${i.name}（${i.id}） | ${i.hunger} | ${i.thirst} | ${i.cleanliness} | ${i.happiness} | ${i.health} | ${i.energy??0} | ${i.id==='180006'?'全部立即恢复到100':i.changesColor?'永久换色，数值与成长保留':i.category==='toy'?'免费动作，不消耗旧库存':`最低阶段：${game.STAGES[i.minStage].name}`}`));
+stats+=table('用品（ID） | 饱食 | 水分 | 清洁 | 心情 | 健康 | 精力 | 备注',ITEMS.map(i=>`${i.name}（${i.id}） | ${fields.map(([key])=>i[key]??0).join(' | ')} | ${i.id==='180006'?'全部立即恢复到100':i.changesColor?'永久换色，数值与成长保留':i.category==='toy'?'免费动作，不消耗旧库存':`最低阶段：${game.STAGES[i.minStage].name}`}`));
 stats+='\n\n自调色药水不改变状态值，只改变颜色；颜色保存在原存档中。种子不能穿衣服，中奖衣服可以先保留在衣橱；切回种子会收好装扮，收藏不会删除。\n\n## 活动门槛\n\n';
 for(const [label,rules] of [['上课',status.ACTIVITY_REQUIREMENTS],['餐厅打工',status.RESTAURANT_REQUIREMENTS],['自主小日常与外出',status.PLAY_REQUIREMENTS]])stats+=`- ${label}：${rules.map(r=>`${fields.find(([key])=>key===r.key)[1]}${r.exclusive?'>':'≥'}${r.minimum}`).join('、')}。\n`;
 stats+='- 直接一起玩球：精力至少 12；睡眠时先叫醒。\n- 小游戏：上课、工作或睡眠期间不能开始；接果子须长成初级。0 分不结算，不扣本局结算消耗。\n\n## 成长、记录与动画\n\n';

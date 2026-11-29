@@ -34,7 +34,7 @@ async function main(){
    await page.getByRole('button',{name:'布置小屋',exact:true}).click();await expect(card(page)).toBeVisible();
    await card(page).getByRole('button',{name:'放进小屋',exact:true}).click();await page.locator('.room-side-tools').getByRole('button',{name:'完成布置',exact:true}).click();
    await expect(shelf(page).getByRole('button',{name:'书架上一页',exact:true})).toBeDisabled();
-   let turns=0,checkedShelfPage=-1;
+   let turns=0,checkedShelfPage=-1,handbookSpent=0;
    for(const [index,book]of books.entries()){
     const shelfPage=Math.floor(index/booksPerPage);
     if(shelfPage!==checkedShelfPage){
@@ -75,12 +75,21 @@ async function main(){
      await expect.poll(()=>spine.evaluate(element=>getComputedStyle(element).boxShadow)).not.toBe(initial);
     }
     if(width<650)await bookButton.tap();else await bookButton.click();
-    if(book.id==='supplies')await page.getByRole('button',{name:'查看原版书页',exact:true}).click();
     await ready(page,book,0);
     assert.equal(await page.locator('.reading-original-book header,.reading-original-book footer,.reading-original-book select').count(),0);
     await expect(page.getByRole('button',{name:'上一页',exact:true})).toBeDisabled();
     const last=width===1360?book.pages.length-1:Math.min(book.pages.length-1,2);
-    for(let at=1;at<=last;at++){await corner(page,book.id,'next');await ready(page,book,at);turns++}
+    for(let at=1;at<=last;at++){
+     await corner(page,book.id,'next');await ready(page,book,at);turns++;
+     if(book.id==='supplies'&&at===1){
+      const buy=page.getByRole('button',{name:'购买泡泡桃汁浴，15摩尔豆',exact:true});
+      if(width<650)await buy.tap();else await buy.click();
+      await expect(page.locator('.reading-purchase-receipt')).toContainText('泡泡桃汁浴已放进背包');
+      await expect(page.locator('.reading-original-book')).toHaveAttribute('data-page','1');
+      const purchased=await stored(page);assert.equal(purchased.inventory['180064'],1);assert.equal(purchased.coins,old.coins-15);
+      handbookSpent=15;
+     }
+    }
     if(width===1360)await expect(page.getByRole('button',{name:'下一页',exact:true})).toBeDisabled();
     if(book.id==='rescue'||book.id==='ram-world'||book.id==='library-angelguidebook'||book.id==='library-naturalnessbook'){
      if(width===1360&&book.pages.length>2){await page.keyboard.press('Home');for(let at=last;at>1;at--){await page.keyboard.press('ArrowLeft');await ready(page,book,at-1)}}
@@ -89,7 +98,6 @@ async function main(){
     const at=Number(await page.locator('.reading-original-book').getAttribute('data-page'));
     if(at>0){await corner(page,book.id,'previous');await ready(page,book,at-1)}
     await page.getByRole('button',{name:'合上书本',exact:true}).click();await expect(page.locator('.reading-original-book')).toHaveCount(0);
-    if(book.id==='supplies')await page.getByRole('dialog',{name:'拉姆手册',exact:true}).getByRole('button',{name:'关闭面板',exact:true}).click();
     await expect(shelf(page).locator('.room-shelf-pages')).toHaveAttribute('aria-label',`书架第 ${shelfPage+1} 页，共 ${count} 页`);
     if(index%10===9)console.log(JSON.stringify({width,booksChecked:index+1,turns}));
    }
@@ -105,7 +113,7 @@ async function main(){
    await expect(shelves.nth(1).locator('.room-shelf-pages')).toHaveAttribute('aria-label',`书架第 1 页，共 ${count} 页`);
    await goToShelfPage(page,0);await expect(shelves.nth(1).locator('.room-shelf-pages')).toHaveAttribute('aria-label',`书架第 1 页，共 ${count} 页`);
    await shelf(page).getByRole('button',{name:'书架下一页',exact:true}).click();await expect(shelves.nth(1).locator('.room-shelf-pages')).toHaveAttribute('aria-label',`书架第 1 页，共 ${count} 页`);
-   const saved=await stored(page);assert.equal(saved.createdAt,old.createdAt);assert.equal(saved.coins,old.coins);assert.equal(saved.inventory.biscuit,old.inventory.biscuit);assert.deepEqual(saved.room.placed[0],old.room.placed[0]);assert.deepEqual(saved.room.owned,old.room.owned);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+   const saved=await stored(page);assert.equal(saved.createdAt,old.createdAt);assert.equal(saved.coins,old.coins-handbookSpent);assert.equal(saved.inventory.biscuit,old.inventory.biscuit);assert.deepEqual(saved.room.placed[0],old.room.placed[0]);assert.deepEqual(saved.room.owned,old.room.owned);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
    if(width===1360){await page.goto(origin);await page.getByTestId('desktop-character').waitFor();await enterHome(page);await expect(shelf(page).locator('.room-shelf-pages')).toHaveAttribute('aria-label',`书架第 2 页，共 ${count} 页`)}
    report.rooms.push({width,allBooksReachable:true,readerTurns:turns,allPagesTurned:width===1360,independentShelfPages:true,pagesAndBookmarksSurviveReload:true,firstAndLastShelfBoundaries:true,existingPetAndFurniturePreserved:true,noOverflow:true});await context.close();page=null;
   }

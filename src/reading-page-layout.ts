@@ -6,6 +6,7 @@ export interface BookPageFrame {
  rect:BookRect;
  viewRect?:BookRect;
  controls:{name:string;rect:BookRect}[];
+ purchases?:{itemId:string;rect:BookRect}[];
 }
 export interface BookPageLayouts {books:Record<string,number[]>;frames:BookPageFrame[]}
 const layouts=originalLayouts as unknown as BookPageLayouts;
@@ -28,7 +29,9 @@ export function readingPageLayout(book:RamBook,page:number){
   return position(right>left&&bottom>top?[left,top,right-left,bottom-top]:otherwise);
  }
  return {width,height,image:position(frame.rect),
+  purchases:frame.purchases?.map(({itemId,rect})=>({itemId,style:position(rect)}))??[],
   previous:frame.viewRect?{left:0,top:'68%',width:'19%',height:'32%'}:hit('pre_btn',fallback('left')),
-  next:frame.viewRect?{right:0,top:'68%',width:'19%',height:'32%'}:hit('next_btn',fallback('right')),
+  // Keep the handbook's page-turn corner clear of purchase buttons.
+  next:frame.viewRect?{right:0,top:'68%',width:frame.purchases?.length?'7.5%':'19%',height:'32%'}:hit('next_btn',fallback('right')),
   close:hit('close_btn',fallback(page===book.pages.length-1?'left':'right',true))};
 }

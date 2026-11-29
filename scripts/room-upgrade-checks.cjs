@@ -24,9 +24,11 @@ async function verifyRoomUpgrade(page){
   // Native room restoration can still be resizing on Windows. Wait for the
   // actual target to settle, and dispatch relative to it instead of an old
   // client rectangle captured while the compact window was expanding.
-  await floor.click({trial:true,position:{x:30,y:20}});
+  const floorSize=await floor.boundingBox();
+  const firstTarget={x:Math.round(floorSize.width*.23),y:Math.round(floorSize.height*.40)};
+  await floor.click({trial:true,position:firstTarget});
   await floor.evaluate(element=>element.addEventListener('pointerdown',e=>{window.__roomWalkClick={x:e.clientX,y:e.clientY}},{once:true}));
-  const initial=Number(await position.getAttribute('data-x'));await floor.click({position:{x:30,y:20}});await expect(walker).toHaveAttribute('data-moving','true');
+  const initial=Number(await position.getAttribute('data-x'));await floor.click({position:firstTarget});await expect(walker).toHaveAttribute('data-moving','true');
   const box=await floor.boundingBox(),destination=await page.evaluate(()=>window.__roomWalkClick),scene=await page.locator('.cottage-scene').boundingBox();
   await expect.poll(async()=>Number(await position.getAttribute('data-x'))).toBeLessThan(initial);
   const during=Number(await position.getAttribute('data-x'));assert.ok(during<initial&&during>destination.x-scene.x,'Travel must be visible before arrival');
@@ -38,11 +40,14 @@ async function verifyRoomUpgrade(page){
    for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++)if(pixels[(y*c.width+x)*4+3]>80)bottom=y+1;
    const rect=c.getBoundingClientRect();return rect.top+bottom/c.height*rect.height;
   });assert.ok(Math.abs(feet-destination.y)<5,`Visible feet ${feet} must meet ground target ${destination.y}`);
-  const settled=await position.getAttribute('data-x');await page.mouse.click(scene.x+scene.width*.8,scene.y+scene.height*.3);await page.waitForTimeout(120);assert.equal(await position.getAttribute('data-x'),settled,'Wall clicks must not move the pet');
+  await page.mouse.click(scene.x+scene.width*.8,scene.y+scene.height*.3);
+  await expect.poll(async()=>Number(await position.getAttribute('data-y'))).toBeLessThan(scene.height*.35);
+  await expect(walker).toHaveAttribute('data-moving','false',{timeout:10000});
   await floor.focus();await page.keyboard.press('ArrowRight');await expect(walker).toHaveAttribute('data-moving','true');await expect(walker).toHaveAttribute('data-moving','false',{timeout:4000});
-  await page.mouse.click(box.x+box.width-20,box.y+20);await expect(walker).toHaveAttribute('data-moving','true');
+  await page.mouse.click(box.x+box.width*.45,box.y+box.height*.40);await expect(walker).toHaveAttribute('data-moving','true');
   const pet=await page.locator('.scene-character').boundingBox();await page.mouse.click(pet.x+pet.width/2,pet.y+pet.height/2);await expect(walker).toHaveAttribute('data-moving','false');await expect(floor).toBeDisabled();await expect(floor).toBeEnabled({timeout:5000});
-  await page.emulateMedia({reducedMotion:'reduce'});await page.mouse.click(box.x+box.width-20,box.y+20);await expect.poll(()=>position.getAttribute('data-x')).not.toBe(settled);await expect(walker).toHaveAttribute('data-moving','false');await page.emulateMedia({reducedMotion:'no-preference'});
+  const settled=await position.getAttribute('data-x');
+  await page.emulateMedia({reducedMotion:'reduce'});await page.mouse.click(box.x+box.width*.35,box.y+box.height*.44);await expect.poll(()=>position.getAttribute('data-x')).not.toBe(settled);await expect(walker).toHaveAttribute('data-moving','false');await page.emulateMedia({reducedMotion:'no-preference'});
   const swing=page.locator('.room-placed-item[data-furniture="original-160206"]');
   await swing.press('Enter');
   const swingFrame=swing.locator('canvas.room-furniture-frame');
@@ -77,7 +82,7 @@ async function verifyRoomUpgrade(page){
   await page.clock.install({time:new Date(await page.evaluate(()=>Date.now()))});clock=true;await require('./smoke-storage.cjs').reloadStoredFixture(page);await enterHome(page);await roomTab(page,'学院');await language.getByRole('button',{name:'上这一课',exact:true}).click();await page.clock.fastForward(180150);
   await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('ramu-house-save-v1')).education?.lessons.language)).toBe(1);
   await page.reload();await enterHome(page);await roomTab(page,'学院');await expect(language.getByRole('button',{name:'展示本领',exact:true})).toBeEnabled();await expect(language.getByRole('button',{name:'上这一课',exact:true})).toHaveCount(0);
-  console.log('PASS room upgrade: smooth floor travel, wall exclusion, keyboard, touch interruption, reduced motion; room re-entry restarts music, background playback stays continuous, ordinary clicks do not reset; one language lesson and old-save graduation persist');
+  console.log('PASS room upgrade: smooth room travel, upper-room taps, keyboard, touch interruption, reduced motion; room re-entry restarts music, background playback stays continuous, ordinary clicks do not reset; one language lesson and old-save graduation persist');
  }catch(error){failed=true;console.error('Room upgrade error:',error);console.error('Room geometry:',await page.evaluate(()=>({width:innerWidth,height:innerHeight,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,click:window.__roomWalkClick,position:document.querySelector('.room-pet-position')?.dataset,floor:document.querySelector('.room-walk-surface')?.getBoundingClientRect().toJSON(),blocked:document.querySelector('.room-walk-surface')?.disabled})));throw error;}finally{
   console.log('Room upgrade: restoring native clock');if(clock){await page.clock.resume();await page.clock.setSystemTime(new Date())}console.log('Room upgrade: clock resumed');await page.emulateMedia({reducedMotion:'no-preference'});
   console.log('Room upgrade: restoring fixture');await page.evaluate(s=>{localStorage.clear();for(const[k,v]of Object.entries(s))localStorage.setItem(k,v)},snapshot);await require('./smoke-storage.cjs').reloadStoredFixture(page);await page.getByTestId('desktop-character').waitFor().catch(error=>{if(!failed)throw error});

@@ -1,6 +1,7 @@
 package com.molebaby.ramu;
 
 import android.content.*;
+import android.content.pm.PackageManager;
 import android.os.*;
 import android.webkit.WebView;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -63,6 +64,15 @@ public final class AndroidSmokeTest {
         context().startActivity(new Intent().setClassName(instrumentation.getContext().getPackageName(),RotationFixtureActivity.class.getName())
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("landscape",landscape));
         waitFor(()->(device.getDisplayWidth()>device.getDisplayHeight())==landscape,15000,"The foreground test app must actually rotate the physical display");
+    }
+    @Test public void readsTheVerifiedSignersOfAnApkArchive() throws Exception {
+        Context app = context();
+        PackageManager pm = app.getPackageManager();
+        var archive = AndroidUpdates.readSignedArchive(pm, new File(app.getApplicationInfo().sourceDir));
+        assertNotNull(archive);
+        assertEquals(app.getPackageName(), archive.packageName);
+        int flags = Build.VERSION.SDK_INT >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
+        assertEquals(AndroidUpdates.signers(pm.getPackageInfo(app.getPackageName(), flags)), AndroidUpdates.signers(archive));
     }
     @Test public void adoptionCareOverlayAndRecoveryKeepOnePet()throws Exception{
         shell("appops set "+context().getPackageName()+" SYSTEM_ALERT_WINDOW allow");

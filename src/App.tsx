@@ -22,7 +22,7 @@ import {elementEffectRect} from './element-playback';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Maximize, Minimize, Scaling, CalendarCheck, Check } from 'lucide-react';
 import type { CSSProperties, FormEvent, ReactNode, SetStateAction } from 'react';
-import { COLORS, STAGES, EVOLUTIONS, MAX_SAVE_LENGTH, legacyUnlockedGrowth, configureGrowth, buyItem, care, createPet, getItem, getPetCondition, getStage, normalizeSavedPet, rewardGame, tick } from './game';
+import { COLORS, STAGES, EVOLUTIONS, MAX_SAVE_LENGTH, legacyUnlockedGrowth, configureGrowth, buyItems, care, createPet, getItem, getPetCondition, getStage, normalizeSavedPet, rewardGame, tick } from './game';
 import type { Action, GameState, PetColor, GrowthSelection } from './game';
 import Ram from './components/Ram';
 import DesktopCompanion from './components/DesktopCompanion';
@@ -96,13 +96,13 @@ import {roomFurnitureAction,type RoomFurniturePlayback} from './room-furniture-a
 
 const SAVE_KEY = PET_SAVE_KEY;
 const PREFS_KEY = 'ramu-house-preferences-v2';
-type Panel = CompanionPanel | 'shop' | 'games' | 'growth' | 'settings' | 'decor' | 'wardrobe' | 'memories' | 'school' | 'bookshelf' | 'handbook' | 'music-box' | null;
+type Panel = CompanionPanel | 'shop' | 'games' | 'growth' | 'settings' | 'decor' | 'wardrobe' | 'memories' | 'school' | 'bookshelf' | 'music-box' | null;
 type GameKind = 'fruit' | 'memory' | 'treasure' | ExtraGame | 'color-mixer' | 'restaurant';
 const GAME_LABELS: Record<GameKind, string> = {restaurant:'拉姆餐厅','color-mixer':'拉姆换色游戏', fruit:'拉姆接果子',memory:'口袋翻翻乐',rhythm:'拉姆拍拍乐',orchard:'草地采果',puzzle:'小屋拼拼乐',treasure:'小屋寻宝' };
 type Preferences = { roomPetScale:number; roomWander:boolean; gameSound:boolean; sound: boolean; soundVolume: number; lively: boolean; randomMagic:boolean; idleIntervalSeconds: number; outings: boolean; reminders: boolean; reminderMinutes: number; reminderSound: boolean; timerDirection:TimerDirection; presence: boolean; presenceMinutes: number };
 type Result = { state: GameState; message: string; ok: boolean };
 interface FocusStudy { petId:number; activity:StudyActivity; next:StudyActivity; shot:number; passage:number; played:number }
-const titles = { bookshelf:'我的拉姆书架',handbook:'拉姆手册','music-box':'音乐盒',notes:'小屋留言板',status:'我的拉姆',food:'拉姆的背包',play:'一起玩耍',shop:'拉姆用品商店',games:'小屋游戏',growth:'一起长大',memories:'回忆',settings:'小屋设置',decor:'布置小屋',wardrobe:'拉姆小衣橱',school:'拉姆学院' };
+const titles = { bookshelf:'我的拉姆书架','music-box':'音乐盒',notes:'小屋留言板',status:'我的拉姆',food:'拉姆的背包',play:'一起玩耍',shop:'拉姆用品商店',games:'小屋游戏',growth:'一起长大',memories:'回忆',settings:'小屋设置',decor:'布置小屋',wardrobe:'拉姆小衣橱',school:'拉姆学院' };
 function readSave() {
  try {
   const raw=localStorage.getItem(SAVE_KEY);if(!raw||raw.length>MAX_SAVE_LENGTH)return null;
@@ -521,7 +521,7 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
   function openShelf(book?:RamBookId){
     const selected=book??petRef.current?.reading?.lastBook??RAM_HANDBOOK_ID;
     setShelfBook(selected);
-    setPanel(selected===RAM_HANDBOOK_ID?'handbook':'bookshelf');
+    setPanel('bookshelf');
   }
   function activateFurniture(piece:Placement){
     const {id}=piece;
@@ -549,7 +549,7 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
     setFurniturePlayback(run=>run?.serial===serial?null:run);
   }
   function updateShelfPage(key:string,page:number){const saved=petRef.current;if(!saved)return;const next=changeReadingShelfPage(saved,key,page);petRef.current=next;setPet(next)}
-  function closeOriginalBook(){setPanel(shelfBook===RAM_HANDBOOK_ID?'handbook':null)}
+  function closeOriginalBook(){setPanel(null)}
   function updateReading(reading:ReadingProgress){const saved=petRef.current;if(!saved)return;const next={...saved,reading};petRef.current=next;setPet(next)}
   function startPastime(kind:Pastime,announce=true,sequence=Math.floor(Math.random()*12)){
     const saved=petRef.current;if(!saved)return;
@@ -819,7 +819,29 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
     setMemory(m=>m?recordEvent(m,{kind:'rename',detail:`你给我起了新名字：${value}。`}):m);
     speak(`记住啦，我叫${value}，还是一直陪着你的我。`);
   }
-  function buy(id: string) { if (floating) { notify('到小屋商店挑选用品吧。'); return; } if (petRef.current) apply(buyItem(petRef.current, id), 'buy', `你为我买了${getItem(id)?.name ?? '用品'}。`); }
+  function buy(quantities: Readonly<Record<string, number>>) {
+    return purchase(quantities, 'shop').ok;
+  }
+  function buyFromHandbook(id: string) {
+    const result = purchase({[id]: 1}, 'handbook');
+    return result.ok ? `${getItem(id)!.name}已放进背包。` : result.message;
+  }
+  function purchase(quantities: Readonly<Record<string, number>>, source: 'shop' | 'handbook') {
+    if (floating) {
+      const message = '到小屋商店挑选用品吧。';
+      notify(message);
+      return {ok: false, message};
+    }
+    const saved = petRef.current;
+    if (!saved) return {ok: false, message: '先领养一只拉姆吧。'};
+    const lines = Object.entries(quantities);
+    const [id, quantity] = lines[0] ?? [];
+    const detail = lines.length === 1 ? `你为我买了${getItem(id)?.name ?? '用品'}${quantity > 1 ? ` × ${quantity}` : ''}。`
+      : `你为我一起买了 ${lines.length} 种用品。`;
+    const result = buyItems(saved, quantities, source);
+    apply(result, 'buy', detail);
+    return result;
+  }
   function adopt(e: FormEvent) { e.preventDefault(); if (!name.trim()) return; importSequence.current++;setSaveFeedback(null);const adopted = placeFurniture(createPet(name.trim().slice(0, 12), color),MUSIC_BOX_ID,MUSIC_BOX_HOME_POSITION.x,MUSIC_BOX_HOME_POSITION.y); awaitingAdoption.current = false; setWaitingForReopen(false); setPet(adopted); setMemory(recordEvent(createMemory(adopted), { kind: 'adoption', detail: '你把我接回了家，我们开始一起生活。' })); if (!startInRoom&&!window.desktop&&!webEdition) setPreview(true); speak('从今天起，我就是你的小拉姆啦。请多关照！', 10000); }
   function beginWorkViewSwitch(targetMode:boolean){
     if(window.mobile&&petRef.current?.activity?.kind==='restaurant'){workPresence.current.beginViewSwitch(targetMode);workHeartbeat.current=Date.now()}
@@ -1047,6 +1069,10 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
   const roomBalance=<span className="coin-sign room-balance" aria-label={`${current.coins} 摩尔豆`} title="摩尔豆">
     <img src="./assets/original/room-icons/mole-bean.png" alt="" draggable={false}/>{current.coins.toLocaleString()}
   </span>;
+  const roomFullscreenButton=<button className="room-icon-button" aria-label={roomScreen.fullscreen?'退出小屋全屏':'全屏查看小屋'}
+    title={roomScreen.fullscreen?'退出全屏':'全屏查看'} aria-pressed={roomScreen.fullscreen} disabled={roomScreen.busy} onClick={()=>void roomScreen.toggle()}>
+    {roomScreen.fullscreen?<Minimize aria-hidden="true"/>:<Maximize aria-hidden="true"/>}
+  </button>;
 
   return <div className={`classic-app ramu-v6 ${roomScreen.fullscreen?'is-room-fullscreen':''}`}>
     {pet&&panel!=='settings'&&!reset&&<div className="save-operation-receipt"><SaveOperationFeedback feedback={saveFeedback} onDismiss={()=>setSaveFeedback(null)}/></div>}
@@ -1059,13 +1085,11 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
       <div className="cottage-top">
         <div className="classic-logo"><img src="./icons/ramu.png" alt="两叶拉姆"/><span>{panel==='decor'?'布置小屋':'拉姆'}</span></div>
         {pet && (panel==='decor' ? <div className="scene-top-actions">
+          {roomFullscreenButton}
           {roomBalance}
         </div> : <div className="scene-top-actions">
           <div className="scene-top-scroll">
-            <button className="room-icon-button" aria-label={roomScreen.fullscreen?'退出小屋全屏':'全屏查看小屋'} title={roomScreen.fullscreen?'退出全屏':'全屏查看'}
-              aria-pressed={roomScreen.fullscreen} disabled={roomScreen.busy} onClick={()=>void roomScreen.toggle()}>
-              {roomScreen.fullscreen?<Minimize aria-hidden="true"/>:<Maximize aria-hidden="true"/>}
-            </button>
+            {roomFullscreenButton}
             <button className="room-icon-button room-check-in" disabled={checkedInToday(current)} onClick={checkIn} aria-label={checkedInToday(current)?"今日已签到":"每日签到领取1000摩尔豆"}
               title={checkedInToday(current)?"今日已签到":"签到领取 1000 摩尔豆"}>
               <CalendarCheck aria-hidden="true"/>
@@ -1129,7 +1153,7 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
       {adoptionStep === 'name' && <button type="button" className="adoption-back" onClick={() => setAdoptionStep('color')}>重新选颜色</button>}
       <p className="adoption-note">从一颗种子慢慢养大。赠送 1000 摩尔豆，用品到小屋挑选。</p>{webEdition&&<WebAppHelp compact/>}<details className="adoption-save-help"><summary>以前养过拉姆？检查存档或导入备份</summary><SaveManager onImport={importSave} feedback={saveFeedback} onFeedback={setSaveFeedback}/></details>
     </form></section></div>}
-    {panel && panel!=='decor' && panel!=='notes' && panel!=='bookshelf' && panel!=='handbook' && panel!=='music-box' && pet && <GameDialog title={titles[panel]} wide={['shop','growth','games','settings','wardrobe','status','food','memories','school'].includes(panel)} onClose={() => setPanel(null)}>
+    {panel && panel!=='decor' && panel!=='notes' && panel!=='bookshelf' && panel!=='music-box' && pet && <GameDialog title={titles[panel]} wide={['shop','growth','games','settings','wardrobe','status','food','memories','school'].includes(panel)} onClose={() => setPanel(null)}>
       <nav className="paper-tabs" aria-label="小屋页面">{(['status','food','shop','wardrobe','games','growth','school','memories','settings'] as const).map(p => <button key={p} onClick={() => setPanel(p)} className={panel === p ? 'active' : ''}>{({status:'状态',food:'背包',shop:'商店',games:'游戏',growth:'成长',memories:'回忆',decor:'布置',wardrobe:'衣橱',school:'学院',settings:'设置'})[p]}</button>)}</nav>
       {toast && toast !== bubble && <p className="panel-feedback" role="status">{toast}</p>}
       {panel === 'shop' && <DeferredView><ShopBook key={shopCategory} pet={current} onBuy={buy} initialCategory={shopCategory}/></DeferredView>}
@@ -1157,11 +1181,7 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
     </GameDialog>}
     {panel==='notes'&&pet&&<MessageBoard pet={current} onChange={updateNotes} onClose={()=>setPanel(null)}/>}
     {panel==='music-box'&&musicBoxPlaced&&<GameDialog title={titles[panel]} onClose={()=>setPanel(null)}><RoomMusicBox media={roomMedia} webEdition={webEdition}/></GameDialog>}
-    {panel==='handbook'&&pet&&<GameDialog title={titles[panel]} wide onClose={()=>setPanel(null)}>
-      {toast && toast!==bubble && <p className="panel-feedback" role="status">{toast}</p>}
-      <DeferredView><ShopBook pet={current} onBuy={buy} onReadOriginal={()=>setPanel('bookshelf')}/></DeferredView>
-    </GameDialog>}
-    {panel==='bookshelf'&&pet&&<DeferredView onClose={closeOriginalBook}><OriginalReadingBook key={current.createdAt} progress={current.reading} initialBook={shelfBook} onProgress={updateReading} onClose={closeOriginalBook} onDownloadBooks={openBookSettings}/></DeferredView>}
+    {panel==='bookshelf'&&pet&&<DeferredView onClose={closeOriginalBook}><OriginalReadingBook key={current.createdAt} progress={current.reading} initialBook={shelfBook} onProgress={updateReading} onClose={closeOriginalBook} onDownloadBooks={openBookSettings} onPurchase={buyFromHandbook} coins={current.coins}/></DeferredView>}
     {reset && pet && <GameDialog title="和拉姆说再见？" onClose={() => setReset(false)}><div className="farewell-confirm"><div><Ram costume={current.wearing} color={current.color} stage={stage} evolution={current.evolution}/></div><h3>送别 {current.name}</h3><p>这会删除它的成长、物品和本机回忆。重新打开后，可以领养一颗新的种子。</p><SaveOperationFeedback feedback={saveFeedback}/><div className="confirm-buttons"><button className="game-button" onClick={()=>void exportSave()}>先导出存档</button><button className="game-button" onClick={() => void abandonPet()}>确认送别</button></div></div></GameDialog>}
     {gameOverlay}
   </div>;

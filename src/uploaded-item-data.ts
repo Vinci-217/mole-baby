@@ -156,12 +156,12 @@ export const UPLOADED_ITEMS:PetItem[]=[
     "originalPrice": 50,
     "localPrice": false,
     "hunger": 0,
-    "thirst": 0,
-    "cleanliness": 50,
+    "thirst": 35,
+    "cleanliness": 0,
     "happiness": 0,
-    "health": 0,
+    "health": 22,
     "minStage": 0,
-    "description": "原版用品及对应完整动作。"
+    "description": "水分+35，健康+22。"
   },
   {
     "id": "180051",
@@ -175,11 +175,12 @@ export const UPLOADED_ITEMS:PetItem[]=[
     "localPrice": false,
     "hunger": 0,
     "thirst": 0,
-    "cleanliness": 50,
+    "cleanliness": 0,
     "happiness": 0,
-    "health": 0,
+    "health": 30,
+    "energy": 28,
     "minStage": 0,
-    "description": "原版用品及对应完整动作。"
+    "description": "健康+30，精力+28。"
   },
   {
     "id": "180052",
@@ -191,13 +192,13 @@ export const UPLOADED_ITEMS:PetItem[]=[
     "price": 50,
     "originalPrice": 50,
     "localPrice": false,
-    "hunger": 0,
+    "hunger": 16,
     "thirst": 0,
-    "cleanliness": 50,
-    "happiness": 0,
-    "health": 0,
+    "cleanliness": 0,
+    "happiness": 32,
+    "health": 20,
     "minStage": 0,
-    "description": "原版用品及对应完整动作。"
+    "description": "饱食+16，心情+32，健康+20。"
   },
   {
     "id": "180053",

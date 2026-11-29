@@ -1,4 +1,12 @@
 .cottage-scene.time-scene{background-image:none;overflow:hidden}
+.time-scene > .cottage-top { position: relative; z-index: 80; pointer-events: none; }
+.time-scene > .cottage-top button,
+.time-scene > .cottage-top .room-balance { pointer-events: auto; }
+.time-scene > .room-side-tools { pointer-events: none; }
+.time-scene > .room-side-tools > button { pointer-events: auto; }
+.time-scene > .classic-footer { pointer-events: none; }
+.is-room-fullscreen .time-scene > .classic-footer:empty,
+.time-scene.is-decorating > .classic-footer:empty { display: none; }
 .time-scene-art{position:absolute;inset:0;z-index:-3;overflow:hidden;pointer-events:none;container-type:size;background:#a5dbe9}
 .time-scene-image{display:block;width:100%;height:100%;object-fit:cover;transition:filter 1.4s ease}
 .time-scene-sheet{position:absolute;left:50%;top:50%;width:max(200cqw,320cqh);height:max(125cqw,200cqh);max-width:none;transform:translate(var(--scene-x),var(--scene-y));object-fit:fill}

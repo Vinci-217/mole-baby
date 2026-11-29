@@ -15,7 +15,7 @@ import type {PetOuting} from './pet-pastimes';
 import {normalizeEducation,normalizeActivity,settleActivity,cancelActivity} from './pet-school';
 import type {Education,PetActivity} from './pet-school';
 import {normalizeRoom} from './room-furnishings';
-import {NEED_RATES,HEALTH_RECOVERY_PER_HOUR,HEALTH_LOSS_PER_HOUR,TIRED_ENERGY} from './pet-status';
+import {NEED_RATES,HEALTH_RECOVERY_PER_HOUR,HEALTH_LOSS_PER_HOUR,TIRED_ENERGY,STATUS_FIELDS} from './pet-status';
 import type {RoomFurnishings} from './room-furnishings';
 import {normalizeReadingProgress,type ReadingProgress} from './reading-progress';
 export { ITEMS, getItem, CATEGORY_LABELS } from './catalog';
@@ -122,7 +122,7 @@ const OFFLINE_CAP_MS = 24 * 60 * 60 * 1000;
 export const REST_ENERGY = 20;
 export const WAKE_ENERGY = 85;
 export const WAKE_GRACE_MS = 15 * 60 * 1000;
-const MAX_INVENTORY = 9_999;
+export const MAX_INVENTORY = 9_999;
 const MAX_COINS = 1_000_000_000;
 
 const clamp = (value: number, max = 100): number => Math.min(max, Math.max(0, value));
@@ -339,14 +339,15 @@ export function care(state: GameState, action: Action, foodId?: string, now = Da
       if (current.color === item.changesColor) return {state:current,ok:false,message:'已经是这个颜色啦，药水先收好。'};
       return {state:{...current,color:item.changesColor,inventory:{...current.inventory,[item.id]:current.inventory[item.id]-1}},ok:true,message:`咕嘟～换成${petColorName(item.changesColor)}啦，还是陪着你的我。`};
     }
-    const keys = ['hunger', 'thirst', 'cleanliness', 'happiness', 'health', 'energy'] as const;
-    if (!keys.some(key => (item[key]??0) > 0 && stats[key] < 100)) {
+    if (!STATUS_FIELDS.some(([key]) => (item[key]??0) > 0 && stats[key] < 100)) {
       const message = item.category === 'food' ? '肚子饱饱的，留着等会儿再吃吧。'
         : item.category === 'drink' ? '已经喝饱啦，饮品先留在背包里。'
           : item.category === 'clean' ? '已经洗得香喷喷啦，清洁用品先收好。' : '身体很健康，药水先留着吧。';
       return { state: current, message, ok: false };
     }
-    for (const key of keys) stats[key] = clamp(stats[key] + (item[key]??0));
+    for (const [key] of STATUS_FIELDS) {
+      stats[key] = clamp(stats[key] + (item[key] ?? 0));
+    }
     return {
       state: { ...current, stats,...(restorative?{sleeping:false,sleepUntil:0,awakeUntil:now+WAKE_GRACE_MS}:{}), inventory: { ...current.inventory, [item.id]: current.inventory[item.id] - 1 } },
       message: item.category === 'clean' ? `${item.name}的泡泡香香的，洗干净啦！`
@@ -367,20 +368,41 @@ export function care(state: GameState, action: Action, foodId?: string, now = Da
   return { state: { ...current, stats }, message: '小球来啦，和你一起玩一会儿真开心。', ok: true };
 }
 
-export function buyItem(state: GameState, itemId: string): CareResult {
-  const item = getItem(itemId);
-  if (!item) return { state, message: '商店里暂时没有这种用品。', ok: false };
-  if (customPotionColor(item.id)) return { state, message: '这种药水只能在拉姆换色游戏里自己调制。', ok: false };
-  if (state.coins < item.price) return { state, message: '摩尔豆不够啦，玩一局小游戏赚一些吧。', ok: false };
-  const count = state.inventory[item.id] ?? 0;
-  if(item.category==='toy')return {state,ok:false,message:'玩具可以在一起玩耍里免费使用。'};
-  if(item.reusable&&count>0)return {state,ok:false,message:'这件玩具已经在背包里，可以反复使用。'};
-  if (count >= MAX_INVENTORY) return { state, message: '这种用品已经装满背包啦。', ok: false };
+export function buyItems(state: GameState, quantities: Readonly<Record<string, number>>, source: 'shop' | 'handbook' = 'shop'): CareResult {
+  const order = Object.entries(quantities);
+  if (order.length === 0) return { state, message: '先选几件用品吧。', ok: false };
+  const inventory = { ...state.inventory };
+  let total = 0;
+  let units = 0;
+  for (const [id, quantity] of order) {
+    const item = getItem(id);
+    if (!item) return { state, message: '商店里暂时没有这种用品。', ok: false };
+    if (customPotionColor(item.id)) return { state, message: '这种药水只能在拉姆换色游戏里自己调制。', ok: false };
+    if (item.category === 'toy') {
+      if (source !== 'handbook' || (item.id !== '180004' && item.id !== '180023')) {
+        return { state, message: '玩具可以在一起玩耍里免费使用。', ok: false };
+      }
+      if (inventory[item.id]) return { state, message: `${item.name}已经在背包里啦。`, ok: false };
+    }
+    if (!Number.isSafeInteger(quantity) || quantity < 1) return { state, message: '购买数量无效。', ok: false };
+    const count = (inventory[item.id] ?? 0) + quantity;
+    if (count > MAX_INVENTORY || (item.reusable && count > 1)) {
+      return { state, message: `${item.name}在背包里放不下这么多。`, ok: false };
+    }
+    total += item.price * quantity;
+    units += quantity;
+    inventory[item.id] = count;
+  }
+  if (state.coins < total) return { state, message: '摩尔豆不够啦，玩一局小游戏赚一些吧。', ok: false };
   return {
-    state: { ...state, coins: state.coins - item.price, inventory: { ...state.inventory, [item.id]: count + 1 } },
-    message: `收好啦，${item.name} × 1！`,
+    state: { ...state, coins: state.coins - total, inventory },
+    message: order.length === 1 ? `收好啦，${getItem(order[0][0])!.name} × ${units}！` : `收好啦，共买了 ${units} 份用品！`,
     ok: true,
   };
+}
+
+export function buyItem(state: GameState, itemId: string): CareResult {
+  return buyItems(state, { [itemId]: 1 });
 }
 
 /** Backwards-compatible name; the shop now sells drinks and care supplies too. */

@@ -39,7 +39,7 @@ for key in ORDER:
 (ROOT / 'src/reading-book-page-counts.json').write_text(json.dumps({book['id']: len(book['pages']) for book in result}, indent=2)+'\n')
 (OUT / 'source.json').write_text(json.dumps(dict(
     sources=sources, artwork='原客户端 SWF 的静态画面，保留非透明像素，仅裁去透明外边缘。',
-    adaptation='家具书架、原书页角透明点击区与阅读进度为本地适配；以原书本边界约束静态导出的文字溢出，PNG 原像素不改写；原书页中的购买按钮仅为画面。',
+    adaptation='家具书架、原书页角透明点击区与阅读进度为本地适配；以原书本边界约束静态导出的文字溢出，PNG 原像素不改写；《拉姆手册》的购买按钮接入本地商城与背包。',
     rights='原素材归淘米等原权利方；不改变原始素材权属。'), ensure_ascii=False, indent=2)+'\n')
 # Geometry must exist for the base books before the extension assembles all books.
 # Keeping this in the public entry point prevents a later refresh from silently

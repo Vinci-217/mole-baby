@@ -1,7 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {RAM_BOOKS,RAM_HANDBOOK_ID,READING_SHELF_ID,BOOKS_PER_SHELF_PAGE,SHELF_BOOKS_PER_ROW,SHELF_PAGE_COUNT,ramBook,shelfBooks,normalizeShelfPage,normalizeReadingProgress,bookmarkPage} from './reading-books';
 import {bookSpine} from './reading-spines';
-import {createPet,parseSave} from './game';
+import {buyItems,createPet,getItem,parseSave} from './game';
 import {canOwn,placeFurniture,changeReadingShelfPage,normalizeRoom} from './room-furnishings';
 import {createMemory} from './companion-memory';
 import {petBackupText,restorePetBackup} from './pet-backup';
@@ -22,9 +22,30 @@ it('keeps every paper and navigation rectangle needed by the original reader',()
   expect(after.rect).toEqual(before.rect);
   expect(after.viewRect).toEqual(before.viewRect);
   for(const name of ['pre_btn','next_btn','close_btn'])expect(control(after,name)).toEqual(control(before,name));
+  const purchaseRects=book.id===RAM_HANDBOOK_ID?before.controls.filter(item=>item.name==='btn_1').map(item=>item.rect):[];
+  expect(after.purchases?.map(({rect})=>rect)??[]).toEqual(purchaseRects);
   const layout=readingPageLayout(book,page);
   expect(layout.width).toBeGreaterThan(0);
   expect(layout.height).toBeGreaterThan(0);
+ }
+});
+it('only exposes the handbook products on their original pages and can put each in the backpack',()=>{
+ const book=ramBook(RAM_HANDBOOK_ID)!;
+ const pages=book.pages.map((_,index)=>readingPageLayout(book,index).purchases);
+ expect(pages.map(page=>page.map(({itemId})=>itemId))).toEqual([
+  [],['180064','180060','180055'],['180047','180020'],['180022','180049','180014'],
+  ['180002','180001','180008'],['180003','180005','180009','180024'],
+  ['180004','180023','180097','180115'],[],
+ ]);
+ const pet=createPet('小芽','blue',now);
+ for(const {itemId} of pages.flat()){
+  const item=getItem(itemId)!;
+  const result=buyItems(pet,{[itemId]:1},'handbook');
+  expect(result).toMatchObject({ok:true,state:{coins:pet.coins-item.price,inventory:{[item.id]:1}}});
+  if(item.reusable){
+   expect(buyItems(result.state,{[itemId]:1},'handbook')).toMatchObject({ok:false,state:result.state});
+   expect(buyItems(pet,{[itemId]:1})).toMatchObject({ok:false,state:pet});
+  }
  }
 });
 describe('a personal shelf and portable reading positions',()=>{

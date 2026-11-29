@@ -1,6 +1,6 @@
 /* The floor sits behind interactive furniture; the pet stays above it. */
 .room-walker{position:absolute;inset:0;pointer-events:none}
-.room-walk-surface{position:absolute;padding:0;border:0;background:none;pointer-events:auto;cursor:pointer;opacity:1!important;transform:none!important;touch-action:manipulation;z-index:-1}
+.room-walk-surface{position:absolute;inset:0;padding:0;border:0;background:none;pointer-events:auto;cursor:pointer;opacity:1!important;translate:none!important;touch-action:manipulation;z-index:-1}
 .room-walk-surface:disabled{pointer-events:none;cursor:default}
 .room-walk-surface:focus-visible{outline:2px dashed #fff6d3aa;outline-offset:-5px;border-radius:20px}
 .room-pet-position{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:2}

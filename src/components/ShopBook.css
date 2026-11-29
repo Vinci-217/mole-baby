@@ -13,6 +13,20 @@
 .bookshop-cover>span:last-child{font-size:14px;font-weight:700;text-shadow:0 1px #795121;line-height:1.5;max-width:30px}
 .bookshop-cover>img{width:35px;height:40px;object-fit:contain;z-index:1}
 .bookshop-cover-spine{position:absolute;left:5px;top:1px;bottom:1px;width:4px;border-left:1px solid #75441588;border-right:1px solid #fff9cd77}
+.bookshop-batch{margin:0 0 10px}
+.bookshop-batch-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px}
+.bookshop-batch-actions>span{flex:1;font-size:13px}
+.bookshop-batch button{min-height:34px;padding:4px 10px;border:1px solid #d4ac73;border-radius:8px;background:#fffbef;color:#754b21;white-space:nowrap;font-weight:700}
+.bookshop-batch button[aria-pressed=true]{background:#fff0bb;border-color:#c28a34}
+.bookshop-batch button:hover:not(:disabled),.bookshop-batch button:focus-visible{border-color:#a26622}
+.bookshop-batch .bookshop-checkout{background:#ffcd55;border-color:#b66912}
+.bookshop-order{display:flex;flex-wrap:wrap;gap:5px;max-height:112px;overflow:auto;margin:6px 0 0;padding:0;list-style:none}
+.bookshop-order>li{display:flex;align-items:center;gap:6px;padding:0 0 0 8px;border:1px solid #ead5ab;border-radius:8px;background:#fff9e8;font-size:13px}
+.bookshop-order button{min-width:36px;border-width:0 0 0 1px;font-size:18px;line-height:1}
+.bookshop-batch-feedback{font-size:13px;margin:4px 0 0}
+.book-product{position:relative}
+.bookshop-item-quantity{position:absolute;top:4px;right:4px;padding:1px 4px;border-radius:5px;background:#9b5d19;color:#fffdf4;font-size:11px;font-weight:700}
+@media(pointer:coarse){.bookshop-batch button{min-height:40px}}
 .open-shop-book{position:relative;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);padding:10px 11px 12px;border:3px solid #c08027;border-bottom-width:7px;border-radius:16px 18px 17px 14px;background:var(--book-color);box-shadow:0 3px 0 #e8c894;isolation:isolate;animation:shop-book-open .16s ease-out}
 .open-shop-book:before{content:'';position:absolute;left:calc(57.5% - 3px);width:5px;top:10px;bottom:12px;background:#d5b377;z-index:2;border-left:1px solid #efddbb;border-right:1px solid #a98b5e;pointer-events:none}
 .book-left-page,.book-right-page{position:relative;min-width:0;background:#fffcf0;padding:15px 18px 10px;box-shadow:0 2px 0 #d3bb8d,0 4px 0 #fff8df}

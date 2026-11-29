@@ -1,6 +1,6 @@
 import {memo,useEffect,useId,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {Copy, Move, X} from 'lucide-react';
+import {ChevronDown, ChevronUp, Copy, Move, X} from 'lucide-react';
 import type {CSSProperties,PointerEvent} from 'react';
 import type {GameState} from '../game';
 import type {RoomMediaController} from '../room-media';
@@ -190,6 +190,7 @@ export function RoomFurnishingEditor({pet, media, onBuy, onPlace, bookShelfAvail
   const [category, setCategory] = useState<DecorationTab>('all');
   const [query, setQuery] = useState('');
   const [cataloguePage, setCataloguePage] = useState(0);
+  const [collapsed, setCollapsed] = useState(false);
   const [purchaseError, setPurchaseError] = useState<string>();
   const [scroll, setScroll] = useState({previous: false, next: false});
 
@@ -287,9 +288,22 @@ export function RoomFurnishingEditor({pet, media, onBuy, onPlace, bookShelfAvail
       behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
   }
 
+  const toggleDock = () => setCollapsed(value => !value);
   const previewArt = preview && furnitureArt(preview.id);
-  return <aside className="room-decoration-dock" aria-label="小屋布置工具">
-    <div className="furnishing-content">
+  return <aside className={`room-decoration-dock${collapsed ? ' is-collapsed' : ''}`} aria-label="小屋布置工具">
+    <button type="button" className="furnishing-dock-toggle" aria-expanded={!collapsed} aria-controls={`${tabId}-content`}
+      onPointerDown={event => {
+        if (event.isPrimary && event.button === 0) event.currentTarget.setPointerCapture(event.pointerId);
+      }}
+      onPointerUp={event => {
+        const button = event.currentTarget;
+        if (button.hasPointerCapture(event.pointerId) && button.contains(document.elementFromPoint(event.clientX, event.clientY))) toggleDock();
+      }}
+      onClick={event => { if (event.detail === 0) toggleDock(); }}>
+      {collapsed ? <ChevronUp aria-hidden="true"/> : <ChevronDown aria-hidden="true"/>}
+      {collapsed ? '展开家具栏' : '收起家具栏'}
+    </button>
+    <div id={`${tabId}-content`} className="furnishing-content" inert={collapsed} aria-hidden={collapsed || undefined}>
       <div className="furnishing-toolbar">
         <div className="furnishing-tabs" role="tablist" aria-label="布置分类" onKeyDown={event => {
           const index = decorationTabs.findIndex(tab => tab.id === category);
