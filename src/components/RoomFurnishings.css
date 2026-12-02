@@ -39,11 +39,10 @@
 .is-editing .room-piece .room-placed-item:active { cursor: grabbing; }
 .is-editing .room-piece:not(.is-selected) .room-placed-item:hover { outline: 1px dashed #a4713eaa; outline-offset: 2px; }
 .furniture-quick-actions {
-  --furniture-tool-size: 30px;
   position: absolute;
   display: grid;
-  grid-template-columns: repeat(2, var(--furniture-tool-size));
-  gap: 4px;
+  grid-template-columns: repeat(var(--furniture-tool-columns), var(--furniture-tool-size));
+  gap: 3px;
   z-index: 3;
   pointer-events: auto;
 }
@@ -53,6 +52,8 @@
   justify-content: center;
   width: var(--furniture-tool-size);
   height: var(--furniture-tool-size);
+  min-width: 0;
+  min-height: 0;
   padding: 0;
   border: 1px solid #cbb08d;
   border-radius: 7px;
@@ -63,7 +64,7 @@
 .furniture-quick-actions button:hover:not(:disabled) { background: #f2e4cb; }
 .furniture-quick-actions button:last-child:hover { color: #8e3f31; }
 .furniture-quick-actions button:disabled { opacity: .5; }
-.furniture-quick-actions svg { width: 15px; height: 15px; }
+.furniture-quick-actions svg { width: 12px; height: 12px; }
 
 .furniture-art-crop { position: absolute; inset: 0; display: block; overflow: hidden; pointer-events: none; }
 .furniture-art-crop > img { display: block; max-width: none; pointer-events: none; }
@@ -385,7 +386,6 @@
   .furnishing-tabs button { min-height: 42px; }
   .furnishing-item-action, .furnishing-drag-mark, .furnishing-page { min-height: 32px; }
   .furniture-handle { width: 21px; height: 21px; }
-  .furniture-quick-actions { --furniture-tool-size: 34px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .room-decoration-dock { --furnishing-slide-time: 0s; }

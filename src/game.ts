@@ -363,8 +363,8 @@ export function care(state: GameState, action: Action, foodId?: string, now = Da
       stats[key] = clamp(stats[key] + (item[key] ?? 0));
     }
     return {
-      state: { ...current, stats,...(restorative?{sleeping:false,sleepUntil:0,awakeUntil:now+WAKE_GRACE_MS}:{}), inventory: { ...current.inventory, [item.id]: current.inventory[item.id] - 1 } },
-      message: item.category === 'clean' ? `${item.name}的泡泡香香的，洗干净啦！`
+      state: { ...current, stats,...(restorative?{sleeping:false,sleepUntil:0,awakeUntil:now+WAKE_GRACE_MS}:{}), inventory: item.reusable ? current.inventory : { ...current.inventory, [item.id]: current.inventory[item.id] - 1 } },
+      message: item.id==='ram-bath' ? 'bibo~ 泡了个澡，现在香喷喷啦！' : item.category === 'clean' ? `${item.name}的泡泡香香的，洗干净啦！`
         : item.category === 'drink' ? `咕嘟咕嘟，${item.name}真解渴！`
           : item.category === 'medicine' ? '喝过药水，身体舒服多啦。谢谢你照顾我！' : `啊呜！${item.name}真好吃，谢谢你。`,
       ok: true,
@@ -449,7 +449,7 @@ export function rewardGame(state: GameState, score: number, now = Date.now(), ra
   if(current.sleeping)return fail('小拉姆正在睡觉，醒来再一起玩吧。');
   if(round&&(!round.id||round.id.length>120||!Number.isFinite(round.activeMs)||round.activeMs<0))return fail('本局记录无效，请重新开始一局。');
   if(round&&current.gameRewards?.rounds.includes(round.id))return fail('这局奖励已经收好啦。');
-  if(current.completedGames>0&&now-current.lastRewardAt<GAME_REWARD_COOLDOWN_MS)return fail('这份奖励已经领过啦，休息一下再开始新的一局。');
+  if(!round&&current.completedGames>0&&now-current.lastRewardAt<GAME_REWARD_COOLDOWN_MS)return fail('这份奖励已经领过啦，休息一下再开始新的一局。');
   if(safeScore===0)return fail('本局还没有完成有效目标，再试一次吧。');
   const today=localDay(now),baseCoins=Math.min(gameBeans(safeScore,round?.activeMs),MAX_COINS-current.coins);
   const bonusCoins=safeScore>=5&&current.gameRewards?.firstDay!==today?Math.min(FIRST_GAME_BEANS,MAX_COINS-current.coins-baseCoins):0;
@@ -510,6 +510,8 @@ export function normalizeSavedPet(value:unknown, now = Date.now(), manualStageSe
     }
     if(Object.keys(inventory).filter(id=>customPotionColor(id)).length>MAX_CUSTOM_POTION_COLORS)return null;
     for (const item of ITEMS) inventory[item.id] ??= 0;
+    const savedRoom=value.room as {owned?:unknown}|undefined;
+    if(Array.isArray(savedRoom?.owned)&&savedRoom.owned.includes('ram-bath'))inventory['ram-bath']=1;
     const importedOuting=value.growth>=STAGES[1].threshold?normalizeOuting(value.outing,now,value.createdAt):undefined;
     const education=normalizeEducation(value.education,now),room=normalizeRoom(value.room),reading=normalizeReadingProgress(value.reading);
     const checkIn=normalizeCheckIn(value.checkIn,now),gameRewards=normalizeGameRewards(value.gameRewards,localDay(now));

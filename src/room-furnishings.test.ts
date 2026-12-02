@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {readFileSync} from 'node:fs';
-import {createPet,parseSave} from './game';
+import {care,createPet,getItem,parseSave,STAGES} from './game';
 import {buyFurniture,placeFurniture,duplicateFurniture,removeFurniture,placementKey,normalizeRoom,canOwn,isRoomInteractiveFurniture,hasPlacedMusicBox,
   furnitureStack,moveFurnitureLayer,saveRoomLayout,applyRoomLayout,deleteRoomLayout,clearRoomFurniture,MAX_PLACED_FURNITURE,MUSIC_BOX_ID} from './room-furnishings';
 import {furnitureById,furnitureImage,furniturePixelWidth,FURNITURE} from './furniture-catalog';
@@ -175,7 +175,7 @@ describe('independent furniture copies and free layout',()=>{
  });
  it('distinguishes the owner’s Ram, furniture effects with embedded characters, and dialogue',()=>{
   const props=['original-160058','original-1220013','original-161431','original-160237','original-1220079','original-1220143',
-   'original-160089','original-161363','original-1220394','original-1220322','original-1220183','original-1220317'];
+   'original-161363','original-1220394','original-1220322','original-1220183','original-1220317'];
   for(const id of props){
    expect(isFurnitureEffect(id)).toBe(true);
    expect(isRamFurniture(id)).toBe(false);
@@ -199,6 +199,14 @@ describe('independent furniture copies and free layout',()=>{
   expect(isFurnitureEffect('original-160424')).toBe(false);
   expect(roomFurnitureAction('original-160424')).toBeUndefined();
  });
+ it('keeps the legacy wheel in saved rooms as a static furnishing',()=>{
+  const id='original-160089';
+  expect(isFurnitureEffect(id)).toBe(false);
+  expect(isRoomInteractiveFurniture(id)).toBe(false);
+  const stocked=placeFurniture(buyFurniture(p(),id).state,id,43,62);
+  expect(canOwn(stocked,id)).toBe(true);
+  expect(parseSave(JSON.stringify(stocked),now)?.room).toEqual(stocked.room);
+ });
  it('places the two original pet-shop facilities and keeps their one-shot source lengths',()=>{
   for(const [id,frames] of [['pet-shop-slide',216],['pet-shop-wheel',188]] as const){
    expect(canOwn(p(),id)).toBe(false);
@@ -214,5 +222,24 @@ describe('independent furniture copies and free layout',()=>{
    expect(clip.frameMap).toHaveLength(frames);
    expect(clip.pages.every((page:{mask?:string})=>Boolean(page.mask))).toBe(true);
   }
+ });
+ it('moves a previously bought bath from the room and saved layouts into reusable care supplies',()=>{
+  const id='ram-bath';
+  const placed=[{id,x:45,y:56},{id:'plant',x:50,y:55}];
+  const old={...p(),growth:STAGES[1].threshold,room:{owned:[id,'plant'],placed,
+   layouts:[{id:'layout-a',name:'花园',backgroundId:'ramu-home',placed}]}};
+  const restored=parseSave(JSON.stringify(old),now)!;
+  expect(restored.coins).toBe(old.coins);
+  expect(restored.inventory[id]).toBe(1);
+  expect(restored.room?.owned).toEqual(['plant']);
+  expect(restored.room?.placed).toEqual(placed.slice(1));
+  expect(restored.room?.layouts?.[0].placed).toEqual(placed.slice(1));
+  expect(buyFurniture(restored,id).ok).toBe(false);
+  expect(isRamFurniture(id)).toBe(false);
+  expect(getItem(id)).toMatchObject({category:'clean',reusable:true});
+  const washed=care(restored,'wash',id,now);
+  expect(washed.ok).toBe(true);
+  expect(washed.state.stats.cleanliness).toBeGreaterThan(restored.stats.cleanliness);
+  expect(parseSave(JSON.stringify(washed.state),now)?.inventory[id]).toBe(1);
  });
 });

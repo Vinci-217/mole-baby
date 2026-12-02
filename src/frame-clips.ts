@@ -22,6 +22,7 @@ export function loadFrameClip(spec: FrameClipSpec): Promise<FrameClip> {
     ...import.meta.glob('../public/assets/original/daily-frames/*/clip.json', {import: 'default'}),
     ...import.meta.glob('../public/assets/original/study-frames/*/clip.json', {import: 'default'}),
     ...import.meta.glob('../public/assets/original/furniture-actions/*/clip.json', {import: 'default'}),
+    ...import.meta.glob('../public/assets/original/care-frames/*/clip.json', {import: 'default'}),
   };
   const loader = loaders[`../public/${folder.slice(2)}/clip.json`];
   if (!loader) return Promise.reject(new Error('这段原版动作还没有准备好。'));

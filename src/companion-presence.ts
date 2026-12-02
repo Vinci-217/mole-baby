@@ -120,7 +120,6 @@ export function welcomeLine(memory:CompanionMemory,recoveredEnergy:number,now=Da
  const address=nickname?`${nickname}，`:'';
  const hour=new Date(now).getHours();
  const hello=hour>=5&&hour<11?'早上好':hour>=11&&hour<14?'中午好':hour>=14&&hour<18?'下午好':'晚上好';
- const energy=Number(Math.max(0,recoveredEnergy).toFixed(3));
- const rest=energy>0?`你不在时我打了个小盹，恢复了 ${energy} 点精力呢！`:'这次休息恢复了 0 点精力，见到你还是好开心呀！';
+ const rest=recoveredEnergy>0?'你不在时我打了个小盹，恢复了一些精力呢！':'见到你好开心呀，今天也一起玩吧！';
  return `${address}${hello}呀！bibo~ ${rest}`;
 }

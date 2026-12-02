@@ -14,6 +14,10 @@ import {isPlaybackVisible,onPlaybackVisibilityChange} from '../playback-visibili
  * prop interpolation, leaf replacement or ActionScript playback is involved. */
 export default function FrameClipPlayer({spec,form,color,fromColor,itemMotion,sound,onEnd,onFirstPaint,placement,loop=false,limit,action,paused=false,playInReducedMotion=false,reverse=false,retainPaint=false,fallback}:{spec:FrameClipSpec;form:RamForm;color:PetColor;fromColor?:PetColor;itemMotion?:ItemMotion;sound:boolean;fallback?:ReactNode;loop?:boolean;limit?:number;action?:string;paused?:boolean;playInReducedMotion?:boolean;reverse?:boolean;retainPaint?:boolean;onEnd?:(completed?:boolean)=>void;onFirstPaint?:()=>void;placement?:{left:number;top:number;width:number}}){
  const[ready,setReady]=useState(false)
+ const rect=frameClipRect(spec,form)
+ const layout=placement??{left:rect.x,top:rect.y/108*100,width:rect.width}
+ const [paintedGeometry,setPaintedGeometry]=useState<{width:number;height:number;layout:typeof layout}>()
+ const geometry=retainPaint&&paintedGeometry?paintedGeometry:{width:spec.width,height:spec.height,layout}
  const previousPaint=useRef(false)
  const ref=useRef<HTMLCanvasElement>(null),end=useRef(onEnd),voice=useRef(sound);end.current=onEnd;voice.current=sound
  const firstPaintReady=useDrawingSurface(ref,`${frameClipFolder(spec)}:${form}`)
@@ -52,11 +56,11 @@ export default function FrameClipPlayer({spec,form,color,fromColor,itemMotion,so
     fromColor&&fromColor!==color?prepareFrameAtlases(clip.pages,fromColor,rasterScale):null])
    if(!live||finished)return
    clearTimeout(deadline)
-   let position=0,remaining=0,lastSource=-1,lastPose=-1,lastPalette:typeof current|undefined
+   let position=0,remaining=0,hasPainted=false,lastSource=-1,lastPose=-1,lastPalette:typeof current|undefined
    const frameMs=1000/clip.fps,totalFrames=spec.frames*cycles
    const draw=(now:number)=>{
     if(!live||finished||!isPlaybackVisible())return
-    const firstFrame=lastSource===-1
+    const firstFrame=!hasPainted
     const held=playback.current.paused
     if(held&&!firstFrame)return
     if(firstFrame&&!firstPaintReady.current()){frame=requestAnimationFrame(draw);return}
@@ -66,13 +70,18 @@ export default function FrameClipPlayer({spec,form,color,fromColor,itemMotion,so
     if(lastTick!==undefined&&!reduced)remaining+=Math.min(now-lastTick,frameMs)
     lastTick=now
     if(remaining>=frameMs){position++;remaining-=frameMs}
-    if(position>=totalFrames){finish();return}
+    if(position>=totalFrames){finish(hasPainted);return}
     const ordinal=reduced?0:position%spec.frames;
     const source=reverse?spec.frames-1-ordinal:ordinal,elapsed=position*frameMs+remaining
     const poseIndex=clip.frameMap[source],painted=old&&elapsed<spec.durationMs*.6?old:current
-    if(poseIndex!==lastPose||painted!==lastPalette){
+    const tiles=clip.poses[poseIndex]
+    if(tiles.length&&(poseIndex!==lastPose||painted!==lastPalette)){
+     // Changing backing dimensions erases the canvas. Commit them in the
+     // same callback as the first replacement pose, after decoding succeeds.
+     if(canvas.width!==spec.width)canvas.width=spec.width
+     if(canvas.height!==spec.height)canvas.height=spec.height
      context.clearRect(0,0,spec.width,spec.height)
-     for(const [tile,x,y] of clip.poses[poseIndex]){
+     for(const [tile,x,y] of tiles){
       const [page,sx,sy,w,h]=clip.rectangles[tile]
       context.save()
       context.beginPath();context.rect(x,y,w,h);context.clip()
@@ -84,7 +93,13 @@ export default function FrameClipPlayer({spec,form,color,fromColor,itemMotion,so
      canvas.dataset.loadedColor=painted===old?fromColor:color
     }
     if(source!==lastSource){lastSource=source;canvas.dataset.sourceFrame=String(source+1)}
-    if(firstFrame){
+    if(firstFrame&&tiles.length){
+     hasPainted=true
+     if(retainPaint){
+      const clipRect=frameClipRect(spec,form)
+      setPaintedGeometry({width:spec.width,height:spec.height,
+        layout:placement??{left:clipRect.x,top:clipRect.y/108*100,width:clipRect.width}})
+     }
      canvas.dataset.loaded='true';previousPaint.current=true;setReady(true);paint.current?.()
     }
     if(!held){audio?.tick(elapsed);if(!reduced)frame=requestAnimationFrame(draw)}
@@ -97,8 +112,6 @@ export default function FrameClipPlayer({spec,form,color,fromColor,itemMotion,so
    finish(false)
   })
   return()=>{live=false;playback.current.refresh=()=>{};cancelAnimationFrame(frame);clearTimeout(deadline);stopWatching();media.removeEventListener('change',visibility);audio?.stop()}
- },[spec,color,fromColor,itemMotion,loop,limit,action,playInReducedMotion,reverse,retainPaint,firstPaintReady])
- const rect=frameClipRect(spec,form)
- const layout=placement??{left:rect.x,top:rect.y/108*100,width:rect.width}
- return <>{!ready&&fallback}<canvas ref={ref} width={spec.width} height={spec.height} className={placement?'room-furniture-frame':spec.assetRoot==='daily-frames'?'ram-classic-frame ram-daily-frame':'ram-uploaded-frame'} style={{visibility:ready?'visible':'hidden',position:'absolute',left:`${layout.left}%`,top:`${layout.top}%`,width:`${layout.width}%`,height:'auto',pointerEvents:'none'}} data-sheet={spec.assetRoot==='daily-frames'?'daily':'uploaded'} data-form={form} data-source-form={spec.form} data-uploaded-id={spec.id} data-color={color} data-source-frames={spec.frames} aria-hidden="true"/></>
+ },[spec,form,placement,color,fromColor,itemMotion,loop,limit,action,playInReducedMotion,reverse,retainPaint,firstPaintReady])
+ return <>{!ready&&fallback}<canvas ref={ref} width={retainPaint?undefined:geometry.width} height={retainPaint?undefined:geometry.height} className={placement?'room-furniture-frame':spec.assetRoot==='daily-frames'?'ram-classic-frame ram-daily-frame':'ram-uploaded-frame'} style={{visibility:ready?'visible':'hidden',position:'absolute',left:`${geometry.layout.left}%`,top:`${geometry.layout.top}%`,width:`${geometry.layout.width}%`,height:'auto',pointerEvents:'none'}} data-sheet={spec.assetRoot==='daily-frames'?'daily':'uploaded'} data-form={form} data-source-form={spec.form} data-uploaded-id={spec.id} data-color={color} data-source-frames={spec.frames} aria-hidden="true"/></>
 }

@@ -126,7 +126,7 @@ async function offlineEnergy(browser) {
     await page.clock.setFixedTime(morning);
     await seed(page,{stats:{hunger:90,thirst:90,happiness:90,cleanliness:90,health:100,energy:42}},morning);
     await expect(page.locator('.scene-bubble')).toContainText('早上好');
-    await expect(page.locator('.scene-bubble')).toContainText('恢复了 0 点精力');
+    await expect(page.locator('.scene-bubble')).toContainText('见到你好开心呀');
     await page.goto('about:blank');
     await page.clock.setFixedTime(morning+120000);
     // This auxiliary document exposes the save without starting the app.
@@ -138,13 +138,14 @@ async function offlineEnergy(browser) {
     await page.goto(base);
     await expect(page.locator('.scene-bubble')).toContainText('早上好');
     await expect(page.locator('.scene-bubble')).toContainText('bibo~');
-    await expect(page.locator('.scene-bubble')).toContainText('恢复了 20 点精力');
+    await expect(page.locator('.scene-bubble')).toContainText('恢复了一些精力');
     assert.equal((await saved(page)).stats.energy,62);
     assert.equal((await saved(page)).closedAt,undefined);
     await page.goto('about:blank');
     await page.clock.setFixedTime(morning+180000);
     await page.goto(base);
-    await expect(page.locator('.scene-bubble')).toContainText('恢复了 10 点精力');
+    await expect(page.locator('.scene-bubble')).toContainText('恢复了一些精力');
+    await expect(page.locator('.scene-bubble')).not.toContainText(/\d/);
     assert.equal((await saved(page)).stats.energy,72);
     return {preciseCloseTime:true,amounts:[20,10],sameDayGreeting:true,ramuVoice:true};
   }finally{await context.close();}
@@ -218,7 +219,11 @@ async function roomWalking(browser) {
     await page.keyboard.press('Escape');
     await expectArrival(decorDestination);
 
-    await expect(character.locator('canvas[data-loaded="true"]').first()).toBeVisible();
+    const paintedRam=character.locator('canvas[data-loaded="true"]').first();
+    await expect.poll(async()=>{
+      await page.clock.runFor(48);
+      return paintedRam.isVisible();
+    },{timeout:15000}).toBe(true);
     const padding=await character.evaluate(node=>{
       const box=node.getBoundingClientRect();
       const x=box.left+5,y=box.top+5;
@@ -293,10 +298,12 @@ async function furniture(browser) {
       for(const id of await catalogue.evaluateAll(cards=>cards.map(card=>card.dataset.furnitureItem)))listed.add(id);
     }
     assert.deepEqual([...listed].sort(),[...effects].sort());
-    for(const[id,name]of [['original-160058','西瓜喷泉'],['original-1220143','拉姆摩天轮'],['original-1220394','月神秋千'],['original-160089','拉姆运动滚轮'],['original-1220317','拉姆野餐组合']]){
+    for(const[id,name]of [['original-160058','西瓜喷泉'],['original-1220143','拉姆摩天轮'],['original-1220394','月神秋千'],['original-1220317','拉姆野餐组合']]){
       await exact(page,'searchbox','查找家具').fill(name);
       await expect(page.locator(`[data-furniture-item="${id}"]`)).toContainText(name);
     }
+    await exact(page,'searchbox','查找家具').fill('滚轮');
+    await expect(catalogue).toHaveCount(0);
     await exact(page,'button','完成布置').click();
     const initial=await position();
     for(const id of effects){
@@ -374,7 +381,7 @@ async function roomPolish(browser) {
     const sizes=await actions.evaluateAll(buttons=>buttons.map(button=>{
       const {width,height}=button.getBoundingClientRect();return {width,height};
     }));
-    assert(sizes.every(({width,height})=>width===34&&height===34));
+    assert(sizes.every(({width,height})=>width===30&&height===30));
     await expect.poll(()=>actions.evaluateAll(buttons=>buttons.every(button=>{
       const {x,y,width,height}=button.getBoundingClientRect();
       return button.contains(document.elementFromPoint(x+width/2,y+height/2));
@@ -382,7 +389,7 @@ async function roomPolish(browser) {
     await exact(editor,'button','上移一层').click();
     await expect(exact(editor,'button','下移一层')).toBeEnabled();
     await exact(editor,'button','下移一层').click();
-    return {adoptionTextRemoved:true,iconOnlyFurnitureButtons:sizes.length,mobileButtonSize:34};
+    return {adoptionTextRemoved:true,iconOnlyFurnitureButtons:sizes.length,mobileButtonSize:30};
   }finally{await editor.context().close();}
 }
 

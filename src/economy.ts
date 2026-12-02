@@ -10,6 +10,7 @@ export function carePrice(item:{id:string;category:string;changesColor?:unknown;
  if(item.category==='toy')return 0;
  if(item.id==='180006')return CROSS_PRICE;
  if(item.changesColor)return 80;
+ if(item.id==='ram-bath')return FURNITURE_PRICE;
  // Preserve the shop price when the rescue potions restore different needs.
  if(['180050','180051','180052'].includes(item.id))return 25;
  const restored=item.hunger+item.thirst+item.cleanliness+item.happiness+item.health+(item.energy??0);

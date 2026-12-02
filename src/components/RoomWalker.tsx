@@ -12,7 +12,7 @@ import RoomPetSizeEditor,{RoomPetSizeActions} from './RoomPetSizeEditor'
 
 type WalkTarget = RoomPoint & {automatic:boolean}
 
-export default function RoomWalker({stage,evolution,blocked:interactionBlocked,paused=false,decorating=false,randomWalk=true,scale=1,sizing=false,onScale,onSizeFinish,furnitureSeat,onDismount,onWalkingChange,children}:{stage:Stage;evolution?:Evolution;blocked:boolean;paused?:boolean;decorating?:boolean;randomWalk?:boolean;scale?:number;sizing?:boolean;onScale?:(scale:number)=>void;onSizeFinish?:(commit:boolean)=>void;furnitureSeat?:RoomPoint;onDismount?:()=>void;onWalkingChange?:(walking:boolean)=>void;children:(action:string|null)=>ReactNode}) {
+export default function RoomWalker({stage,evolution,blocked:interactionBlocked,paused=false,decorating=false,randomWalk=true,scale=1,sizing=false,onScale,onSizeFinish,furnitureActive=false,furnitureSeat,onDismount,onWalkingChange,children}:{stage:Stage;evolution?:Evolution;blocked:boolean;paused?:boolean;decorating?:boolean;randomWalk?:boolean;scale?:number;sizing?:boolean;onScale?:(scale:number)=>void;onSizeFinish?:(commit:boolean)=>void;furnitureActive?:boolean;furnitureSeat?:RoomPoint;onDismount?:()=>void;onWalkingChange?:(walking:boolean)=>void;children:(action:string|null)=>ReactNode}) {
  const blocked=interactionBlocked||stage===0||sizing
  const inputBlocked=blocked||paused
  const root=useRef<HTMLDivElement>(null),petAnchor=useRef<HTMLDivElement>(null)
@@ -25,7 +25,7 @@ export default function RoomWalker({stage,evolution,blocked:interactionBlocked,p
  const [{area,floor,walkTop,scale:effectiveScale,maxScale},setLayout]=useState(()=>roomWalkLayout(1000,750,undefined,scale,headroom,undefined,restingHeadroom))
  const [drawingArea,setDrawingArea]=useState({top:0,width:1000,height:750})
  const [target,setTarget]=useState<WalkTarget|null>(null),[walkAction,setWalkAction]=useState<string|null>(null)
- const walkingBlocked=blocked||Boolean(furnitureSeat)||(target?.automatic===true&&!randomWalk)
+ const walkingBlocked=blocked||furnitureActive||(target?.automatic===true&&!randomWalk)
  // Keep the original body baseline registered independently of the name label.
  const footOffset=ROOM_PET_BASE.nameOffset+(ROOM_PET_BASE.height-body[3]*1.5)*effectiveScale
  useLayoutEffect(()=>{

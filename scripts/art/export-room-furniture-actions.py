@@ -16,10 +16,26 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[2]
 VAULT = ROOT / 'local-assets'
 OUT = ROOT / 'public/assets/original/furniture-actions'
+CARE_OUT = OUT.with_name('care-frames')
 RECEIPT = ROOT / 'research/original-furniture-import.json'
 SHOP_CATALOG = ROOT / 'public/assets/original/furniture/pet-shop-catalog.json'
 SHOP_SOURCE = VAULT / 'research/room-furniture-client-2026-12-02/raw/resource/map/21.swf'
 SHOP_SHA256 = 'f383c13870eed209c729556d40910e71cfe4d61c8ae034e7da9c640f97c27f43'
+BATH_SOURCE = ROOT / 'public/assets/original/official/files/resource/NPC/lamubone.swf'
+BATH_SHA256 = '01abf65f3e8db098068a830268bd7a7cefefc1edc93a44565788783d23f8a0cf'
+BATH_ID = 'ram-bath'
+# wash container, body and tub overlay from each original growth stage.
+BATH_CLIPS = {
+    'middle': (1112, 1052, 1048),
+    'junior': (316, 240, 223),
+    'senior': (1632, 1584, 1583),
+    'classic': (1906, 1865, 1905),
+}
+# Original front overlays carry the entire temporary prop lifetime.
+BATH_OVERLAYS = {'junior': 315, 'middle': 1111, 'senior': 1631, 'classic': 1905}
+# Width of the same body fill in the host's standing reference, in its 100-wide canvas.
+BATH_BODY_WIDTH = {'junior': 42, 'middle': 47, 'senior': 44, 'classic': 45}
+BATH_PROP_FRAME = 188
 
 # The source starts with a hidden pet and holds the selected facing on state 2.
 # Shape IDs are the original white/gray body fills below pet.petBody.
@@ -80,7 +96,6 @@ ITEMS = {
     '1220400': ('看看弹簧床', 17, 16, (), 0),
     # House newEditHouseView clicks switch these fixtures to state 2.
     '160086': ('点亮悬浮灯', 13, 10, (), 0),
-    '160089': ('转转运动滚轮', 12, 11, (), 0),
     '160222': ('拨动拉姆风铃', 18, 17, (), 0),
     '160456': ('打开抽油烟机', 20, 19, (), 0),
     '160465': ('看看拉姆汤锅', 15, 14, (), 0),
@@ -94,7 +109,7 @@ SHOP_ITEMS = {
     'pet-shop-slide': dict(name='拉姆滑滑梯', label='滑滑梯', part='slide', width=95, rotation=20,
                           actor=489, body=448, hat=488, finish=217,
                           shapes=(397, *range(401, 448)), trigger='PlayShopPet.playpet1'),
-    'pet-shop-wheel': dict(name='拉姆滚轮', label='跑滚轮', part='wheel', width=109, rotation=-8,
+    'pet-shop-wheel': dict(name='拉姆滚轮', label='跑滚轮', part='wheel', width=109,
                           actor=618, body=501, hat=617, finish=189,
                           shapes=(345, *range(351, 359)), trigger='PlayShopPet.playpet2'),
 }
@@ -276,7 +291,7 @@ def export_pet_shop(item_id, stage, java):
     tree.write(xml, encoding='utf-8', xml_declaration=True)
     subprocess.run(java('SourceExporter', 'xml2swf', xml, probe), check=True, stdout=subprocess.DEVNULL)
     zoom = 1.5
-    subprocess.run(java('PetShopFurnitureFrames', item['part'], SHOP_SOURCE, probe, work, zoom, item['rotation']), check=True)
+    subprocess.run(java('PetShopFurnitureFrames', item['part'], SHOP_SOURCE, probe, work, zoom, item.get('rotation', 0)), check=True)
 
     still = rgba(work / 'idle.png')
     reference = still.getchannel('A').point(lambda a: 255 if a > 8 else 0).getbbox()
@@ -315,16 +330,110 @@ def export_pet_shop(item_id, stage, java):
     record = dict(id=item_id, name=item['name'], path='root/resource/map/21.swf', sha256=SHOP_SHA256,
                   trigger=item['trigger'], actorSprite=item['actor'], bodyTimeline=item['body'], hatTimeline=item['hat'],
                   bodyShapeIds=item['shapes'], firstNestedFrame=2, finishFrame=item['finish'], frames=frames, fps=fps,
-                  roomRotationDegrees=item['rotation'],
                   originalIdlePixels=still.size, exportedPages={p.name: sha(p) for p in sorted(destination.glob('*.webp'))})
+    if 'rotation' in item:
+        record['roomRotationDegrees'] = item['rotation']
+    else:
+        record['roomAlignment'] = dict(axleTwips=[490, 65], rimBitmap=492, rungBitmap=494, standShape=491,
+                                       treadDirection='front rises, rear descends', adaptedTreadPoses=6)
     return item_id, spec, record
+
+
+def bath_body_shapes(tags, body_ids):
+    sprites = {int(tag.get('spriteId')): tag for tag in tags if tag.get('spriteId')}
+    shapes = {int(tag.get('shapeId')): tag for tag in tags if tag.get('shapeId')}
+    seen, selected = set(), set()
+    def visit(id):
+        if id in seen:
+            return
+        seen.add(id)
+        if id in sprites:
+            for tag in sprites[id].find('subTags'):
+                if tag.get('characterId'):
+                    visit(int(tag.get('characterId')))
+        elif id in shapes and any(
+            (node.get('red'), node.get('green'), node.get('blue')) == ('204', '204', '204')
+            for node in shapes[id].iter()
+        ):
+            # The original gray gradient is on the body. Pure white
+            # features like eyes and sparkles stay outside this mask.
+            selected.add(id)
+    for id in body_ids:
+        visit(id)
+    return sorted(selected)
+
+
+def export_bath(stage, java):
+    if sha(BATH_SOURCE) != BATH_SHA256:
+        raise ValueError('Original wash source hash mismatch')
+    work = stage / BATH_ID
+    work.mkdir(parents=True, exist_ok=True)
+    xml, probe = work / 'source.xml', work / 'probe.swf'
+    subprocess.run(java('SourceExporter', 'xml', BATH_SOURCE, xml), check=True, stdout=subprocess.DEVNULL)
+    tree = ET.parse(xml)
+    tags = tree.getroot().find('tags')
+    shape_ids = bath_body_shapes(tags, [body for _, body, _ in BATH_CLIPS.values()])
+    tint_probe(tags, shape_ids)
+    tree.write(xml, encoding='utf-8', xml_declaration=True)
+    subprocess.run(java('SourceExporter', 'xml2swf', xml, probe), check=True, stdout=subprocess.DEVNULL)
+
+    zoom, fps = 3, 24
+    variants = {}
+    details = {}
+    for form, (clip_id, _, tub) in BATH_CLIPS.items():
+        key = BATH_ID if form == 'middle' else f'{BATH_ID}-{form}'
+        src, dest = work / form, CARE_OUT / key
+        overlay = next(tag for tag in tags if tag.get('spriteId') == str(BATH_OVERLAYS[form]))
+        frames = range(int(overlay.get('frameCount')))
+        subprocess.run(java('BathFurnitureFrames', BATH_SOURCE, probe, src, clip_id, tub,
+                            frames.stop - 1, BATH_PROP_FRAME, zoom), check=True)
+        neutral = [rgba(src / f'{i}-n.png') for i in frames]
+        # The original hands back control on transparent exit poses.
+        while neutral and not neutral[-1].getbbox():
+            neutral.pop()
+        frames = range(len(neutral))
+        boxes = [frame.getbbox() for frame in neutral]
+        if not boxes or not all(boxes):
+            raise ValueError(f'Blank wash frame in {form}')
+        view = (min(b[0] for b in boxes), min(b[1] for b in boxes),
+                max(b[2] for b in boxes), max(b[3] for b in boxes))
+        neutral = [frame.crop(view) for frame in neutral]
+        masks = [body_mask(frame, rgba(src / f'{i}-p.png').crop(view)) for i, frame in zip(frames, neutral)]
+        if not any(np.any(np.asarray(mask)[:, :, :3]) for mask in masks):
+            raise ValueError(f'No visible wash body in {form}')
+        dest.mkdir(parents=True, exist_ok=True)
+        if form == 'middle':
+            still = rgba(src / 'prop.png')
+            still.crop(still.getbbox()).save(dest / 'prop.webp', lossless=True, method=4)
+        width, height = neutral[0].size
+        body = np.max(np.asarray(masks[0])[:, :, :3], axis=2)
+        body_box = Image.fromarray((body > 12).astype(np.uint8)).getbbox()
+        if not body_box:
+            raise ValueError(f'No entry pose to register in {form}')
+        left, _, right, _ = body_box
+        baseline = boxes[0][3] - view[1]
+        spec = dict(assetRoot='care-frames', id=BATH_ID, assetKey=key, form=form,
+                    width=width, height=height, frames=len(frames), durationMs=math.ceil(len(frames) * 1000 / fps),
+                    registration=dict(scale=zoom, cssPixelsPerAtlasPixel=BATH_BODY_WIDTH[form] / (right - left),
+                                      centerX=(left + right) / 2, baseY=baseline))
+        data = dict(**spec, fps=fps, **pack(neutral, masks, dest))
+        write_json(dest / 'clip.json', data)
+        variants[form] = spec
+        details[form] = dict(sprite=clip_id, bodySprite=BATH_CLIPS[form][1], tubOverlay=tub,
+                             frontOverlay=BATH_OVERLAYS[form], frames=len(frames))
+        print(f'{key}: {len(frames)} original wash frames at {fps} fps', flush=True)
+    write_json(CARE_OUT / 'index.json', {BATH_ID: variants})
+    write_json(CARE_OUT / 'sources.json', dict(id=BATH_ID, name='拉姆木浴盆',
+               path='root/resource/NPC/lamubone.swf', sha256=BATH_SHA256,
+               trigger='Original wash timeline, used from the care inventory', fps=fps,
+               vesselShape=205, variants=details, bodyShapeIds=shape_ids))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--work', type=Path, required=True)
     parser.add_argument('--ffdec-lib', type=Path, default=Path('/opt/jpexs/26.4.0/lib'))
-    parser.add_argument('--item', action='append', choices={**ITEMS, **SHOP_ITEMS})
+    parser.add_argument('--item', action='append', choices=[*ITEMS, *SHOP_ITEMS, BATH_ID])
     args = parser.parse_args()
     stage = args.work.resolve()
     classes = stage / 'classes'
@@ -332,14 +441,18 @@ def main():
     subprocess.run(['java', '-m', 'jdk.compiler/com.sun.tools.javac.Main', '-cp', str(args.ffdec_lib / 'ffdec_lib.jar'),
                     '-d', str(classes), str(ROOT / 'scripts/art/SourceExporter.java'),
                     str(ROOT / 'scripts/art/RoomFurnitureFrames.java'),
-                    str(ROOT / 'scripts/art/PetShopFurnitureFrames.java')], check=True)
+                    str(ROOT / 'scripts/art/PetShopFurnitureFrames.java'),
+                    str(ROOT / 'scripts/art/BathFurnitureFrames.java')], check=True)
 
     def java(tool, *arguments):
         return ['java', '-Djava.awt.headless=true', '-Xmx360m', '-cp', f'{classes}:{args.ffdec_lib}/*',
                 tool, *map(str, arguments)]
 
     archive = {item['id']: item for item in json.loads(RECEIPT.read_text())['records']}
-    selected = args.item or [*ITEMS, *SHOP_ITEMS]
+    selected = args.item or [*ITEMS, *SHOP_ITEMS, BATH_ID]
+    if BATH_ID in selected:
+        export_bath(stage, java)
+        selected = [item for item in selected if item != BATH_ID]
 
     def export_selected(item_id):
         if item_id in SHOP_ITEMS:
@@ -349,9 +462,11 @@ def main():
     with ThreadPoolExecutor(max_workers=2) as threads:
         exported = list(threads.map(export_selected, selected))
     index = json.loads((OUT / 'index.json').read_text()) if args.item else {}
+    index.pop(BATH_ID, None)
     index.update({id: spec for id, spec, _ in exported})
     previous = json.loads((OUT / 'sources.json').read_text())['sources'] if args.item else []
     records = {record['id']: record for record in previous}
+    records.pop(BATH_ID, None)
     records.update({record['id']: record for _, _, record in exported})
     if any(item in SHOP_ITEMS for item in selected):
         write_json(SHOP_CATALOG, [

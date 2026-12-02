@@ -628,7 +628,8 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
         return;
       }
       if(furniturePlayback?.key===key){dismountFurniture();return;}
-      if(getStage(saved.growth,saved.evolution)===0){speak('bibo~ 等我长到初级，就能来玩这件家具啦！',4200,true);return;}
+      const furnitureStage=getStage(saved.growth,saved.evolution);
+      if(furnitureStage===0){speak('bibo~ 等我长到初级，就能来玩这件家具啦！',4200,true);return;}
       const blocked=playBlockReason(saved)??interactionReason;
       if(blocked){speak(blocked,4200,true);return;}
       clearInvitation();setBubbleVisible(false);
@@ -1186,7 +1187,7 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
     {pet&&window.desktop&&window.desktop.platform!=='android'&&!roomScreen.fullscreen&&!roomScreen.busy&&<RoomResizeHandles/>}
     <header className="classic-titlebar"><div>拉姆</div><div>{window.desktop && <><button onClick={() => window.desktop?.minimize()} aria-label="最小化窗口">－</button><button onClick={() => window.desktop?.close()} aria-label="关闭窗口">×</button></>}</div></header>
     <TimeScene media={roomMedia} decorating={panel==='decor'}>
-      {pet&&(Boolean(pet.room?.placed.length)||panel==='decor')&&<DeferredView quiet><RoomFurnishingLayer pet={current} edit={panel==='decor'} bookShelfAvailable={books.unlocked} onPlace={updateFurniture} onDuplicate={copyFurniture} onLayer={changeFurnitureLayer} onActivate={activateFurniture}
+      {pet&&(Boolean(pet.room?.placed.length)||panel==='decor')&&<DeferredView quiet><RoomFurnishingLayer pet={current} form={actualForm} edit={panel==='decor'} bookShelfAvailable={books.unlocked} onPlace={updateFurniture} onDuplicate={copyFurniture} onLayer={changeFurnitureLayer} onActivate={activateFurniture}
         playback={activeFurniturePlayback} animation={activeFurnitureAnimation}
         paused={panel!==null} onMotionReady={furnitureMotionReady} onMotionEnd={finishFurnitureMotion}
         onReadBook={openShelf} onShelfPage={updateShelfPage} onRemove={id=>updateFurniture(id)}/></DeferredView>}
@@ -1225,12 +1226,12 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
       </nav>}
       {pet && (
         <RoomWalker scale={roomSizeDraft??prefs.roomPetScale} sizing={roomSizeDraft!==null} onScale={setRoomSizeDraft} onSizeFinish={finishRoomSize}
-          randomWalk={prefs.roomWander} furnitureSeat={furnitureSeat}
+          randomWalk={prefs.roomWander} furnitureActive={Boolean(activeFurniturePlayback)} furnitureSeat={furnitureSeat}
           onDismount={dismountFurniture} onWalkingChange={setRoomWalking}
           stage={appearance.stage} evolution={appearance.evolution}
           blocked={reading||isAmbientAction(action)||interactionBusy}
           paused={panel!==null||game!==null||reset} decorating={panel==='decor'}>
-          {walkAction=>panel==='decor'?null:<div style={{display:roomStatusOpen||furnitureSeat?'none':undefined}}
+          {walkAction=>panel==='decor'?null:<div style={{display:roomStatusOpen?'none':undefined,visibility:furnitureSeat?'hidden':undefined}}
             className={`scene-pet ${current.outing?'pet-is-away':''} ${workingAway?'pet-at-work':''}`}>
             <CareFeedback feedback={workingAway||panel==='food'?null:careFeedback?.petId===current.createdAt?careFeedback:null}/>
             {bubbleVisible&&!workingAway&&<button type="button" className="scene-bubble visible" aria-label="收起拉姆提示" onClick={respondToBubble}><span role="status">{spokenBubble}</span></button>}
@@ -1244,7 +1245,7 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
               const {ramHit}=event.currentTarget.dataset;
               delete event.currentTarget.dataset.ramHit;
               if(event.detail===0||ramHit==='true')doCare('pet');
-            }}>{roomRamSurface.render(roomRam(roomStatusOpen?roomAction:walkAction??roomAction,(!roomStatusOpen&&panel!==null)||game!==null))}</button>
+            }}>{roomRamSurface.render(roomRam(roomStatusOpen?roomAction:walkAction??roomAction,(!roomStatusOpen&&panel!==null)||game!==null||Boolean(furnitureSeat)))}</button>
             {workingAway&&<div className="room-work-note" role="status"><img src="./assets/generated/school/icons/restaurant.png" alt=""/><strong>我去餐厅打工啦！</strong><ActivityCard pet={current} onCancel={stopActivity}/></div>}
             <span className="scene-pet-name">{current.outing&&<button className="game-button small" onClick={()=>recallPet()}>去{current.outing.place}了 · 叫回来</button>}
               {current.name}<small>{current.sleeping?'睡着了':mood.label}</small>

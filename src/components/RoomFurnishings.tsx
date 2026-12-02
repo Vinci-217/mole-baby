@@ -13,6 +13,7 @@ import {ReadingShelfArt,ReadingShelfSpines} from './ReadingShelf';
 import RoomSettings from './RoomSettings';
 import {furnitureArt,furnitureHit} from '../furniture-art';
 import {isFurnitureEffect,isRamFurniture,roomFurnitureAction,roomFurnitureRemark,type RoomFurniturePlayback} from '../room-furniture-actions';
+import type {RamForm} from '../original-actions';
 import FrameClipPlayer from './FrameClipPlayer';
 import ConfirmDialog from './ConfirmDialog';
 import './RoomFurnishings.css';
@@ -28,6 +29,7 @@ const FurnitureImage=memo(function FurnitureImage({id,shelfPage=0,interactiveShe
 const FURNITURE_FADE_MS=120;
 interface FurnitureArtworkProps {
  color:PetColor;
+ form:RamForm;
  idleArt:ReactNode;
  motion:NonNullable<ReturnType<typeof roomFurnitureAction>>;
  playing?:RoomFurniturePlayback;
@@ -36,7 +38,7 @@ interface FurnitureArtworkProps {
  onMotionEnd?:(serial:number,success?:boolean)=>void;
 }
 
-function FurnitureArtwork({color,idleArt,motion,playing,paused,onMotionReady,onMotionEnd}:FurnitureArtworkProps){
+function FurnitureArtwork({color,form,idleArt,motion,playing,paused,onMotionReady,onMotionEnd}:FurnitureArtworkProps){
  const [lastEffect,setLastEffect]=useState<RoomFurniturePlayback|null>(null);
  useLayoutEffect(()=>{
   if(playing){
@@ -54,15 +56,15 @@ function FurnitureArtwork({color,idleArt,motion,playing,paused,onMotionReady,onM
  return <>
   <span className="room-furniture-poster" data-covered={painted} aria-hidden="true">{idleArt}</span>
   {display&&<span className="room-furniture-motion" data-painted={painted} data-effect={!motion.includesPet}>
-   <FrameClipPlayer key={display.serial} spec={motion} form="middle" color={motion.includesPet?color:'pink'} sound={false}
+   <FrameClipPlayer key={display.serial} spec={motion} form={form} color={motion.includesPet?color:'pink'} sound={false}
     placement={motion.placement} paused={paused||!playing} loop={!motion.playOnce} playInReducedMotion
     onFirstPaint={()=>onMotionReady?.(display.serial)} onEnd={success=>onMotionEnd?.(display.serial,success)}/>
   </span>}
  </>;
 }
 
-export function RoomFurnishingLayer({pet,edit=false,bookShelfAvailable=true,onPlace,onDuplicate,onRemove,onLayer,onActivate,onReadBook,onShelfPage,playback,animation,paused=false,onMotionReady,onMotionEnd}:{
- pet:GameState;edit?:boolean;hasWall?:boolean;bookShelfAvailable?:boolean;onPlace?:Place;onRemove?:(key:string)=>void;
+export function RoomFurnishingLayer({pet,form,edit=false,bookShelfAvailable=true,onPlace,onDuplicate,onRemove,onLayer,onActivate,onReadBook,onShelfPage,playback,animation,paused=false,onMotionReady,onMotionEnd}:{
+ pet:GameState;form:RamForm;edit?:boolean;hasWall?:boolean;bookShelfAvailable?:boolean;onPlace?:Place;onRemove?:(key:string)=>void;
  onDuplicate?:(key:string)=>string|undefined;
  onLayer?:(key:string,direction:-1|1)=>void;
  onActivate?:(piece:Placement)=>void;onReadBook?:(id:RamBookId)=>void;onShelfPage?:(key:string,page:number)=>void;
@@ -183,17 +185,22 @@ export function RoomFurnishingLayer({pet,edit=false,bookShelfAvailable=true,onPl
    const center=clamp(p.x/100*roomSize.width,width/2+4,roomSize.width-width/2-4);
    const bottom=clamp(p.y/100*roomSize.height,height+4,roomSize.height-4),top=bottom-height;
    const geometry={left:center,top:bottom,width,height};
-   const toolsSize=72; // Two 34 px touch buttons and the 4 px gap.
-   const toolsRight=center+width/2+8,toolsLimit=roomSize.width-toolsSize-6;
-   const toolsLeft=toolsRight<=toolsLimit?toolsRight:clamp(center-width/2-toolsSize-8,6,toolsLimit);
-   const toolsPosition={left:toolsLeft-(center-width/2),top:clamp(top,roomSize.header+6,roomSize.dock-toolsSize-6)-top};
+   const toolsSize=matchMedia('(pointer: coarse)').matches?30:24,gap=3;
+   const right=center+width/2+12,above=top-toolsSize-12;
+   const header=roomSize.header+6,dock=roomSize.dock-6;
+   const row=above>=header&&above+toolsSize<=dock||right+toolsSize>roomSize.width-6;
+   const toolsWidth=row?toolsSize*4+gap*3:toolsSize;
+   const toolsHeight=row?toolsSize:toolsSize*4+gap*3;
+   const toolsLeft=clamp(row?center+width/2-toolsWidth:right,6,roomSize.width-toolsWidth-6);
+   const toolsTop=clamp(row?above:top,header,Math.max(header,dock-toolsHeight));
+   const toolsPosition={left:toolsLeft-(center-width/2),top:toolsTop-top,'--furniture-tool-size':`${toolsSize}px`,'--furniture-tool-columns':row?4:1} as CSSProperties;
    return <Fragment key={placementKey(p)}><div className={`room-piece ${selectedPiece?'is-selected':''}`} style={{...geometry,zIndex:furnitureLayer(p),...(p.id===READING_SHELF_ID?{'--spine-font-size':`${width/36}px`}:{})} as CSSProperties}>
     <button className="room-placed-item" data-furniture={p.id} data-room-interactive={!edit&&interactive?'true':undefined} data-instance={placementKey(p)} data-surface={f.surface}
      data-ram-furniture={interaction?'true':undefined} data-furniture-effect={effect?'true':undefined} aria-label={label}
      title={!edit&&interactive?(interaction?(playing?'结束互动':`让拉姆${interaction}`):effect?(playing?'停止家具动效':'播放家具动效'):remark?.label??f.name):undefined}
      aria-pressed={edit?selectedPiece:interaction||effect?Boolean(playing):undefined} tabIndex={edit||interactive?0:-1}
      onFocus={()=>{if(edit)setSelected(placementKey(p))}} onKeyDown={e=>key(e,p)} onClick={()=>{if(!edit){if(books&&onReadBook)onReadBook((books.find(book=>book.id===pet.reading?.lastBook)??books[0]).id);else onActivate?.(p)}}}>
-     {motion?<FurnitureArtwork color={pet.color} idleArt={idleArt} motion={motion} playing={playing} paused={edit||paused}
+     {motion?<FurnitureArtwork color={pet.color} form={form} idleArt={idleArt} motion={motion} playing={playing} paused={edit||paused}
       onMotionReady={onMotionReady} onMotionEnd={onMotionEnd}/>:idleArt}
     </button>
     {interactiveShelf&&books&&<>

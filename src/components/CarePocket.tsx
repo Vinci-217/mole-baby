@@ -9,7 +9,7 @@ import {ramForm} from '../original-actions';
 import {uploadedMotion} from '../uploaded-actions';
 import {loadFrameClip} from '../frame-clips';
 export type PocketCategory=ItemCategory;
-export function itemEffectLine(item:PetItem){if(item.changesColor)return `变为${petColorName(item.changesColor)}`;if(item.reusable)return '可反复玩 · 不消耗数量';return STATUS_FIELDS.filter(([key])=>(item[key]??0)>0).map(([key,label])=>`${label} +${item[key]}`).join(' · ')}
+export function itemEffectLine(item:PetItem){if(item.changesColor)return `变为${petColorName(item.changesColor)}`;const effects=STATUS_FIELDS.filter(([key])=>(item[key]??0)>0).map(([key,label])=>`${label} +${item[key]}`);return [...effects,...(item.reusable?['可重复使用']:[])].join(' · ')}
 export interface CarePocketProps{pet:GameState;initialCategory?:PocketCategory;visit?:number;onCare:(action:Action,id?:string)=>void;onVisitShop?:()=>void;busy?:boolean;busyItemId?:string;compact?:boolean;onClose?:()=>void}
 const pocketCategories=[['food','食物'],['drink','饮品'],['clean','清洁'],['medicine','药水'],['toy','玩具']] as const;
 const categoryIcons:Record<PocketCategory,string>={food:'icon-food',drink:'icon-water',clean:'icon-clean',medicine:'icon-bottle',toy:'icon-happy'};
