@@ -1,13 +1,49 @@
 import {describe,it,expect} from 'vitest';
 import {readFileSync} from 'node:fs';
 import {createPet,parseSave} from './game';
-import {buyFurniture,placeFurniture,duplicateFurniture,removeFurniture,placementKey,normalizeRoom,canOwn,isRoomInteractiveFurniture,hasPlacedMusicBox,MAX_PLACED_FURNITURE,MUSIC_BOX_ID} from './room-furnishings';
+import {buyFurniture,placeFurniture,duplicateFurniture,removeFurniture,placementKey,normalizeRoom,canOwn,isRoomInteractiveFurniture,hasPlacedMusicBox,
+  furnitureStack,moveFurnitureLayer,saveRoomLayout,applyRoomLayout,deleteRoomLayout,clearRoomFurniture,MAX_PLACED_FURNITURE,MUSIC_BOX_ID} from './room-furnishings';
 import {furnitureById,furnitureImage,furniturePixelWidth,FURNITURE} from './furniture-catalog';
-import {roomFurnitureAction} from './room-furniture-actions';
+import {isFurnitureEffect,isRamFurniture,roomFurnitureAction} from './room-furniture-actions';
 import {RAM_BOOKS,READING_SHELF_ID} from './reading-books';
 import {FURNITURE_PRICE} from './economy';
 import {furnitureArt,furnitureHit} from './furniture-art';
 const now=1_700_000_000_000,p=()=>({...createPet('叶叶','blue',now),coins:1000});
+describe('saved room layouts',()=>{
+ it('keeps placements, depth, copies and scenery across save, clear, reload and apply',()=>{
+  const placed=[
+   {id:'plant',instanceId:'plant-front',x:52,y:64,scale:1.4,order:9},
+   {id:'plant',instanceId:'plant-back',x:48,y:62},
+   {id:READING_SHELF_ID,x:34,y:60,shelfPage:1,order:4},
+  ];
+  const original={...p(),room:{owned:['plant'],placed}};
+  const saved=saveRoomLayout(original,'  花园  ','berry-picnic',now);
+  const layout=saved.room!.layouts![0];
+  const cleared=clearRoomFurniture(buyFurniture(saved,'picture').state);
+  expect(cleared.room).toMatchObject({owned:['plant','picture'],placed:[],layouts:[layout]});
+  const reopened=parseSave(JSON.stringify(cleared),now+1000)!;
+  const result=applyRoomLayout(reopened,layout.id)!;
+  expect(result.backgroundId).toBe('berry-picnic');
+  expect(result.state.room).toMatchObject({placed,layouts:[{name:'花园'}]});
+  const afterDelete=deleteRoomLayout(result.state,layout.id);
+  expect(afterDelete.room!.placed).toEqual(placed);
+  expect(applyRoomLayout(afterDelete,layout.id)).toBeUndefined();
+ });
+ it('moves the selected copy by one layer without changing its coordinates',()=>{
+  const placed=[
+   {id:'plant',instanceId:'a',x:50,y:55},
+   {id:'plant',instanceId:'b',x:50,y:70},
+   {id:'plant',instanceId:'c',x:50,y:10,order:6},
+  ];
+  const original={...p(),room:{owned:['plant'],placed}};
+  const moved=moveFurnitureLayer(original,'a',1);
+  const order=(state:typeof moved)=>furnitureStack(state.room!.placed).map(placementKey);
+  expect(order(moved)).toEqual(['b','a','c']);
+  expect(moved.room!.placed[0]).toMatchObject(placed[0]);
+  expect(order(moveFurnitureLayer(moved,'a',-1))).toEqual(['a','b','c']);
+  expect(moveFurnitureLayer(moved,'c',1)).toBe(moved);
+ });
+});
 describe('independent furniture copies and free layout',()=>{
  it('unlocks a design once and places multiple copies without charging or replacing earlier copies',()=>{
   const bought=buyFurniture(p(),'plant');expect(bought.state.coins).toBe(920);expect(buyFurniture(bought.state,'plant').ok).toBe(false);
@@ -136,5 +172,47 @@ describe('independent furniture copies and free layout',()=>{
   expect(clip.frames).toBe(38);
   expect(clip.durationMs).toBeGreaterThan(0);
   expect(roomFurnitureAction('original-160688')).toBeUndefined();
+ });
+ it('distinguishes the owner’s Ram, furniture effects with embedded characters, and dialogue',()=>{
+  const props=['original-160058','original-1220013','original-161431','original-160237','original-1220079','original-1220143',
+   'original-160089','original-161363','original-1220394','original-1220322','original-1220183','original-1220317'];
+  for(const id of props){
+   expect(isFurnitureEffect(id)).toBe(true);
+   expect(isRamFurniture(id)).toBe(false);
+   expect(isRoomInteractiveFurniture(id)).toBe(true);
+  }
+  for(const id of ['original-160202','original-160203','original-160206','original-160208','original-160229','original-160773','original-160840','original-160889']){
+   expect(isFurnitureEffect(id)).toBe(false);
+   expect(isRamFurniture(id)).toBe(true);
+   const motion=roomFurnitureAction(id)!;
+   const clip=JSON.parse(readFileSync(`public/assets/original/furniture-actions/${motion.assetKey}/clip.json`,'utf8'));
+   expect(clip.frameMap).toHaveLength(motion.frames);
+   expect(clip.pages.every((page:{mask?:string})=>Boolean(page.mask))).toBe(true);
+  }
+  const picnic=JSON.parse(readFileSync('public/assets/original/furniture-actions/1220317/clip.json','utf8'));
+  expect(picnic.frameMap).toHaveLength(142);
+  expect(picnic.pages.every((page:{mask?:string})=>!page.mask)).toBe(true);
+  expect(isRamFurniture('original-161496')).toBe(false);
+  expect(isRoomInteractiveFurniture('original-161496')).toBe(false);
+  expect(isRoomInteractiveFurniture('original-160424')).toBe(true);
+  expect(isRamFurniture('original-160424')).toBe(true);
+  expect(isFurnitureEffect('original-160424')).toBe(false);
+  expect(roomFurnitureAction('original-160424')).toBeUndefined();
+ });
+ it('places the two original pet-shop facilities and keeps their one-shot source lengths',()=>{
+  for(const [id,frames] of [['pet-shop-slide',216],['pet-shop-wheel',188]] as const){
+   expect(canOwn(p(),id)).toBe(false);
+   const purchase=buyFurniture(p(),id);
+   expect(purchase.ok).toBe(true);
+   const stocked=placeFurniture(purchase.state,id,45,56);
+   expect(parseSave(JSON.stringify(stocked),now)?.room).toEqual(stocked.room);
+   expect(isRamFurniture(id)).toBe(true);
+   expect(isFurnitureEffect(id)).toBe(false);
+   expect(roomFurnitureAction(id)).toMatchObject({frames,playOnce:true});
+   const clip=JSON.parse(readFileSync(`public/assets/original/furniture-actions/${id}/clip.json`,'utf8'));
+   expect(clip.fps).toBe(24);
+   expect(clip.frameMap).toHaveLength(frames);
+   expect(clip.pages.every((page:{mask?:string})=>Boolean(page.mask))).toBe(true);
+  }
  });
 });

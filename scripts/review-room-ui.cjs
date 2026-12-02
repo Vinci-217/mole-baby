@@ -36,7 +36,7 @@ async function pocketLayout(p,compact){
   await p.getByRole('button',{name:'打开拉姆背包',exact:true}).click();await pocketLayout(p,true);await p.getByRole('button',{name:'关闭小窗',exact:true}).click();
   await p.getByTestId('desktop-condition').click();const status=p.locator('.status-pocket');await expect(status).toBeVisible();const bars=await status.locator('progress').evaluateAll(xs=>xs.map(e=>e.getBoundingClientRect().width));assert.equal(bars.length,6);assert.ok(bars.every(w=>w>90),'Status uses the full pocket width');await p.screenshot({path:path.join(out,`desktop-status-${viewport.width}.png`)});await p.getByRole('button',{name:'关闭小窗',exact:true}).click();
   await enterHome(p);await placeBoard(p);await roomTab(p,'状态');
-  const portrait=p.locator('.room-pet-portrait > .ram-sprite');
+  const portrait=p.locator('.room-pet-portrait .ram-sprite');
   const canvas=portrait.locator('canvas[data-loaded=true]').first();
   await expect(canvas).toBeVisible();
   const pixels=()=>canvas.evaluate(node=>node.toDataURL());

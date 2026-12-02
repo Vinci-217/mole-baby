@@ -1,6 +1,7 @@
 .room-furnishing-layer { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
 .room-furnishing-layer.is-editing { pointer-events: auto; z-index: 60; user-select: none; touch-action: none; }
-.room-piece { position: absolute; transform: translate(-50%, -100%); pointer-events: none; }
+.room-piece, .room-piece-controls { position: absolute; transform: translate(-50%, -100%); pointer-events: none; }
+.room-piece-controls { z-index: 10200; outline: 1px solid #a4713e; outline-offset: 2px; }
 .room-piece .room-placed-item {
   position: relative;
   inset: 0;
@@ -18,30 +19,43 @@
   transform: none;
 }
 .room-piece .room-placed-item[data-room-interactive='true'] { pointer-events: auto; cursor: pointer; touch-action: manipulation; }
-.room-piece .room-placed-item:is([data-furniture='music-box'], [data-ram-furniture='true'][data-room-interactive='true']):is(:hover, :focus-visible) .furniture-art-crop {
+.room-piece .room-placed-item[data-room-interactive='true']:is([data-furniture='music-box'],[data-furniture='original-160424'],[data-ram-furniture='true'],[data-furniture-effect='true']):is(:hover, :focus-visible) .furniture-art-crop {
   filter: drop-shadow(0 0 5px #f8d573);
 }
 .room-furniture-frame { display: block; max-width: none; }
+.room-furniture-poster, .room-furniture-motion {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.room-furniture-poster[data-covered='true'] { visibility: hidden; }
+.room-furniture-motion { opacity: 0; }
+.room-furniture-motion[data-painted='true'] { opacity: 1; }
+.room-furniture-motion[data-effect='true'][data-painted='false'] { transition: opacity 120ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .room-furniture-motion[data-effect='true'][data-painted='false'] { transition: none; }
+}
 .is-editing .room-piece .room-placed-item { pointer-events: auto; cursor: grab; }
 .is-editing .room-piece .room-placed-item:active { cursor: grabbing; }
-.is-editing .room-piece.is-selected .room-placed-item { outline: 1px solid #a4713e; outline-offset: 2px; }
 .is-editing .room-piece:not(.is-selected) .room-placed-item:hover { outline: 1px dashed #a4713eaa; outline-offset: 2px; }
 .furniture-quick-actions {
+  --furniture-tool-size: 30px;
   position: absolute;
-  bottom: calc(100% + 10px);
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, var(--furniture-tool-size));
   gap: 4px;
   z-index: 3;
   pointer-events: auto;
 }
 .furniture-quick-actions button {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--furniture-tool-size);
+  height: var(--furniture-tool-size);
   padding: 0;
   border: 1px solid #cbb08d;
-  border-radius: 8px;
+  border-radius: 7px;
   color: #67482d;
   background: #fffaf0;
   box-shadow: 0 2px 5px #39210d24;
@@ -49,7 +63,7 @@
 .furniture-quick-actions button:hover:not(:disabled) { background: #f2e4cb; }
 .furniture-quick-actions button:last-child:hover { color: #8e3f31; }
 .furniture-quick-actions button:disabled { opacity: .5; }
-.furniture-quick-actions svg { width: 17px; height: 17px; }
+.furniture-quick-actions svg { width: 15px; height: 15px; }
 
 .furniture-art-crop { position: absolute; inset: 0; display: block; overflow: hidden; pointer-events: none; }
 .furniture-art-crop > img { display: block; max-width: none; pointer-events: none; }
@@ -138,10 +152,14 @@
   visibility: hidden;
   transition: visibility 0s var(--furnishing-slide-time);
 }
-.furnishing-dock-toggle {
+.furnishing-dock-actions {
   position: absolute;
   right: 10px;
   bottom: 100%;
+  display: flex;
+  gap: 5px;
+}
+.furnishing-dock-toggle {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -156,8 +174,74 @@
   pointer-events: auto;
   translate: none;
 }
-.furnishing-dock-toggle:hover { background: #f4e7d1; }
+.furnishing-dock-toggle:hover:not(:disabled) { background: #f4e7d1; }
+.furnishing-dock-toggle:disabled { opacity: .62; }
 .furnishing-dock-toggle svg { width: 16px; height: 16px; }
+.furnishing-clear { color: #913f2f; }
+
+.furnishing-layouts { display: grid; gap: 6px; font-size: 12px; }
+.layout-name-field { display: grid; gap: 5px; }
+.layout-name-field input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 9px;
+  border: 1px solid #d9c6aa;
+  border-radius: 6px;
+  background: #fffdf6;
+  font: inherit;
+  color: inherit;
+}
+.furnishing-layout-rail {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  margin: 0;
+  padding: 3px 3px 7px;
+  overflow-x: auto;
+  list-style: none;
+}
+.furnishing-layout-rail li {
+  position: relative;
+  flex: 0 0 118px;
+  display: flex;
+  min-height: 98px;
+  border: 1px solid #e2d1b5;
+  border-radius: 9px;
+  background: #fffaf0;
+}
+.furnishing-layout-rail button { color: inherit; border: 0; background: transparent; translate: none; }
+.layout-save-card,.layout-card-name {
+  flex: 1;
+  min-width: 0;
+  border-radius: 8px;
+  padding: 12px 8px;
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.furnishing-layout-rail .layout-save-card {
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  background: #edf0df;
+  color: #4c5e37;
+}
+.layout-save-card span { font-size: 22px; line-height: 1; }
+.layout-card-name { padding-top: 29px; }
+.layout-card-name:hover,.layout-card-name:focus-visible { background: #f4e9d5; }
+.furnishing-layout-rail .layout-card-delete {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 28px;
+  height: 28px;
+  padding: 5px;
+  border-radius: 6px;
+  color: #8a5b48;
+}
+.layout-card-delete:hover,.layout-card-delete:focus-visible { background: #f8e3d9; }
+.layout-card-delete svg { display: block; width: 17px; height: 17px; }
 .furnishing-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; min-width: 0; }
 .furnishing-tabs {
   flex: 1;
@@ -301,7 +385,7 @@
   .furnishing-tabs button { min-height: 42px; }
   .furnishing-item-action, .furnishing-drag-mark, .furnishing-page { min-height: 32px; }
   .furniture-handle { width: 21px; height: 21px; }
-  .furniture-quick-actions button { width: 42px; height: 42px; }
+  .furniture-quick-actions { --furniture-tool-size: 34px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .room-decoration-dock { --furnishing-slide-time: 0s; }

@@ -153,17 +153,18 @@ async function main(){
   assert.equal((await saved()).wearing,'leaf-hood');
   console.log(`PASS warm opening in ${Math.round(latency)}ms, original reading and writing, transparent frames and no handoff gaps`);
 
-  await load({evolution:'classic',wearing:'leaf-hood'});
+  await load({evolution:'classic'});
   await doSleep();
-  const nap=actor.locator('[data-sleep-source="original-nap"] .official-ram-clip');
-  await expect(nap).toHaveAttribute('data-source',/pet101Movie\/0\.swf$/);
-  await expect(nap).toHaveAttribute('data-loaded','true',{timeout:20000});
-  await snap('original-nap');
-  await expect(actor.locator('[data-sleep-source="adapted-loop"] canvas[data-loaded=true]')).toHaveCount(1,{timeout:12000});
+  const closing=actor.locator('[data-sleep-source="closing-eyes"] canvas[data-loaded=true]');
+  await expect(closing).toBeVisible({timeout:12000});
+  const restingCanvas=await closing.elementHandle();
+  const asleep=actor.locator('[data-sleep-source="adapted-loop"] canvas[data-loaded=true]');
+  await expect(asleep).toHaveCount(1,{timeout:12000});
+  assert(await asleep.evaluate((node,previous)=>node===previous,restingCanvas));
+  await snap('sleep-loop');
   await play.getByRole('button',{name:'轻轻叫醒',exact:true}).click();
   await expect(actor.locator('>.ram-sprite')).toHaveAttribute('data-action','idle',{timeout:12000});
-  await expect(actor.locator('.ram-outfit-source')).toHaveCSS('visibility','visible');
-  console.log('PASS manual classic sleep plays the original nap and restores the outfit on waking');
+  console.log('PASS classic sleep hands the closing pose into the breathing loop on the same canvas');
 
   await load({wearing:'warm-scarf',happiness:35});
   await (await button('玩耍')).click();

@@ -22,21 +22,21 @@ RASTER=1.5
 def java(tool,*args):
     return ['java','-Djava.awt.headless=true','-Xmx900m','-cp',CP,tool,*map(str,args)]
 
-def run(entry):
+def run(entry, *, source_root=SOURCES, work_root=WORK, xml_path=None):
     key=f"{entry['form']}-{entry['id']}"
     dest=OUT/key;receipt=dest/'clip.json'
     fingerprint=hashlib.sha256((Path(__file__).read_bytes()+(ROOT/'scripts/art/UploadedSwfExporter.java').read_bytes()+(ROOT/'scripts/art/compress-uploaded-atlases.cjs').read_bytes()+(ROOT/'electron/edge-visibility.json').read_bytes()+entry['sha256'].encode())).hexdigest()
     if receipt.exists():
         meta=json.loads(receipt.read_text())
         if meta.get('exportFingerprint')==fingerprint:return key,meta
-    xml=Path('/tmp/mole-v31-xml')/entry['form']/f"{entry['id']}.xml"
+    xml=xml_path or Path('/tmp/mole-v31-xml')/entry['form']/f"{entry['id']}.xml"
     tree=ET.parse(xml);tags=list(tree.getroot().find('tags'))
     objects={n.get('spriteId')or n.get('shapeId'):n for n in tags if n.get('spriteId')or n.get('shapeId')}
     root_id=[n.get('characterId')for n in tags if n.get('type','').startswith('Place')and n.get('characterId')][-1]
     body=[n.get('characterId')for n in objects[root_id].iter()if n.get('name')=='petBody']
     # This one supplied file has no instance names; its first root layer is
     # the original moving body, followed by eyes/foliage and the wash product.
-    body_id=body[0]if body else {'middle-180060':'100'}[key]
+    body_id=entry.get('bodySprite') or (body[0] if body else {'middle-180060':'100'}[key])
     reachable=set()
     def walk(sid):
         if sid in reachable or sid not in objects:return
@@ -60,9 +60,9 @@ def run(entry):
                 for channel,value in zip(['red','green','blue'],probes[rgb]):c.set(channel,str(value))
         changed.append(sid)
     if not changed:raise ValueError('No isolated body fills: '+key)
-    work=WORK/key;work.mkdir(parents=True,exist_ok=True)
+    work=work_root/key;work.mkdir(parents=True,exist_ok=True)
     probe_xml=work/'probe.xml';probe_swf=work/'probe.swf';tree.write(probe_xml,encoding='utf-8',xml_declaration=True)
-    neutral=SOURCES/entry['file'];frames=work/'frames'
+    neutral=source_root/entry['file'];frames=work/'frames'
     raw_fingerprint=hashlib.sha256(entry['sha256'].encode()+(ROOT/'scripts/art/UploadedSwfExporter.java').read_bytes()+ET.tostring(tree.getroot())).hexdigest()
     cache=work/'raw-fingerprint'
     if not cache.exists()or cache.read_text()!=raw_fingerprint or not (frames/'frames.json').exists():
@@ -148,7 +148,7 @@ def run(entry):
             name=f'{kind}-{page}.png';atlas.save(dest/name,optimize=True);names.append(name.replace('.png','.webp'))
         pages.append({'neutral':names[0],'mask':names[1],'width':width,'height':height})
     subprocess.run(['node',str(ROOT/'scripts/art/compress-uploaded-atlases.cjs'),str(dest)],check=True)
-    meta={'source':entry['file'],'sourceSha256':entry['sha256'],'exportFingerprint':fingerprint,'form':entry['form'],'id':entry['id'],'sprite':int(root_id),'bodySprite':int(body_id),'inferredBodyBinding':not bool(body),'bodyShapeIds':changed,'frames':source_frames,'fps':24,'durationMs':math.ceil(source_frames/24*1000),'width':viewport[0],'height':viewport[1],'registration':registration,'pages':pages,'frameMap':frame_map,'poses':poses,'rectangles':rectangles,'bodyReference':reference}
+    meta={'source':entry['file'],'sourceSha256':entry['sha256'],'exportFingerprint':fingerprint,'form':entry['form'],'id':entry['id'],'sprite':int(root_id),'bodySprite':int(body_id),'inferredBodyBinding':not bool(body or entry.get('bodySprite')),'bodyShapeIds':changed,'frames':source_frames,'fps':24,'durationMs':math.ceil(source_frames/24*1000),'width':viewport[0],'height':viewport[1],'registration':registration,'pages':pages,'frameMap':frame_map,'poses':poses,'rectangles':rectangles,'bodyReference':reference}
     receipt.write_text(json.dumps(meta,separators=(',',':'))+'\n')
     poster=pieces[0][0].copy();poster=poster.crop(poster.getbbox());poster.thumbnail((128,128),Image.Resampling.LANCZOS);poster.save(dest/'poster.png',optimize=True)
     # Small contact sheet for visual review. Playback uses the exact same crops.
@@ -161,8 +161,36 @@ def run(entry):
     print(key,source_frames,'source frames;',len(unique),'unique;',len(pages),'pages',flush=True)
     return key,meta
 
+def export_bubblegum(work, ffdec_lib):
+    global CP
+    official=ROOT/'public/assets/original/official'
+    clips=json.loads((official/'manifest.json').read_text())['clips']
+    gum=[clip for clip in clips if clip['path'].endswith('/180097.swf')]
+    hashes={hashlib.sha256((official/'files'/clip['path']).read_bytes()).hexdigest() for clip in gum}
+    if len(gum)!=4 or len(hashes)!=1 or hashes!={clip['sha256'] for clip in gum}:
+        raise ValueError('The four archived bubble gum clips must be byte-identical')
+    source=official/'files'/next(clip['path'] for clip in gum if clip['level']==2)
+    classes=work/'classes'
+    classes.mkdir(parents=True,exist_ok=True)
+    tools=ROOT/'scripts/art'
+    subprocess.run(['javac','-cp',str(ffdec_lib/'ffdec_lib.jar'),'-d',str(classes),
+                    str(tools/'SourceExporter.java'),str(tools/'UploadedSwfExporter.java')],check=True)
+    CP=f'{classes}:{ffdec_lib}/*'
+    xml=work/'bubblegum.xml'
+    subprocess.run(java('SourceExporter','xml',source,xml),check=True)
+    # Sprite 58 holds three synchronized 194-frame tracks: shadow (3),
+    # neutral body (28), and face, hat and bubble (57).
+    run(dict(form='junior',id='180097',file=str(source.relative_to(ROOT)),
+             sha256=hashes.pop(),bodySprite='28'),source_root=ROOT,work_root=work,xml_path=xml)
+
 if __name__=='__main__':
-    parser=argparse.ArgumentParser();parser.add_argument('--only');parser.add_argument('--workers',type=int,default=2);args=parser.parse_args()
+    parser=argparse.ArgumentParser();parser.add_argument('--only');parser.add_argument('--workers',type=int,default=2)
+    parser.add_argument('--bubblegum',type=Path,metavar='WORK_DIR')
+    parser.add_argument('--ffdec-lib',type=Path,default=Path('/opt/jpexs/26.4.0/lib'))
+    args=parser.parse_args()
+    if args.bubblegum:
+        export_bubblegum(args.bubblegum.resolve(),args.ffdec_lib.resolve())
+        raise SystemExit(0)
     OUT.mkdir(parents=True,exist_ok=True)
     records=json.loads((SOURCES/'sources.json').read_text())['files'];selected=[r for r in records if not args.only or f"{r['form']}-{r['id']}"in args.only.split(',')]
     for entry in selected:

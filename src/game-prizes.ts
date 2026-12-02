@@ -18,5 +18,5 @@ export function gamePrizeChoices(pet:GameState):GamePrize[]{
 export function grantGamePrize(pet:GameState,prize:GamePrize):GameState{
  if(prize.kind==='item')return {...pet,inventory:{...pet.inventory,[prize.id]:(pet.inventory[prize.id]??0)+1}};
  if(prize.kind==='outfit')return {...pet,wardrobe:[...(pet.wardrobe??[]),prize.id as NonNullable<GameState['wardrobe']>[number]]};
- return {...pet,room:{owned:[...(pet.room?.owned??[]),prize.id],placed:pet.room?.placed??[]}};
+ return {...pet,room:{...pet.room,owned:[...(pet.room?.owned??[]),prize.id],placed:pet.room?.placed??[]}};
 }

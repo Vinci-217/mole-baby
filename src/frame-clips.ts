@@ -28,7 +28,8 @@ export function loadFrameClip(spec: FrameClipSpec): Promise<FrameClip> {
   const resolveSource = (name: string) => name.startsWith('./assets/') ? name : `${folder}/${name}`;
   const pending = loader().then(value => {
     const table = value as FrameClip;
-    const pages = table.pages.map(page => ({...page, neutral: resolveSource(page.neutral), mask: resolveSource(page.mask)}));
+    const pages = table.pages.map(page => ({...page, neutral: resolveSource(page.neutral),
+      ...(page.mask ? {mask: resolveSource(page.mask)} : {})}));
     return {...table, assetKey: spec.assetKey, pages};
   }).catch(error => {
     clips.delete(folder);

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { buyFood, buyItem, buyItems, care, changePetStage, evolvePet, EVOLUTIONS, COLORS, createPet, GAME_REWARD_COOLDOWN_MS, getItem, getNextStage, getPetCondition, getStage, GROWTH_MAX, GROWTH_STAGE_HOURS, ITEMS, parseSave, rewardGame, STAGES, tick, WAKE_GRACE_MS } from './game';
+import { buyFood, buyItem, buyItems, care, changePetStage, closePetSession, evolvePet, EVOLUTIONS, COLORS, createPet, GAME_REWARD_COOLDOWN_MS, getItem, getNextStage, getPetCondition, getStage, GROWTH_MAX, GROWTH_STAGE_HOURS, ITEMS, parseSave, rewardGame, STAGES, tick, WAKE_GRACE_MS } from './game';
 
 const NOW = 1_800_000_000_000;
 const HOUR = 3_600_000;
@@ -94,13 +94,42 @@ describe('autonomous rest',()=>{
     const awake=tick(resting,NOW+HOUR+7*60_000);expect(awake.sleeping).toBe(false);expect(awake.stats.energy).toBeCloseTo(84.983333,5);
     expect(p.sleeping).toBe(false);
   });
-  it('gives a manually woken pet a persisted grace period without forcing energy to refill',()=>{
+  it('gives a manually woken pet an online grace period and lets a long absence fully restore energy',()=>{
     const asleep={...fresh(),sleeping:true,stats:{...fresh().stats,energy:10}};
     const awake=care(asleep,'sleep',undefined,NOW).state;
     expect(awake).toMatchObject({sleeping:false,awakeUntil:NOW+WAKE_GRACE_MS});expect(awake.stats.energy).toBe(10);
-    const restored=parseSave(JSON.stringify(awake),NOW+5*60000)!;expect(restored.sleeping).toBe(false);
-    expect(restored.awakeUntil).toBe(NOW+WAKE_GRACE_MS);expect(restored.stats.energy).toBeLessThan(10);
-    expect(tick(restored,NOW+WAKE_GRACE_MS+1000).sleeping).toBe(true);
+    const stillAwake=tick(awake,NOW+5*60000);expect(stillAwake.sleeping).toBe(false);
+    expect(stillAwake.awakeUntil).toBe(NOW+WAKE_GRACE_MS);expect(stillAwake.stats.energy).toBeLessThan(10);
+    expect(tick(stillAwake,NOW+WAKE_GRACE_MS+1000).sleeping).toBe(true);
+    const restored=parseSave(JSON.stringify(awake),NOW+HOUR)!;
+    expect(restored).toMatchObject({sleeping:false,lastTick:NOW+HOUR,stats:{energy:100}});
+    expect(restored.awakeUntil).toBeUndefined();
+    expect(restored.stats.hunger).toBeLessThan(awake.stats.hunger);
+    expect(tick(restored,NOW+2*HOUR).stats.energy).toBe(98);
+  });
+  it('saves the departure timestamp at the current energy and restores only the elapsed rest',()=>{
+    const pet={...fresh(),stats:{...fresh().stats,energy:42}};
+    const departure=NOW+60_000,closed=closePetSession(pet,departure);
+    expect(closed.closedAt).toBe(departure);
+    expect(closed.stats.energy).toBeCloseTo(42-2/60,6);
+    expect(closePetSession(closed,departure+3000)).toBe(closed);
+    expect(tick(closed,departure+12000)).toBe(closed);
+    const returned=parseSave(JSON.stringify(closed),departure+12000)!;
+    expect(returned.closedAt).toBeUndefined();
+    expect(returned.stats.energy-closed.stats.energy).toBeCloseTo(2,6);
+    expect(parseSave(JSON.stringify(returned),departure+12000)?.stats.energy).toBe(returned.stats.energy);
+    expect(parseSave(JSON.stringify(closed),departure-1000)?.stats.energy).toBe(closed.stats.energy);
+    expect(tick(closed,departure+HOUR,'offline').stats.energy).toBe(100);
+  });
+  it('grants the round when energy falls through the sleep threshold during a minigame',()=>{
+    const p={...fresh(),stats:{...fresh().stats,energy:20.01}};
+    const playing=tick(p,NOW+60_000,'minigame');
+    expect(playing.sleeping).toBe(false);
+    expect(playing.stats.energy).toBeLessThan(20);
+    const result=rewardGame(playing,8,NOW+61_000,()=>0,{id:'tired-round',activeMs:61_000});
+    expect(result.ok).toBe(true);
+    expect(result.state.sleeping).toBe(false);
+    expect(tick(result.state,NOW+61_001).sleeping).toBe(true);
   });
   it('integrates consistently across a complete day and both sleep boundaries',()=>{
     const p={...fresh(),stats:{...fresh().stats,energy:24}};

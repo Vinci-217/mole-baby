@@ -18,7 +18,8 @@ describe('stage-matched original play timelines',()=>{
     const stale=playToolClip('junior','uploaded-'+source)!;
     for(const action of ['uploaded-'+source,'official-'+stale.id,'ambient-'+stale.id]){
      expect(playToolClip(form,action)?.id).toBe(native.id);
-     const frames=uploadedMotion(form,action);if(frames)expect(frames.form).toBe(target);
+     const frames=uploadedMotion(form,action);
+     expect(frames?.form).toBe(source==='180097'?'junior':target);
     }
    }
   }
@@ -31,12 +32,16 @@ describe('stage-matched original play timelines',()=>{
    const clip=playToolClip(form,'uploaded-'+source)!;
    const bytes=fs.readFileSync('public/assets/original/official/files/'+clip.path);
    expect(createHash('sha256').update(bytes).digest('hex')).toBe(clip.sha256);swfs++;
-   const spec=uploadedMotion(form,'uploaded-'+source);
-   if(!spec){expect(source).toBe('180097');continue;}
+   const spec=uploadedMotion(form,'uploaded-'+source)!;
    const table=JSON.parse(fs.readFileSync('public/assets/original/uploaded-actions/'+spec.assetKey+'/clip.json','utf8'));
    expect(table.sourceSha256).toBe(clip.sha256);expect(table.frames).toBe(spec.frames);expect(table.frameMap).toHaveLength(spec.frames);
    expect(table.fps).toBe(24);expect(table.frames).toBeGreaterThan(50);exported++;
+   if(source==='180097'){
+    expect(table.frames).toBe(194);
+    expect(table.bodySprite).toBe(28);
+    expect(uploadedMotion(form,'original-use-180097',source)).toBe(spec);
+   }
   }
-  expect(swfs).toBe(44);expect(exported).toBe(40);
+  expect(swfs).toBe(44);expect(exported).toBe(44);
  });
 });

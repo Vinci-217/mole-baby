@@ -28,7 +28,7 @@ export function findSharedFrameAtlases(publicRoot: string): SharedFrameAtlas[] {
       if (!existsSync(manifest)) continue;
       const {pages} = JSON.parse(readFileSync(manifest, 'utf8')) as {pages: FrameAtlasPage[]};
       for (const {neutral, mask} of pages) {
-        for (const name of [neutral, mask]) if (atlasName.test(name)) sourceFiles.add(`${folder}/${name}`);
+        for (const name of [neutral, mask]) if (name && atlasName.test(name)) sourceFiles.add(`${folder}/${name}`);
       }
     }
   }
@@ -61,5 +61,6 @@ export function shareFrameAtlasUrls<T extends {pages: FrameAtlasPage[]}>(file: s
     const atlas = shared.get(`${folder}/${name}`);
     return atlas ? `./${atlas.sharedWith}` : name;
   };
-  return {...clip, pages: clip.pages.map(page => ({...page, neutral: source(page.neutral), mask: source(page.mask)}))};
+  return {...clip, pages: clip.pages.map(page => ({...page, neutral: source(page.neutral),
+    ...(page.mask ? {mask: source(page.mask)} : {})}))};
 }

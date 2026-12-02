@@ -10,7 +10,7 @@ const pages = new DecodedAssetCache<HTMLCanvasElement>(
 );
 
 function preparePage(page: FrameAtlasPage, offsets: readonly number[], scale: number) {
-  const key = JSON.stringify([page.neutral, page.mask, page.width, page.height, offsets, scale]);
+  const key = JSON.stringify([page.neutral, page.mask, page.width, page.height, page.mask ? offsets : null, scale]);
   return pages.get(key, async () => {
     const width = page.width * scale;
     const height = page.height * scale;
@@ -23,6 +23,7 @@ function preparePage(page: FrameAtlasPage, offsets: readonly number[], scale: nu
     const neutral = await loadAnimationImage(page.neutral, page);
     context.drawImage(neutral, 0, 0, width, height);
     neutral.removeAttribute('src');
+    if (!page.mask) return canvas;
     const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
 
     const mask = await loadAnimationImage(page.mask, page);

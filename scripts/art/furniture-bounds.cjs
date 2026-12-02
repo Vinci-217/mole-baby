@@ -3,6 +3,7 @@
 const sharp=require('sharp'),fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'../..'),catalog=[
  ...require('../../public/assets/original/furniture/catalog.json'),
+ ...require('../../public/assets/original/furniture/pet-shop-catalog.json'),
  ...require('../../public/assets/original/furniture/archive-catalog.json'),
 ];
 const items=[...catalog.map(x=>[x.id,x.image]),...['leaf-rug','cushion','plant','bookcase','tea-table','lamp','leaf-clock','picture','certificate'].map(id=>[id,`./assets/generated/school/furniture/${id}.png`]),['message-board','./assets/original/message-board/board.png'],['music-box','./assets/original/furniture/music-box.png']];

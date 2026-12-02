@@ -21,10 +21,11 @@ public final class RoomFurnitureFrames {
         double zoom = Double.parseDouble(args[5]);
         int start = Integer.parseInt(args[6]);
         try (InputStream original = Files.newInputStream(Path.of(args[0]));
-             InputStream probe = Files.newInputStream(Path.of(args[1]))) {
-            SWF source = new SWF(original, false), probeSource = new SWF(probe, false);
+             InputStream probe = "-".equals(args[1]) ? null : Files.newInputStream(Path.of(args[1]))) {
+            SWF source = new SWF(original, false);
             Timeline pose = ((DefineSpriteTag) source.getCharacter(stateSprite)).getTimeline();
-            Timeline mask = ((DefineSpriteTag) probeSource.getCharacter(stateSprite)).getTimeline();
+            Timeline mask = probe == null ? null :
+                ((DefineSpriteTag) new SWF(probe, false).getCharacter(stateSprite)).getTimeline();
             RECT rect = pose.getDisplayRectWithFilters();
             save(pose, 0, 0, rect, zoom, out.resolve("reference.png"));
 
@@ -39,7 +40,7 @@ public final class RoomFurnitureFrames {
             // The host holds the state on frame 2 while its children play.
             for (int i = 0; i < cycles; i++) {
                 save(pose, 1, i + start, rect, zoom, out.resolve(i + "-n.png"));
-                save(mask, 1, i + start, rect, zoom, out.resolve(i + "-p.png"));
+                if (mask != null) save(mask, 1, i + start, rect, zoom, out.resolve(i + "-p.png"));
             }
             Files.writeString(out.resolve("source-camera.txt"),
                 rect.Xmin + " " + rect.Ymin + " " + rect.Xmax + " " + rect.Ymax);

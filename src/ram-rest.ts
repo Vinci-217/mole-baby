@@ -1,8 +1,14 @@
-import {OFFICIAL_CLIPS,originalClipForForms} from './official-clips';
+import {dailyFrameSpec} from './daily-frames';
+import {prepareFrameAtlases} from './frame-atlases';
+import {loadFrameClip} from './frame-clips';
 import type {RamForm} from './original-actions';
+import type {PetColor} from './pet-color';
 
-const naps=OFFICIAL_CLIPS.filter(clip=>clip.kind==='school'&&/\/lahmMovie\/pet\d+Movie\/0\.swf$/.test(clip.path));
-
-/** A short nap is the entrance to sleep. Later forms use their own sleep
- * loop when the archive has no nap for that exact body. */
-export const originalNapClip=(form:RamForm)=>originalClipForForms(naps,[form]);
+/** Only prepare the current form at its current colour. Sleep and wake use
+ * matching body registration and can hand over on the same painted canvas. */
+export async function preloadRestFrames(form:RamForm,color:PetColor) {
+  for(const action of ['sleep','wake']){
+    const spec=dailyFrameSpec(form,action);
+    if(spec)await prepareFrameAtlases((await loadFrameClip(spec)).pages,color,window.mobile ? .5 : 1);
+  }
+}

@@ -1,4 +1,4 @@
-import {useState, type ReactNode} from 'react';
+import {useState, type Ref} from 'react';
 import {petColorName} from '../pet-color';
 import {STAGES,getStage,getPetCondition} from '../game';
 import type {GameState} from '../game';
@@ -10,14 +10,14 @@ import './RoomPetPanel.css';
 interface Props {
   pet: GameState;
   memory: CompanionMemory;
-  portrait: ReactNode;
+  portraitRef: Ref<HTMLDivElement>;
   onRename: (name: string) => void;
   onWake: () => void;
   onMood: () => string | undefined;
   moodBusy: boolean;
 }
 
-export default function RoomPetPanel({pet,memory,portrait,onRename,onWake,onMood,moodBusy}: Props) {
+export default function RoomPetPanel({pet,memory,portraitRef,onRename,onWake,onMood,moodBusy}: Props) {
   const [name,setName] = useState(pet.name);
   const [rules,setRules] = useState(false);
   const [reply,setReply] = useState('');
@@ -26,7 +26,7 @@ export default function RoomPetPanel({pet,memory,portrait,onRename,onWake,onMood
 
   return <section className="room-pet-profile">
     <div className="room-pet-card">
-      <div className="room-pet-portrait">{portrait}</div>
+      <div ref={portraitRef} className="room-pet-portrait"/>
       <div>
         <form onSubmit={e=>{e.preventDefault();onRename(name)}}>
           <input aria-label="拉姆的新名字" value={name} maxLength={16} onChange={e=>setName(e.target.value)}/>

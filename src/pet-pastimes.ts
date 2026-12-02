@@ -18,9 +18,9 @@ export function mayPlay(pet: GameState): boolean {
   return playBlockReason(pet)===null
 }
 export function playBlockReason(pet:GameState):string|null{
-  if(pet.sleeping)return '拉姆正在睡觉，先轻轻叫醒它。'
-  if(pet.outing)return '拉姆正在外出，先叫它回来。'
-  if(pet.activity)return '先完成或结束当前课程、工作。'
+  if(pet.sleeping)return '唔……我还在睡呢，轻轻叫醒我就能一起玩啦。'
+  if(pet.outing)return '我在外面逛逛呢，想玩就先叫我回来呀！'
+  if(pet.activity)return '等我上完课或收工，就来陪你玩呀！'
   return unmetNeedReason(pet.stats,PLAY_REQUIREMENTS)
 }
 /** A local illusion uses original clothes; it never buys, unlocks or overwrites the wardrobe. */

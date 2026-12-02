@@ -400,7 +400,7 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible {
 .growth-choice small { color: #a58a54; font-size: 10px; }
 .growth-choice input { accent-color: #f49700; }
 .adopt-cta { min-width: 210px; min-height: 43px; font-size: 16px; letter-spacing: 1px; }
-.adoption-note { color: #a58a55; font-size: 10px; margin-top: 13px; }
+
 
 /* Transparent desktop mode must never inherit a scene or panel backing. */
 .pet-mode, .pet-mode body, .pet-mode #root,
@@ -569,7 +569,6 @@ body.native-pet-mode, body.native-pet-mode #root,
   .growth-choice label { font-size: 11px; }
   .growth-choice small { font-size: 9px; }
   .adopt-cta { min-width: 200px; min-height: 41px; font-size: 15px; }
-  .adoption-note { font-size: 9px; }
   .classic-toast { font-size: 11px; }
 }
 

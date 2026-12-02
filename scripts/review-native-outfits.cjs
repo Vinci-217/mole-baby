@@ -43,7 +43,7 @@ async function choose(page,name){const section=page.getByRole('region',{name:'�
  await enterHome(page);await roomTab(page,'成长');const settings=page.getByRole('region',{name:'当前成长阶段',exact:true});
  for(const [name,form] of [['中级拉姆','middle'],['高级拉姆','senior'],['种子期','seed']]){
   const button=settings.getByRole('button',{name:'切换到'+name,exact:true});if(!await button.count()&&name==='种子期')await settings.getByRole('button',{name:/切换到.*种子/}).click();else await button.click();await applyGrowthSettings(page);
-  const current=await save(page);if(form==='seed'){assert.equal(current.wearing,undefined);assert.deepEqual(current.wardrobe,before.wardrobe);}else{await clipReady(page,page.locator('.scene-character'));await expect(page.locator('.scene-character>.ram-sprite')).toHaveAttribute('data-form',form);}
+  const current=await save(page);if(form==='seed'){assert.equal(current.wearing,undefined);assert.deepEqual(current.wardrobe,before.wardrobe);}else{await clipReady(page,page.locator('.scene-character'));await expect(page.locator('.scene-character .ram-sprite')).toHaveAttribute('data-form',form);}
   checks.forms.push({form,wearing:current.wearing});
  }
  const after=await snapshot(page,'after');sameIdentity(before,after);const memory=await page.evaluate(id=>JSON.parse(localStorage.getItem('ramu-companion-memory-v1:'+id)),before.createdAt);assert(memory.events.some(e=>e.detail==='保留这段旧回忆'));

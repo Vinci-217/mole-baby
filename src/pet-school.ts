@@ -55,15 +55,15 @@ export function normalizeActivity(value:unknown,pet:Pick<GameState,'createdAt'|'
 }
 export function activityBlockReason(pet:GameState,kind:'course'|'restaurant',id?:CourseId):string|null{
  const c=courseById(id)
- if(pet.activity)return '先完成或结束当前课程、工作。'
- if(pet.sleeping)return '拉姆睡着了，先轻轻叫醒再来上课。'
- if(pet.outing)return '拉姆正在外出，先叫它回来。'
- if(getStage(pet.growth,pet.evolution)<1)return '初级拉姆开始可以上课和打工；种子需要先长大。'
+ if(pet.activity)return '我还在忙这一场呢，等我做完再开始呀！'
+ if(pet.sleeping)return '唔……我睡着啦，轻轻叫醒我，我就能来啦。'
+ if(pet.outing)return '我还在外面呢，先叫我回来呀！'
+ if(getStage(pet.growth,pet.evolution)<1)return '我还是小种子呀！长到初级，就能上课和打工啦。'
  if(kind==='course'){
-  if(!c)return '请选择要学习的课程。'
-  if(learned(pet,c.id))return '这门课已经结业，可以展示本领。'
-  if(c.requires&&!learned(pet,c.requires))return `先完成${courseById(c.requires)!.name}。`
-  if(getStage(pet.growth,pet.evolution)<c.minStage)return '第五阶段的神力拉姆才能学习三系变身课。'
+  if(!c)return '帮我选一门课吧，今天学什么好呢？'
+  if(learned(pet,c.id))return '我已经学完这门课啦，要看看我的本领吗？'
+  if(c.requires&&!learned(pet,c.requires))return `让我先学完${courseById(c.requires)!.name}，就能来啦！`
+  if(getStage(pet.growth,pet.evolution)<c.minStage)return '等我长到第五阶段，变成神力拉姆，就能学三系变身啦！'
  }
  return unmetNeedReason(pet.stats,kind==='restaurant'?RESTAURANT_REQUIREMENTS:ACTIVITY_REQUIREMENTS)
 }
@@ -73,7 +73,7 @@ export function beginActivity(pet:GameState,kind:'course'|'restaurant',id?:Cours
  const reason=activityBlockReason(pet,kind,id);if(reason)return fail(reason)
  if(!Number.isSafeInteger(now)||now<pet.lastTick)return fail('时间暂时不正确，请稍后再试。')
  const activity:PetActivity={id:`${pet.createdAt}:${now}`,kind,...(kind==='course'?{course:c!.id}:{continuous:true,paidCoins:0}),startedAt:now,endsAt:now+(kind==='restaurant'?JOB_MS:c!.minutes*60_000)}
- return {state:{...pet,activity,stats:{...pet.stats,energy:pet.stats.energy-(kind==='restaurant'?RESTAURANT_ENERGY_COST:5)}},ok:true,message:kind==='restaurant'?'围裙系好，去餐厅送餐啦！':`开始${c!.name}，这一节慢慢学。`}
+ return {state:{...pet,activity,stats:{...pet.stats,energy:pet.stats.energy-(kind==='restaurant'?RESTAURANT_ENERGY_COST:5)}},ok:true,message:kind==='restaurant'?'围裙系好啦，我去餐厅送餐咯！':`我要上${c!.name}啦，一点一点学给你看！`}
 }
 /** A persisted single activity settles once, even after reopening the app. */
 export function settleActivity(pet:GameState,now:number):GameState{

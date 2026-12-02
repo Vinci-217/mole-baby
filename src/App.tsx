@@ -5,7 +5,7 @@ import {autonomousActionLine,studyActionLine,isAmbientAction,originalItemClip,pl
 import {nextStudyActivity,originalStudyClip,preloadStudyActivity,type StudyActivity} from './ram-study';
 import {footballDuration,ramForm} from './original-actions';
 import {originalCareClip} from './original-care';
-import {DESKTOP_WORK_BOUNDS} from './desktop-restaurant-work';
+import {desktopWorkViewBounds,workViewScale,WORK_SCALE_DEFAULT} from './desktop-restaurant-work';
 import {WorkPresence} from './work-presence';
 import MessageBoard from './components/MessageBoard';
 import GameSoundToggle from './components/GameSoundToggle';
@@ -22,7 +22,7 @@ import {elementEffectRect} from './element-playback';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Maximize, Minimize, Scaling, CalendarCheck, Check } from 'lucide-react';
 import type { CSSProperties, FormEvent, ReactNode, SetStateAction } from 'react';
-import { COLORS, STAGES, EVOLUTIONS, MAX_SAVE_LENGTH, legacyUnlockedGrowth, configureGrowth, buyItems, care, createPet, getItem, getPetCondition, getStage, normalizeSavedPet, rewardGame, tick } from './game';
+import { COLORS, STAGES, EVOLUTIONS, MAX_SAVE_LENGTH, legacyUnlockedGrowth, configureGrowth, buyItems, care, closePetSession, createPet, getItem, getPetCondition, getStage, normalizeSavedPet, rewardGame, tick } from './game';
 import type { Action, GameState, PetColor, GrowthSelection } from './game';
 import Ram from './components/Ram';
 import DesktopCompanion from './components/DesktopCompanion';
@@ -41,6 +41,7 @@ import type { GameReceipt } from './components/game-receipt';
 import CarePocket from './components/CarePocket';
 import type {PocketCategory} from './components/CarePocket';
 import RoomPetPanel from './components/RoomPetPanel';
+import {useRoomRamSurface} from './room-ram-surface';
 import MacHelp from './components/MacHelp';
 import StageSettings from './components/StageSettings';
 import RoomDock from './components/RoomDock';
@@ -67,7 +68,7 @@ import { createMemory, loadMemory, recordCare, recordEvent, saveMemory, memoryKe
 import type { CompanionMemory } from './companion-memory';
 import './companion-life.css';
 import { usePresence } from './use-presence';
-import { claimDailyGreeting, greetingKey, presenceKey, welcomeLine, wantsQuiet } from './companion-presence';
+import { greetingKey, presenceKey, ramuVoice, welcomeLine, wantsQuiet } from './companion-presence';
 import { useIdleLife } from './use-idle-life';
 import { isPlaybackVisible, setNativePlaybackVisibility } from './playback-visibility';
 import { DEFAULT_IDLE_INTERVAL_SECONDS, validIdleIntervalSeconds } from './idle-behavior';
@@ -91,15 +92,16 @@ import {DeferredView,RoomFurnishingLayer,RoomFurnishingEditor,OriginalReadingBoo
   RestaurantWorkShowcase,FruitGame,MemoryGame,TreasureGame,MoreGames,ColorMixerGame} from './deferred-views';
 import {RAM_HANDBOOK_ID,READING_SHELF_ID,type RamBookId,type ReadingProgress} from './reading-progress';
 import {PET_SAVE_KEY,MAX_BACKUP_BYTES,InvalidPetBackup,validatePetBackup,restorePetBackup,petBackupText} from './pet-backup';
-import {buyFurniture,placeFurniture,duplicateFurniture,removeFurniture,changeReadingShelfPage,placementKey,hasPlacedMusicBox,MUSIC_BOX_ID,MUSIC_BOX_HOME_POSITION,type Placement} from './room-furnishings';
-import {roomFurnitureAction,type RoomFurniturePlayback} from './room-furniture-actions';
+import {buyFurniture,placeFurniture,duplicateFurniture,removeFurniture,changeReadingShelfPage,placementKey,hasPlacedMusicBox,
+  moveFurnitureLayer,saveRoomLayout,applyRoomLayout,deleteRoomLayout,clearRoomFurniture,MUSIC_BOX_ID,MUSIC_BOX_HOME_POSITION,type Placement} from './room-furnishings';
+import {roomFurnitureAction,roomFurnitureRemark,type RoomFurniturePlayback} from './room-furniture-actions';
 
 const SAVE_KEY = PET_SAVE_KEY;
 const PREFS_KEY = 'ramu-house-preferences-v2';
 type Panel = CompanionPanel | 'shop' | 'games' | 'growth' | 'settings' | 'decor' | 'wardrobe' | 'memories' | 'school' | 'bookshelf' | 'music-box' | null;
 type GameKind = 'fruit' | 'memory' | 'treasure' | ExtraGame | 'color-mixer' | 'restaurant';
 const GAME_LABELS: Record<GameKind, string> = {restaurant:'拉姆餐厅','color-mixer':'拉姆换色游戏', fruit:'拉姆接果子',memory:'口袋翻翻乐',rhythm:'拉姆拍拍乐',orchard:'草地采果',puzzle:'小屋拼拼乐',treasure:'小屋寻宝' };
-type Preferences = { roomPetScale:number; roomWander:boolean; gameSound:boolean; sound: boolean; soundVolume: number; lively: boolean; randomMagic:boolean; idleIntervalSeconds: number; outings: boolean; reminders: boolean; reminderMinutes: number; reminderSound: boolean; timerDirection:TimerDirection; presence: boolean; presenceMinutes: number };
+type Preferences = { workScale:number; roomPetScale:number; roomWander:boolean; gameSound:boolean; sound: boolean; soundVolume: number; lively: boolean; randomMagic:boolean; idleIntervalSeconds: number; outings: boolean; reminders: boolean; reminderMinutes: number; reminderSound: boolean; timerDirection:TimerDirection; presence: boolean; presenceMinutes: number };
 type Result = { state: GameState; message: string; ok: boolean };
 interface FocusStudy { petId:number; activity:StudyActivity; next:StudyActivity; shot:number; passage:number; played:number }
 const titles = { bookshelf:'我的拉姆书架','music-box':'音乐盒',notes:'小屋留言板',status:'我的拉姆',food:'拉姆的背包',play:'一起玩耍',shop:'拉姆用品商店',games:'小屋游戏',growth:'一起长大',memories:'回忆',settings:'小屋设置',decor:'布置小屋',wardrobe:'拉姆小衣橱',school:'拉姆学院' };
@@ -108,10 +110,12 @@ function readSave() {
   const raw=localStorage.getItem(SAVE_KEY);if(!raw||raw.length>MAX_SAVE_LENGTH)return null;
   const stored=JSON.parse(raw);let selected=false;
   try{const history=JSON.parse(localStorage.getItem(memoryKey(stored))??'null');selected=history?.version===1&&history.petId===String(stored.createdAt)&&Array.isArray(history.events)&&history.events.some((event:{kind?:string})=>event?.kind==='stage-choice');if(history?.petId===String(stored.createdAt)&&!Number.isFinite(stored.naturalGrowth))stored.highestGrowth=Math.max(typeof stored.highestGrowth==='number'&&Number.isFinite(stored.highestGrowth)?stored.highestGrowth:0,legacyUnlockedGrowth(history.events))}catch{}
-  const restored=normalizeSavedPet(stored,Date.now(),selected);return restored&&stored.stats?recordStatChange(stored,restored,'离线期间的消耗、休息与活动结算',restored.lastTick):restored;
+  const now=Date.now(),restored=normalizeSavedPet(stored,now,selected);
+  if(!restored)return null;
+  return {pet:recordStatChange(stored,restored,'离线状态结算与精力恢复',now),energy:restored.stats.energy-stored.stats.energy,openedAt:now};
  }catch{return null}
 }
-function readPrefs(): Preferences { try { const p = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}'); return { roomPetScale:roomPetScale(p.roomPetScale), roomWander:p.roomWander!==false, gameSound:typeof p.gameSound==='boolean'?p.gameSound:p.sound!==false, sound: p.sound !== false, soundVolume: typeof p.soundVolume === 'number' && Number.isFinite(p.soundVolume) ? Math.max(0,Math.min(1,p.soundVolume)) : .45, lively: p.lively !== false, randomMagic:p.randomMagic===true, idleIntervalSeconds: validIdleIntervalSeconds(p.idleIntervalSeconds), outings: p.outings !== false, reminders: p.reminders !== false, reminderMinutes: validReminderMinutes(p.reminderMinutes), reminderSound: p.reminderSound !== false, timerDirection: p.timerDirection==='countup'?'countup':'countdown', presence: p.presence !== false, presenceMinutes: [10,20,40].includes(p.presenceMinutes)?p.presenceMinutes:20 }; } catch { return { roomPetScale:1, roomWander:true, gameSound:true, sound: true, soundVolume: .45, lively: true, randomMagic:false, idleIntervalSeconds: DEFAULT_IDLE_INTERVAL_SECONDS, outings: true, reminders: true, reminderMinutes: 40, reminderSound: true, timerDirection:'countdown', presence: true, presenceMinutes: 20 }; } }
+function readPrefs(): Preferences { try { const p = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}'); return { workScale:workViewScale(p.workScale), roomPetScale:roomPetScale(p.roomPetScale), roomWander:p.roomWander!==false, gameSound:typeof p.gameSound==='boolean'?p.gameSound:p.sound!==false, sound: p.sound !== false, soundVolume: typeof p.soundVolume === 'number' && Number.isFinite(p.soundVolume) ? Math.max(0,Math.min(1,p.soundVolume)) : .45, lively: p.lively !== false, randomMagic:p.randomMagic===true, idleIntervalSeconds: validIdleIntervalSeconds(p.idleIntervalSeconds), outings: p.outings !== false, reminders: p.reminders !== false, reminderMinutes: validReminderMinutes(p.reminderMinutes), reminderSound: p.reminderSound !== false, timerDirection: p.timerDirection==='countup'?'countup':'countdown', presence: p.presence !== false, presenceMinutes: [10,20,40].includes(p.presenceMinutes)?p.presenceMinutes:20 }; } catch { return { workScale:WORK_SCALE_DEFAULT, roomPetScale:1, roomWander:true, gameSound:true, sound: true, soundVolume: .45, lively: true, randomMagic:false, idleIntervalSeconds: DEFAULT_IDLE_INTERVAL_SECONDS, outings: true, reminders: true, reminderMinutes: 40, reminderSound: true, timerDirection:'countdown', presence: true, presenceMinutes: 20 }; } }
 function GameDialog({ title, children, onClose, wide = false }: { title: string; children: ReactNode; onClose: () => void; wide?: boolean }) {
   const dialog = useRef<HTMLDivElement>(null); const close = useRef(onClose); close.current = onClose;
   useEffect(() => {
@@ -125,7 +129,9 @@ function GameDialog({ title, children, onClose, wide = false }: { title: string;
 export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
   const webEdition=isWebApp();
   const nativeDrawingBounds=useNativeDrawingBounds();
-  const [pet, setPetRaw] = useState<GameState | null>(readSave);
+  const [launch] = useState(readSave);
+  const [pet, setPetRaw] = useState<GameState | null>(launch?.pet??null);
+  const launchGreeting=useRef(launch);
   const setPet=useCallback((change:SetStateAction<GameState|null>,reason='自然消耗与休息')=>{
     setPetRaw(previous=>{const next=typeof change==='function'?change(previous):change;return previous&&next?recordStatChange(previous,next,reason):next;});
   },[]);
@@ -134,8 +140,10 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
   const [panel, setPanel] = useState<Panel>(null);
   const books=useBookDownloads(panel==='decor'||panel==='settings');
   const [furniturePlayback,setFurniturePlayback]=useState<RoomFurniturePlayback|null>(null);
+  const [furnitureAnimation,setFurnitureAnimation]=useState<RoomFurniturePlayback|null>(null);
   const furnitureSequence=useRef(0);
   const dismountFurniture=useCallback(()=>setFurniturePlayback(null),[]);
+  const stopFurnitureActions=useCallback(()=>{setFurniturePlayback(null);setFurnitureAnimation(null);},[]);
   const [roomWalking,setRoomWalking]=useState(false);
   const [roomSizeDraft,setRoomSizeDraft]=useState<number|null>(null);
   const [shelfBook,setShelfBook]=useState<RamBookId|undefined>();
@@ -172,6 +180,8 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
   const invitationRef = useRef(invitation); invitationRef.current = invitation;
   const suggestionSequence = useRef(0), nameSequence = useRef(0), nameCallUntil = useRef(0);
   const [game, setGame] = useState<GameKind | null>(null);
+  const gameRef=useRef(game);gameRef.current=game;
+  const sessionOpen=useRef(true);
   const [reset, setReset] = useState(false);
   const [pocketCategory, setPocketCategory] = useState<PocketCategory>('food');
   const [shopCategory,setShopCategory]=useState<PocketCategory>('food');
@@ -208,12 +218,17 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
   const nativePet = petMode || startingDesktopPet;
   const floating = nativePet || preview;
   const roomStatusOpen = !floating && panel === 'status';
+  const roomRamSurface = useRoomRamSurface();
   useEffect(()=>{if(floating||panel!==null||game!==null||!pet)setRoomSizeDraft(null)},[floating,panel,game,pet?.createdAt]);
   function finishRoomSize(commit:boolean){if(commit&&roomSizeDraft!==null)setPrefs(p=>({...p,roomPetScale:roomPetScale(roomSizeDraft)}));setRoomSizeDraft(null)}
   const condition = getPetCondition(current);
-  const spokenBubble=bubbleIsDescription?bubble:petSpeech(current,bubble);
+  const spokenBubble=ramuVoice(bubbleIsDescription?bubble:petSpeech(current,bubble));
   const workingAway = current.activity?.kind==='restaurant';
-  const renderedAction = (workingAway?'still':activityAction(current.activity)) ?? (action !== 'idle' ? action : desktopState.motion === 'left' ? 'walk-left' : desktopState.motion === 'right' ? 'walk-right' : condition.action);
+  const updateWorkScale=(scale:number)=>setPrefs(previous=>({...previous,workScale:workViewScale(scale)}));
+  const restChanged=previousRest.current?.petId===current.createdAt&&previousRest.current.sleeping!==current.sleeping;
+  const sleepIntro=action==='sleep'||restChanged&&current.sleeping;
+  const renderedAction = (workingAway?'still':activityAction(current.activity)) ?? (restChanged&&!current.sleeping?'wake':
+    action !== 'idle' ? action : desktopState.motion === 'left' ? 'walk-left' : desktopState.motion === 'right' ? 'walk-right' : condition.action);
   const actionAppearance=petActionAppearance(current,current.sleeping?'sleep':renderedAction,actionItemId);
   const musicBoxPlaced = hasPet && hasPlacedMusicBox(current);
   const roomMedia = useRoomMedia(hasPet && !floating, musicBoxPlaced, game==='restaurant'&&workingAway?'./assets/original/restaurant/audio/bgSound.mp3':undefined);
@@ -254,12 +269,41 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
   }),[]);
   useEffect(()=>{
     const checkpoint=()=>{if(updateSnapshot.current()){void window.desktop?.flushSave?.().catch(()=>{});try{const text=diskSnapshot.current();if(text)void window.desktop?.localSaves?.checkpoint(text).catch(()=>{})}catch{}}};
-    window.addEventListener('pagehide',checkpoint);window.addEventListener('blur',checkpoint);
-    return()=>{window.removeEventListener('pagehide',checkpoint);window.removeEventListener('blur',checkpoint)};
-  },[]);
+    const leave=()=>{
+      sessionOpen.current=false;
+      const saved=petRef.current;
+      if(saved&&!awaitingAdoption.current){
+        const next=recordStatChange(saved,closePetSession(saved),'自然消耗与休息');
+        petRef.current=next;
+        setPetRaw(next);
+      }
+      checkpoint();
+    };
+    const returnToApp=()=>{
+      const saved=petRef.current;
+      sessionOpen.current=true;
+      if(saved?.closedAt===undefined||awaitingAdoption.current)return;
+      const now=Date.now(),next=recordStatChange(saved,tick(saved,now,'offline'),'离线状态结算与精力恢复',now);
+      previousRest.current={petId:next.createdAt,sleeping:next.sleeping};
+      petRef.current=next;
+      setPetRaw(next);
+      launchGreeting.current=null;
+      speak(welcomeLine(loadMemory(next),next.stats.energy-saved.stats.energy,now),9500,true);
+    };
+    const pageShow=(event:PageTransitionEvent)=>{if(event.persisted)returnToApp()};
+    let wasVisible=false;
+    const unsubscribe=window.desktop?.onStateChanged(state=>{
+      if(state.windowVisible===true){
+        wasVisible=true;
+        if(!sessionOpen.current)returnToApp();
+      }else if(wasVisible&&state.windowVisible===false&&sessionOpen.current)leave();
+    });
+    window.addEventListener('pagehide',leave);window.addEventListener('pageshow',pageShow);window.addEventListener('blur',checkpoint);
+    return()=>{unsubscribe?.();window.removeEventListener('pagehide',leave);window.removeEventListener('pageshow',pageShow);window.removeEventListener('blur',checkpoint)};
+  },[speak]);
   useEffect(() => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* Pet save has its own error notice. */ } }, [prefs]);
   useEffect(() => {
-    const advance = () => setPet(p => p ? advancePet(p) : p);
+    const advance = () => {if(sessionOpen.current)setPet(p => p ? advancePet(p) : p)};
     const resume = () => { if (!document.hidden) advance(); };
     const timer = setInterval(advance, 15000);
     const unsubscribe = window.mobile?.on('resume', advance);
@@ -300,22 +344,28 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
       // its first bounds. The renderer is already usable; reveal it so the
       // user can retry from the tray instead of leaving a permanently hidden
       // adoption/normal window.
-      notify(desktop.platform==='android'?'小屋暂时未能打开，请重试。':'窗口暂时未能准备好，请从托盘重试。');
+      notify(desktop.platform==='android'?'哎呀，小屋没打开。再试一次回来找我呀！':'我的窗口还没准备好呢，从托盘再找我一次吧！');
       ready();
     });
     return () => { cancelled = true; };
   }, [hasPet, notify]);
   useEffect(() => {
     function greet(){
-      const saved=petRef.current;if(!saved||awaitingAdoption.current)return;
-      if(window.desktop?.isElectron?desktopState.windowVisible!==true:document.hidden)return;
-      if(claimDailyGreeting(saved))speak(welcomeLine(saved,loadMemory(saved)),8500,true);
+      const greeting=launchGreeting.current,saved=petRef.current;
+      if(!saved||greeting?.pet.createdAt!==saved.createdAt||awaitingAdoption.current)return;
+      const visible=window.desktop?.isElectron
+        ? !startingDesktopPet&&desktopState.windowVisible===true
+        : !document.hidden&&(!window.mobile||desktopState.windowVisible!==false);
+      if(!visible)return;
+      launchGreeting.current=null;
+      speak(welcomeLine(loadMemory(saved),greeting.energy,greeting.openedAt),9500,true);
     }
     greet();
     document.addEventListener('visibilitychange',greet);
+    window.addEventListener('focus',greet);
     const unsubscribe=window.mobile?.on('resume',greet);
-    return()=>{document.removeEventListener('visibilitychange',greet);unsubscribe?.()};
-  }, [pet?.createdAt,desktopState.windowVisible,speak]);
+    return()=>{document.removeEventListener('visibilitychange',greet);window.removeEventListener('focus',greet);unsubscribe?.()};
+  }, [pet?.createdAt,desktopState.windowVisible,startingDesktopPet,speak]);
   useEffect(()=>window.mobile?.on('back',()=>{
     if(reset){setReset(false);return;}
     if(game){setGame(null);return;}
@@ -385,19 +435,23 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
   const interactionReason = animationBlockReason({action,timerRunning:timer.running||Boolean(focusPose),careUntil:careUntil.current,dizzyUntil:dizzyUntil.current});
   const selectedFurniture=furniturePlayback&&pet?.createdAt===furniturePlayback.petId&&stage>0
     ?current.room?.placed.find(piece=>placementKey(piece)===furniturePlayback.key):undefined;
-  const furnitureSeat=floating?undefined:selectedFurniture;
-  const activeFurniturePlayback=furnitureSeat&&panel!=='decor'&&game===null&&!reset&&roomSizeDraft===null&&action==='idle'&&
+  const canRenderFurniture=!floating&&panel!=='decor'&&game===null&&!reset&&roomSizeDraft===null;
+  const activeFurniturePlayback=selectedFurniture&&canRenderFurniture&&action==='idle'&&
     !current.sleeping&&!current.activity&&!current.outing&&!timer.running?furniturePlayback:null;
+  const animatedPlacement=furnitureAnimation?.petId===pet?.createdAt&&furnitureAnimation
+    ?current.room?.placed.find(piece=>placementKey(piece)===furnitureAnimation.key):undefined;
+  const activeFurnitureAnimation=canRenderFurniture&&animatedPlacement?furnitureAnimation:null;
+  const furnitureSeat=activeFurniturePlayback?.ready?selectedFurniture:undefined;
   useEffect(()=>{
-    if(furniturePlayback&&!selectedFurniture)setFurniturePlayback(null);
-    else if(!activeFurniturePlayback&&furniturePlayback?.ready)setFurniturePlayback({...furniturePlayback,ready:false});
-  },[furniturePlayback,selectedFurniture,activeFurniturePlayback]);
+    if(furniturePlayback&&!activeFurniturePlayback)dismountFurniture();
+    if(furnitureAnimation&&!animatedPlacement)setFurnitureAnimation(null);
+  },[furniturePlayback,activeFurniturePlayback,furnitureAnimation,animatedPlacement,dismountFurniture]);
   useEffect(()=>{
-    if(!furnitureSeat||panel!==null||game!==null||reset)return;
-    const stop=(event:KeyboardEvent)=>{if(event.key==='Escape')dismountFurniture();};
+    if(!(activeFurniturePlayback||activeFurnitureAnimation)||panel!==null||game!==null||reset)return;
+    const stop=(event:KeyboardEvent)=>{if(event.key==='Escape')stopFurnitureActions();};
     document.addEventListener('keydown',stop);
     return()=>document.removeEventListener('keydown',stop);
-  },[furnitureSeat,panel,game,reset,dismountFurniture]);
+  },[activeFurniturePlayback,activeFurnitureAnimation,panel,game,reset,stopFurnitureActions]);
   const interactionBusy = Boolean(desktopState.petResizing) || Boolean(current.activity) || current.sleeping || Boolean(current.outing) || interactionReason !== null;
   const schoolBusy = isOfficialAction(action)&&!isAmbientAction(action) || timer.running || Date.now()<careUntil.current || ['play','dizzy'].includes(action);
   const tellPresence = usePresence({pet,memory:currentMemory,enabled:prefs.presence,minutes:prefs.presenceMinutes,reading:timer.running,
@@ -409,7 +463,7 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
   const desktopIdleBlocked = floating && (desktopState.edgePose === 'tucking' || (desktopState.motion ?? 'idle') !== 'idle' || Boolean(desktopState.dragPoint) || desktopState.companionPanel);
   useIdleLife({
     pet: pet ?? undefined, memory: currentMemory, intervalSeconds: prefs.idleIntervalSeconds, enabled: prefs.lively, randomMagic:magicLearned&&prefs.randomMagic,
-    blocked: nativeWindowHidden || desktopIdleBlocked || (!floating && roomWalking) || Boolean(furnitureSeat || desktopState.petResizing) ||
+    blocked: nativeWindowHidden || desktopIdleBlocked || (!floating && roomWalking) || Boolean(activeFurniturePlayback || desktopState.petResizing) ||
       snoozed || interactionReason !== null || (panel !== null && !roomStatusOpen) || game !== null || reset ||
       roomSizeDraft !== null || action !== 'idle' || bubbleVisible,
     onAction(next, sequence) {
@@ -429,10 +483,11 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
   const previousActivity=useRef(pet?.activity);
   function advancePet(saved:GameState){
     const now=Date.now(),gap=now-workHeartbeat.current;
+    const mode=gameRef.current===null?'online':'minigame';
     if(saved.activity?.kind==='restaurant'&&(!workPresence.current.isPresent(document.hidden,now)||navigator.onLine===false||gap>5000||gap<0)){
-      previousActivity.current=undefined;return tick(cancelActivity(saved),now);
+      previousActivity.current=undefined;return tick(cancelActivity(saved),now,mode);
     }
-    return tick(saved,now);
+    return tick(saved,now,mode);
   }
   useEffect(()=>{
     const cancelWork=()=>{
@@ -454,7 +509,7 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
   useEffect(()=>{
     const before=previousActivity.current;previousActivity.current=pet?.activity;
     if(!pet||!before||!before.id.startsWith(`${pet.createdAt}:`)||pet.activity?.id===before.id||Date.now()<before.endsAt)return;
-    const c=courseById(before.course),text=before.kind==='restaurant'?(before.continuous?`打工已结束，本次已结算 ${before.paidCoins??0} 摩尔豆。`:`工作完成！摩尔豆 +${JOB_PAY}`):before.course==='magic'?'魔法课学习完成！获得魔法法杖，已放进衣橱。':`${c!.name}学习完成！已掌握。`;
+    const c=courseById(before.course),text=before.kind==='restaurant'?(before.continuous?`我收工啦，这一趟赚了 ${before.paidCoins??0} 摩尔豆！`:`我把餐送完啦，赚到 ${JOB_PAY} 摩尔豆！`):before.course==='magic'?'我学完魔法课啦！魔法法杖已经放进衣橱哦。':`我学完${c!.name}啦，要看看我的本领吗？`;
     notify(text);speak(text);playGameSound('reward',prefs.gameSound);
     if(before.kind==='course'){setCourseCompletion(text);clearTimeout(timers.current.course);timers.current.course=setTimeout(()=>setCourseCompletion(''),6500)}
     if(before.kind==='restaurant'&&!before.continuous){
@@ -464,20 +519,20 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
   },[pet?.activity,pet?.education]);
   async function enterRestaurant(){
     if(!petRef.current)return;
-    if(schoolBusy){notify('先结束正在进行的互动或专注计时吧。');return;}
+    if(schoolBusy){notify('等这次互动或专注计时结束，我就能去餐厅啦！');return;}
     await enterHome();setGame('restaurant');
   }
   function startActivity(kind:'course'|'restaurant',id?:CourseId){
     const saved=petRef.current;if(!saved)return;
-    if(kind==='restaurant'&&navigator.onLine===false){notify('联网后再让拉姆去打工吧。');return;}
-    if(schoolBusy){notify('先结束正在进行的互动或专注计时吧。');return;}
+    if(kind==='restaurant'&&navigator.onLine===false){notify('哎呀，餐厅要联网才能打工，连上以后再带我去吧！');return;}
+    if(schoolBusy){notify('等这次互动或专注计时结束，我再出发呀！');return;}
     const result=beginActivity(tick(saved),kind,id);if(!result.ok){notify(result.message);return;}
     if(kind==='restaurant'){workHeartbeat.current=Date.now();petRef.current=result.state;if(game!=='restaurant')setGame(null);setBubbleVisible(false);void window.desktop?.setCompanionPanel(false);}
     setCourseCompletion('');clearInvitation();pastimeRun.current=null;clearTimeout(timers.current.animation);setActionId(n=>n+1);setPanel(null);apply(result);setAction('idle');
   }
   function stopActivity(){
     const saved=petRef.current;if(!saved?.activity)return;
-    previousActivity.current=undefined;const work=saved.activity.kind==='restaurant',next=work?finishRestaurantWork(saved):cancelActivity(saved);petRef.current=next;setPet(next);notify(work?`打工结束，已按在线时长结算 ${next.coins-saved.coins+(saved.activity.paidCoins??0)} 摩尔豆。`:'已经回来啦。这次未完成的课程不结算。');
+    previousActivity.current=undefined;const work=saved.activity.kind==='restaurant',next=work?finishRestaurantWork(saved):cancelActivity(saved);petRef.current=next;setPet(next);notify(work?`我收工回来啦，在线打工一共赚了 ${next.coins-saved.coins+(saved.activity.paidCoins??0)} 摩尔豆！`:'我先回来陪你啦。这节还没上完，进度下次从头算哦。');
   }
   function showSkill(id:CourseId){
     const saved=petRef.current;if(!saved||!learned(saved,id)||schoolBusy||saved.sleeping||saved.activity||saved.outing)return;
@@ -513,6 +568,40 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
     petRef.current=next;setPet(next);
     return placementKey(copy);
   }
+  function changeFurnitureLayer(key:string,direction:-1|1){
+    const saved=petRef.current;if(!saved)return;
+    const next=moveFurnitureLayer(saved,key,direction);
+    if(next!==saved){petRef.current=next;setPet(next);}
+  }
+  function commitRoomChange(next:GameState|undefined){
+    if(!next||next===petRef.current)return false;
+    try{localStorage.setItem(SAVE_KEY,JSON.stringify(next));}
+    catch{setSaveError(true);notify('哎呀，小屋这次没存好。看看存储空间，再试一次吧！');return false;}
+    petRef.current=next;setPet(next);setSaveError(false);
+    return true;
+  }
+  function saveLayout(name:string){
+    const saved=petRef.current;
+    return commitRoomChange(saved?saveRoomLayout(saved,name,roomMedia.background.id):undefined);
+  }
+  function applyLayout(id:string){
+    const saved=petRef.current,result=saved?applyRoomLayout(saved,id):undefined;
+    if(!result||!commitRoomChange(result.state))return false;
+    stopFurnitureActions();
+    roomMedia.update({backgroundId:result.backgroundId});
+    return true;
+  }
+  function deleteLayout(id:string){
+    const saved=petRef.current;
+    return commitRoomChange(saved?deleteRoomLayout(saved,id):undefined);
+  }
+  function clearFurniture(){
+    const saved=petRef.current;
+    if(!commitRoomChange(saved?clearRoomFurniture(saved):undefined))return false;
+    stopFurnitureActions();
+    notify('我把家具都收回仓库啦！');
+    return true;
+  }
   function openBookSettings(){
     if(panel==='decor'&&!updateSnapshot.current()){setSaveError(true);return;}
     setPanel('settings');
@@ -528,25 +617,38 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
     if(id==='message-board')void openBoard();
     else if(id===MUSIC_BOX_ID)setPanel('music-box');
     else if(id===READING_SHELF_ID)openShelf();
-    else if(roomFurnitureAction(id)){
+    else {
+      const remark=roomFurnitureRemark(id),motion=roomFurnitureAction(id);
+      if(!remark&&!motion)return;
       const saved=petRef.current,key=placementKey(piece);
       if(!saved||floating||panel!==null||game!==null||roomSizeDraft!==null)return;
+      if(motion&&!motion.includesPet){
+        const serial=++furnitureSequence.current;
+        setFurnitureAnimation(run=>run?.key===key?null:{key,serial,petId:saved.createdAt,ready:false});
+        return;
+      }
       if(furniturePlayback?.key===key){dismountFurniture();return;}
-      if(getStage(saved.growth,saved.evolution)===0){speak('拉姆长到初级就能用这件家具啦。',4200,true);return;}
+      if(getStage(saved.growth,saved.evolution)===0){speak('bibo~ 等我长到初级，就能来玩这件家具啦！',4200,true);return;}
       const blocked=playBlockReason(saved)??interactionReason;
       if(blocked){speak(blocked,4200,true);return;}
       clearInvitation();setBubbleVisible(false);
+      if(remark){
+        if(furniturePlayback){notify(remark.line);return;}
+        speak(remark.line,4200,true);return;
+      }
       if(action!=='idle')animate('idle');
       setFurniturePlayback({key,serial:++furnitureSequence.current,petId:saved.createdAt,ready:false});
     }
   }
   function furnitureMotionReady(serial:number){
-    setFurniturePlayback(run=>run?.serial===serial?{...run,ready:true}:run);
+    if(activeFurniturePlayback?.serial===serial)setFurniturePlayback(run=>run?.serial===serial?{...run,ready:true}:run);
+    else if(activeFurnitureAnimation?.serial===serial)setFurnitureAnimation(run=>run?.serial===serial?{...run,ready:true}:run);
   }
   function finishFurnitureMotion(serial:number,success=true){
-    if(success)return;
-    if(activeFurniturePlayback?.serial===serial)speak('这件家具的动画暂时没能打开，可以再试一次。',4200,true);
+    if(!success&&activeFurniturePlayback?.serial===serial)speak('哎呀，我还没能玩起来，再点我试试呀！',4200,true);
+    if(!success&&activeFurnitureAnimation?.serial===serial)notify('哎呀，这件家具还没动起来。再点一次试试吧！');
     setFurniturePlayback(run=>run?.serial===serial?null:run);
+    setFurnitureAnimation(run=>run?.serial===serial?null:run);
   }
   function updateShelfPage(key:string,page:number){const saved=petRef.current;if(!saved)return;const next=changeReadingShelfPage(saved,key,page);petRef.current=next;setPet(next)}
   function closeOriginalBook(){setPanel(null)}
@@ -555,7 +657,7 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
     const saved=petRef.current;if(!saved)return;
     const reason=playBlockReason(saved);if(reason){notify(reason);return;}
     const blocked=animationBlockReason({action,timerRunning:timer.running,careUntil:careUntil.current,dizzyUntil:dizzyUntil.current});if(blocked){notify(blocked);return;}
-    if(kind==='spell'&&!learned(saved,'magic')){notify('先到拉姆学院学会魔术，再展示变身本领吧。');return}
+    if(kind==='spell'&&!learned(saved,'magic')){notify('等我去拉姆学院学会魔术，就能变身给你看啦！');return}
     clearInvitation();if(!floating)setPanel(null);preparePetSound(prefs.sound);animate(kind);pastimeRun.current={petId:saved.createdAt,kind};
     if(announce)speak(autonomousActionLine(kind,saved,sequence),6500,true);
   }
@@ -590,7 +692,7 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
   }
   function startOuting(manual=false,sequence=0){
     const saved=petRef.current;if(!saved||saved.activity||timer.running||Date.now()<careUntil.current||Date.now()<dizzyUntil.current)return false;
-    const next=beginOuting(saved,sequence,Date.now(),manual);if(!next){if(manual)notify(getStage(saved.growth,saved.evolution)===0?'小花盆先留在家，长成初级再去逛逛吧。':playBlockReason(saved)??'暂时不能外出，请稍后再试。');return false}
+    const next=beginOuting(saved,sequence,Date.now(),manual);if(!next){if(manual)notify(getStage(saved.growth,saved.evolution)===0?'小花盆先留在家呀，等我长到初级就能出去逛啦！':playBlockReason(saved)??'我现在还出不了门，等会儿再来叫我吧。');return false}
     clearInvitation();if(manual)setPanel(null);pastimeRun.current=null;clearTimeout(timers.current.animation);setAction('idle');setActionItemId(undefined);setCareFeedback(null);
     petRef.current=next;setPet(next);speak(`我去${next.outing!.place}逛逛，过几分钟就回来。想我了就叫我！`,12000);
     setMemory(m=>m?recordEvent(m,{kind:'outing-start',detail:`我出发去了${next.outing!.place}，约好几分钟后回来。`}):m);return true;
@@ -610,7 +712,7 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
     const saved=petRef.current;if(document.hidden||!saved||interactionBusy)return
     clearInvitation();const response=moodResponse(saved,currentMemory);animate(response.action);if(response.action==='mood-joy')playInteractionPreview('sparkle',prefs.sound);speak(response.line,9500)
     setMemory(m=>m?recordEvent(m,{kind:'mood-check',detail:'你关心我现在的心情，我用真实的状态回应了你。'}):m)
-    return petSpeech(saved,response.line);
+    return ramuVoice(petSpeech(saved,response.line));
   }
   function watchButterfly(invited=false){
     if(document.hidden||!petRef.current||petRef.current.sleeping||Date.now()<careUntil.current||Date.now()<dizzyUntil.current)return false;
@@ -663,25 +765,29 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
   useEffect(()=>{
     // Idle bodies keep their compact frame. A costume or active original
     // action can publish a larger drawing surface without changing body size.
-    const bounds=petMode&&!workingAway?drawingUnion([...(nativeDrawingBounds?[nativeDrawingBounds]:[]),...(current.wearing&&!reading?[{x:-100,y:-80,width:360,height:420}]:[])]):null;
+    const bounds=petMode&&workingAway?desktopWorkViewBounds(prefs.workScale):
+      petMode?drawingUnion([...(nativeDrawingBounds?[nativeDrawingBounds]:[]),...(current.wearing&&!reading?[{x:-100,y:-80,width:360,height:420}]:[])]):null;
     void window.desktop?.setPetArtworkBounds?.(bounds).catch(()=>{});
-  },[petMode,current.wearing,reading,workingAway,nativeDrawingBounds]);
+  },[petMode,current.wearing,reading,workingAway,nativeDrawingBounds,prefs.workScale]);
   const normalizedEffectAction=normalizeRamAction(action,stage);
   const effectId=normalizedEffectAction.startsWith('element-')?normalizedEffectAction.slice(8):null;
   const actualForm=ramForm(stage,current.evolution);
   const adaptedAmbient=usesAmbientAdaptation(actualForm,action,Boolean(current.wearing));
   const importedEffect=adaptedAmbient||usesAmbientFootballFrames(actualForm,action)?undefined:uploadedMotion(actionAppearance.form,action,actionItemId);
   useEffect(()=>{
-    const rect=petMode?(importedEffect?frameClipRect(importedEffect,actionAppearance.form):effectId?elementEffectRect(effectId,actionAppearance.form):null):null;
-    const bounds=petMode&&workingAway?DESKTOP_WORK_BOUNDS:rect?drawingUnion([{...rect,x:rect.x+30,y:rect.y+71},...(nativeDrawingBounds?[nativeDrawingBounds]:[])]):null;
+    const rect=petMode&&!workingAway?(importedEffect?frameClipRect(importedEffect,actionAppearance.form):effectId?elementEffectRect(effectId,actionAppearance.form):null):null;
+    // The Android overlay uses its native expanded surface for the small work view.
+    const bounds=petMode&&workingAway&&window.mobile?desktopWorkViewBounds(prefs.workScale):
+      rect?drawingUnion([{...rect,x:rect.x+30,y:rect.y+71},...(nativeDrawingBounds?[nativeDrawingBounds]:[])]):null;
     void window.desktop?.setPetEffectBounds?.(bounds).catch(()=>{});
-  },[effectId,importedEffect,petMode,actionAppearance.form,workingAway,nativeDrawingBounds]);
+  },[effectId,importedEffect,petMode,actionAppearance.form,workingAway,nativeDrawingBounds,prefs.workScale]);
   useEffect(()=>{if(hasPet)void window.desktop?.setPetAppearance(actionAppearance.form);},[hasPet,actionAppearance.form]);
   useEffect(() => { void window.desktop?.setPetCanMove(hasPet && stage > 0 && !reading && !pet?.sleeping && !pet?.outing && !pet?.activity); }, [hasPet,pet?.sleeping,pet?.outing,pet?.activity,stage,reading]);
   useEffect(()=>{
     const before=previousRest.current;previousRest.current=pet?{petId:pet.createdAt,sleeping:pet.sleeping}:null;
     if(!pet||before?.petId!==pet.createdAt||before.sleeping===pet.sleeping)return;
     if(!pet.sleeping&&(pet.awakeUntil??0)>Date.now())return; // Manual wake already records its actual care event.
+    animate(pet.sleeping?'sleep':'wake');
     const text=pet.sleeping?'有点困啦，我闭上眼睡一会儿，想我时可以轻轻叫醒。':'睡饱啦，我又有精神陪你了。';
     if(!timer.running){speak(text);playPetVoice(pet.sleeping?'sleep':'wake',prefs.sound);}
     setMemory(m=>m?recordEvent(m,{kind:pet.sleeping?'auto-sleep':'auto-wake',detail:pet.sleeping?'我困了，自己闭上眼休息。':'我恢复了精力，自然醒来。'}):m);
@@ -743,15 +849,15 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
       // Commit the new permanent colour before consuming the potion visually.
       // A failed disk write leaves both the previous colour and inventory intact.
       try{localStorage.setItem(SAVE_KEY,JSON.stringify(result.state));setSaveError(false)}
-      catch{setSaveError(true);notify('颜色未保存，药水已保留。请先备份存档并检查存储空间。');return false}
-      void window.desktop?.flushSave?.().catch(()=>{setSaveError(true);notify('颜色已在本机记录，请到小屋备份存档。')});
+      catch{setSaveError(true);notify('哎呀，新颜色没存进去，药水还在呢。先备份存档，再看看存储空间吧！');return false}
+      void window.desktop?.flushSave?.().catch(()=>{setSaveError(true);notify('新颜色记在这台电脑里啦，帮我到小屋备份一下存档吧。')});
     }
     petRef.current = result.state; setPet(result.state,result.message);
     if(nextAction==='buy'&&result.ok)setToast('');
     else{notify(result.message);speak(result.message);}
     if (result.ok) {
       if (nextAction) { if (nextAction !== 'buy' || Date.now() >= careUntil.current) { animate(nextAction, itemId, before?.color !== result.state.color ? before?.color : undefined, before&&itemId?{id:Date.now(),petId:result.state.createdAt,gains:careGains(before,result.state,itemId)}:undefined); if(nextAction==='buy'||nextAction==='reward')playGameSound(nextAction==='buy'?'purchase':'reward',prefs.gameSound);else if(nextAction==='wake'||nextAction==='sleep')playPetVoice(nextAction,prefs.sound); } setMemory(m => m ? recordCare(m, nextAction === 'reward' ? 'game' : nextAction, detail) : m); }
-      if (before && getStage(before.growth, before.evolution) < getStage(result.state.growth, result.state.evolution)) { speak(`${result.state.name}长大啦！现在是${STAGES[getStage(result.state.growth, result.state.evolution)].name}！`, 10000); setMemory(m => m ? recordEvent(m, { kind: 'growth', detail: `我长成了${STAGES[getStage(result.state.growth, result.state.evolution)].name}。` }) : m); }
+      if (before && getStage(before.growth, before.evolution) < getStage(result.state.growth, result.state.evolution)) { speak(`我长大啦！快看看，我现在是${STAGES[getStage(result.state.growth, result.state.evolution)].name}啦！`, 10000); setMemory(m => m ? recordEvent(m, { kind: 'growth', detail: `我长成了${STAGES[getStage(result.state.growth, result.state.evolution)].name}。` }) : m); }
     }
     return result.ok;
   }
@@ -771,16 +877,16 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
     }
     if (type === 'wash' && !itemId) { setPocketCategory('clean'); void openPanel('food'); return; }
     const saved = petRef.current; if (!saved) return;
-    if(saved.activity&&type!=='sleep'){notify('先结束这一节课或工作，再来互动吧。');return;}
+    if(saved.activity&&type!=='sleep'){notify('等我上完课或收工，就来陪你玩呀！');return;}
     if(type==='sleep')previousActivity.current=undefined;
     if (!itemId && type !== 'sleep' && Date.now() < careUntil.current) return;
     const item = getItem(itemId), next = type === 'sleep' && saved.sleeping ? 'wake' : type;
     const form=petActionAppearance(saved,next,itemId).form;
-    if(item?.category==='toy'&&!originalItemClip(item.id,form)){notify('这件玩具暂无当前形态的原版动作，先留在背包里；可以试试看书、玩球或已学会的本领。');return false;}
+    if(item?.category==='toy'&&!originalItemClip(item.id,form)){notify('我现在这个模样还玩不了这件玩具呢，先收在背包里吧。要一起看书、玩球，还是看我的本领呀？');return false;}
     const detail = invitationDetail ?? (item ? `你用${item.name}照料了我。` : type === 'sleep' ? saved.sleeping ? '你轻轻叫醒了我。' : '你让我安心睡了一觉。' : undefined);
     const result=care(saved, type, itemId, Date.now());
     if(result.ok){clearInvitation();if(type==='sleep')previousRest.current={petId:result.state.createdAt,sleeping:result.state.sleeping};}
-    const applied=apply(result, next, detail, itemId);
+    const applied=apply(result,type==='sleep'?(result.state.sleeping?'sleep':'wake'):next,detail,itemId);
     if(applied&&(uploadedMotion(form,next,itemId)||originalCareClip(form,next,itemId)||originalItemClip(itemId,form))){setPanel(null);setBubbleVisible(false)}
     return applied;
   }
@@ -847,7 +953,7 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
     if(window.mobile&&petRef.current?.activity?.kind==='restaurant'){workPresence.current.beginViewSwitch(targetMode);workHeartbeat.current=Date.now()}
   }
   async function toDesktop() {
-    try{await roomScreen.exit()}catch{notify('退出全屏失败，请重试。');return;}
+    try{await roomScreen.exit()}catch{notify('哎呀，还在全屏里呢。再点一次退出试试看呀！');return;}
     setPanel(null);setGame(null);beginWorkViewSwitch(true);
     const desktop=window.desktop;
     if(!desktop){setPreview(true);return;}
@@ -864,7 +970,7 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
   function updateNotes(notes:PetNote[]){
     const saved=petRef.current;if(!saved)return false;
     const next={...saved,notes:normalizeNotes(notes)};
-    try{localStorage.setItem(SAVE_KEY,JSON.stringify(next))}catch{setSaveError(true);notify('留言未保存，请先检查存储空间。');return false}
+    try{localStorage.setItem(SAVE_KEY,JSON.stringify(next))}catch{setSaveError(true);notify('哎呀，留言没存好。帮我看看还有没有存储空间呀。');return false}
     petRef.current=next;setPet(next);setSaveError(false);void window.desktop?.flushSave?.().catch(()=>setSaveError(true));return true;
   }
   function openBoard(){if(petRef.current)void openPanel('notes');}
@@ -872,13 +978,13 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
   async function enterHome(next: Panel = null) { setPanel(next); setGame(null); setPreview(false);beginWorkViewSwitch(false);try{await window.desktop?.setCompanionPanel(false); await window.desktop?.setPetEffectBounds?.(null); await window.desktop?.setPetArtworkBounds?.(null); await window.desktop?.setPetMode(false)}catch(error){workPresence.current.endViewSwitch();throw error} }
   function startTimer() {
     if (!prefs.reminders) return;
-    if(petRef.current?.activity){notify('先结束当前课程或工作吧。');return;}
+    if(petRef.current?.activity){notify('等我上完课或收工，再来陪你呀！');return;}
     if(petRef.current?.outing)recallPet();
     clearInvitation();
     dismountFurniture();
     setStudy(null);
     prepareReminderSound(); timer.start();
-    notify(`开始专注，${prefs.reminderMinutes} 分钟后提醒。`);
+    notify(`我陪你安静专注，${prefs.reminderMinutes} 分钟后再叫你哦。`);
   }
   function focusToggle() {
     if(!timer.running){startTimer();return;}
@@ -891,9 +997,9 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
   }
   async function setDesktopWandering(wandering: boolean) { if (!window.desktop) { speak('在桌面应用里，我就可以在你的桌面走来走去啦。'); return; } try { await window.desktop.wander(wandering); } catch { notify('暂时无法切换走动状态。'); } }
   function startGame(kind: GameKind) {
-    if(petRef.current?.activity){notify('先结束当前课程或工作吧。');return;}
+    if(petRef.current?.activity){notify('等我上完课或收工，再来陪你呀！');return;}
     if (floating) { void enterHome('games'); return; }
-    if (petRef.current?.sleeping) { notify('先轻轻叫醒拉姆吧。'); return; }
+    if (petRef.current?.sleeping) { notify('唔……我在睡呢，先轻轻叫醒我呀。'); return; }
     setGame(kind);
   }
   async function abandonPet() {
@@ -969,7 +1075,7 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
     const now = Date.now(), saved = petRef.current;
     if (!saved) return { ok: false, coins: 0, growth: 0, food: 0, message: '当前没有可领取奖励的拉姆。' };
     const safeScore = Number.isFinite(score) ? Math.floor(Math.max(0,Math.min(10,score))) : 0;
-    const before = tick(saved, now), result = rewardGame(before, safeScore, now,Math.random,round);
+    const before = tick(saved, now,'minigame'), result = rewardGame(before, safeScore, now,Math.random,round);
     const food = result.rewardItem;
     apply(result, 'reward', `我们一起在${roomMedia.background.label}完成了《${game ? GAME_LABELS[game] : '小屋游戏'}》，得到${safeScore}分，收获${result.state.coins-before.coins}摩尔豆。`);
     if(result.ok)gameFeedback.current=mergeCareFeedback(gameFeedback.current,{id:now,petId:before.createdAt,gains:gameGains(before,result.state)});
@@ -988,7 +1094,7 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
   const mood = getCompanionMood(currentMemory, current);
   const habits=getPetHabits(currentMemory);
   const habitText=habits.food&&habits.food.count>1?`最近熟悉的味道：${habits.food.name}`:habits.drink&&habits.drink.count>1?`最近熟悉的味道：${habits.drink.name}`:habits.play&&habits.play.count>1?`最近的小默契：${habits.play.name}`:undefined;
-  const playInvitation=<PetInvitation invitation={openInvitation?{...openInvitation,text:petSpeech(current,openInvitation.text)}:null} busy={interactionBusy} petName={current.name} habitText={habitText} snoozed={snoozed} onAccept={acceptInvitation} onDefer={deferInvitation} onSuggest={suggestTogether} onCallName={callPetName} onResume={resumeCompanion}/>;
+  const playInvitation=<PetInvitation invitation={openInvitation?{...openInvitation,text:ramuVoice(petSpeech(current,openInvitation.text))}:null} busy={interactionBusy} petName={current.name} habitText={habitText} snoozed={snoozed} onAccept={acceptInvitation} onDefer={deferInvitation} onSuggest={suggestTogether} onCallName={callPetName} onResume={resumeCompanion}/>;
   const visitShop = () => { setShopCategory(pocketCategory);void enterHome('shop'); };
   const visitToyShop=()=>{setShopCategory('toy');void enterHome('shop')};
   const pocket=<CarePocket pet={current} initialCategory={pocketCategory} visit={pocketVisit} compact={floating} onCare={doCare} onVisitShop={visitShop} busyItemId={actionItemId} onClose={floating?()=>void openPanel(null):undefined}/>;
@@ -1033,7 +1139,7 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
   </SettingsPanel>;
   const closeGame=()=>setGame(null);
   const gameOverlay=game&&<DeferredView key={game} onClose={closeGame}>
-    {game==='restaurant'&&<RestaurantWorkShowcase pet={current} onClose={closeGame} onStart={()=>startActivity('restaurant')} onStop={stopActivity}/>}
+    {game==='restaurant'&&<RestaurantWorkShowcase pet={current} scale={prefs.workScale} onScale={updateWorkScale} onClose={closeGame} onStart={()=>startActivity('restaurant')} onStop={stopActivity}/>}
     {game!=='restaurant'&&<GameSoundToggle game={game} enabled={prefs.gameSound} onToggle={()=>setPrefs(p=>({...p,gameSound:!p.gameSound}))}/>}
     {game==='color-mixer'&&<ColorMixerGame pet={current} sound={prefs.gameSound} onBrew={color=>{
       const saved=petRef.current;if(!saved)return {ok:false,message:'先领养一只拉姆吧。'};
@@ -1052,9 +1158,10 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
     <DesktopCompanion statusContent={<StatusPocket pet={current} onClose={()=>void openPanel(null)} onBackpack={()=>{setPocketCategory('food');void openPanel('food')}} onWake={()=>doCare('sleep')}/>} pocketContent={pocket}
       notesContent={<MessageBoard compact pet={current} onChange={updateNotes} onClose={()=>void openPanel(null)}/>} moodBusy={interactionBusy} interactionReason={interactionReason} moodLabel={mood.label} onActionPainted={markStudyPainted} onActionEnd={finishDisplay} pet={current} stage={stage} action={displayAction} actionId={displayActionId} itemId={actionItemId} fromColor={actionFromColor} bubble={spokenBubble} bubbleVisible={bubbleVisible} careFeedback={careFeedback?.petId===current.createdAt?careFeedback:null}
       panel={panel==='status'||panel==='food'||panel==='play'||panel==='notes'?panel:null} native={nativePet} desktopState={desktopState}
-      gameSound={prefs.gameSound} soundVolume={prefs.soundVolume} sound={prefs.sound} timerDirection={prefs.timerDirection} reminderSeconds={timer.seconds} reminders={prefs.reminders} timerRunning={timer.running} reading={reading} sleepIntro={action==='sleep'} saveError={saveError || memorySaveError} pocketCategory={pocketCategory} pocketVisit={pocketVisit} playInvitation={playInvitation}
+      gameSound={prefs.gameSound} soundVolume={prefs.soundVolume} sound={prefs.sound} timerDirection={prefs.timerDirection} reminderSeconds={timer.seconds} reminders={prefs.reminders} timerRunning={timer.running} reading={reading} sleepIntro={sleepIntro} saveError={saveError || memorySaveError} pocketCategory={pocketCategory} pocketVisit={pocketVisit} playInvitation={playInvitation}
+      workScale={prefs.workScale} onWorkScale={updateWorkScale}
       onMood={()=>{respondMood();void openPanel(null);}} onOuting={()=>startOuting(true)} onPanel={next => { if (next === 'food') setPocketCategory('food'); void openPanel(next); }} onCare={doCare} onHome={() => void enterHome()} onWork={()=>startActivity('restaurant')} onViewRestaurant={()=>void enterRestaurant()} onStopWork={stopActivity} onSchool={()=>void enterHome('school')} onOriginalPlay={startOfficial} onUploadedPlay={startUploaded} onStopUploaded={stopUploaded} uploadedPlaying={isUploadedAction(action)} courseCompletion={courseCompletion} onElementSkill={showElementSkill} magicLearned={learned(current,'magic')} onMagic={()=>showSkill('magic')} onShop={visitToyShop} onWardrobe={()=>void enterHome('wardrobe')} onFocus={focusToggle} onSay={speak} onTug={tugReaction} onShake={showDizzy} onBubble={respondToBubble} onRecall={()=>recallPet()} onPresence={()=>tellPresence(true)} onCurious={()=>watchButterfly()} onPet={() => doCare('pet')}/>
-    {toast && toast !== bubble && <div className="compact-toast" role="status">{toast}</div>}
+    {toast && toast !== bubble && <div className="compact-toast" role="status">{ramuVoice(toast)}</div>}
     <div className="save-operation-receipt"><SaveOperationFeedback feedback={saveFeedback} onDismiss={()=>setSaveFeedback(null)}/></div>
   </div>;
 
@@ -1062,7 +1169,7 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
   if (!pet && waitingForReopen && !window.desktop) return <div className="farewell-page"><img src="./icons/ramu.png" alt=""/><h1>好好说了再见</h1><p>这只拉姆和它的回忆已从本机移除。</p><button className="game-button" onClick={() => location.reload()}>重新打开领养处</button></div>;
 
   const roomAction = displayAction;
-  const roomRam = (displayAction: string, paused = false) => <Ram paused={paused} companionId={current.createdAt} costume={current.wearing} sleepIntro={action==='sleep'}
+  const roomRam = (displayAction: string, paused = false) => <Ram paused={paused} companionId={current.createdAt} costume={current.wearing} sleepIntro={sleepIntro}
     onActionPainted={markStudyPainted} onActionEnd={finishDisplay} sound={prefs.sound} gameSound={prefs.gameSound} soundVolume={prefs.soundVolume}
     color={current.color} stage={stage} evolution={current.evolution} action={displayAction} actionId={displayActionId}
     itemId={actionItemId} fromColor={actionFromColor} sleeping={current.sleeping}/>;
@@ -1079,8 +1186,9 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
     {pet&&window.desktop&&window.desktop.platform!=='android'&&!roomScreen.fullscreen&&!roomScreen.busy&&<RoomResizeHandles/>}
     <header className="classic-titlebar"><div>拉姆</div><div>{window.desktop && <><button onClick={() => window.desktop?.minimize()} aria-label="最小化窗口">－</button><button onClick={() => window.desktop?.close()} aria-label="关闭窗口">×</button></>}</div></header>
     <TimeScene media={roomMedia} decorating={panel==='decor'}>
-      {pet&&(Boolean(pet.room?.placed.length)||panel==='decor')&&<DeferredView quiet><RoomFurnishingLayer pet={current} edit={panel==='decor'} bookShelfAvailable={books.unlocked} onPlace={updateFurniture} onDuplicate={copyFurniture} onActivate={activateFurniture}
-        playback={activeFurniturePlayback} onMotionReady={furnitureMotionReady} onMotionEnd={finishFurnitureMotion}
+      {pet&&(Boolean(pet.room?.placed.length)||panel==='decor')&&<DeferredView quiet><RoomFurnishingLayer pet={current} edit={panel==='decor'} bookShelfAvailable={books.unlocked} onPlace={updateFurniture} onDuplicate={copyFurniture} onLayer={changeFurnitureLayer} onActivate={activateFurniture}
+        playback={activeFurniturePlayback} animation={activeFurnitureAnimation}
+        paused={panel!==null} onMotionReady={furnitureMotionReady} onMotionEnd={finishFurnitureMotion}
         onReadBook={openShelf} onShelfPage={updateShelfPage} onRemove={id=>updateFurniture(id)}/></DeferredView>}
       <div className="cottage-top">
         <div className="classic-logo"><img src="./icons/ramu.png" alt="两叶拉姆"/><span>{panel==='decor'?'布置小屋':'拉姆'}</span></div>
@@ -1111,39 +1219,45 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
           <Scaling aria-hidden="true"/>
         </button>
         <button type="button" className="room-icon-button manor-site-button" aria-label="进入摩尔庄园" title="进入摩尔庄园"
-          onClick={()=>void openManorSite().catch(()=>notify('暂时无法打开浏览器，请稍后重试。'))}>
+          onClick={()=>void openManorSite().catch(()=>notify('哎呀，浏览器还没打开，等等再陪我去庄园吧！'))}>
           <img src="./assets/original/room-icons/manor.png" alt="" draggable={false}/>
         </button>
       </nav>}
-      {pet && panel!=='decor' && <>
+      {pet && (
         <RoomWalker scale={roomSizeDraft??prefs.roomPetScale} sizing={roomSizeDraft!==null} onScale={setRoomSizeDraft} onSizeFinish={finishRoomSize}
-          randomWalk={prefs.roomWander} furnitureSeat={furnitureSeat} onDismount={dismountFurniture} onWalkingChange={setRoomWalking}
+          randomWalk={prefs.roomWander} furnitureSeat={furnitureSeat}
+          onDismount={dismountFurniture} onWalkingChange={setRoomWalking}
           stage={appearance.stage} evolution={appearance.evolution}
-          blocked={reading||isAmbientAction(action)||interactionBusy||current.sleeping||Boolean(current.outing)||panel!==null||game!==null||reset}>
-          {walkAction=>!roomStatusOpen&&<div style={{display:activeFurniturePlayback?.ready?'none':undefined}}
+          blocked={reading||isAmbientAction(action)||interactionBusy}
+          paused={panel!==null||game!==null||reset} decorating={panel==='decor'}>
+          {walkAction=>panel==='decor'?null:<div style={{display:roomStatusOpen||furnitureSeat?'none':undefined}}
             className={`scene-pet ${current.outing?'pet-is-away':''} ${workingAway?'pet-at-work':''}`}>
             <CareFeedback feedback={workingAway||panel==='food'?null:careFeedback?.petId===current.createdAt?careFeedback:null}/>
             {bubbleVisible&&!workingAway&&<button type="button" className="scene-bubble visible" aria-label="收起拉姆提示" onClick={respondToBubble}><span role="status">{spokenBubble}</span></button>}
-            <button className="scene-character" aria-label="摸摸拉姆" onPointerDown={event=>{
+            <button ref={roomRamSurface.scene} className="scene-character" aria-label="摸摸拉姆" onPointerDown={event=>{
+              if(event.button!==0||!event.isPrimary||!event.currentTarget.contains(event.target as Node))return;
               const hit=isRamBodyPoint(event.currentTarget,event.clientX,event.clientY);
               event.currentTarget.dataset.ramHit=String(hit);
               if(!hit)event.currentTarget.dispatchEvent(new CustomEvent('room-walk-redirect',{bubbles:true,detail:{clientX:event.clientX,clientY:event.clientY}}));
             }} onClick={event=>{
+              if(!event.currentTarget.contains(event.target as Node))return;
               const {ramHit}=event.currentTarget.dataset;
               delete event.currentTarget.dataset.ramHit;
               if(event.detail===0||ramHit==='true')doCare('pet');
-            }}>{roomRam(walkAction??roomAction,panel!==null||game!==null)}</button>
-            {workingAway&&<div className="room-work-note" role="status"><img src="./assets/generated/school/icons/restaurant.png" alt=""/><strong>拉姆去餐厅打工了</strong><ActivityCard pet={current} onCancel={stopActivity}/></div>}
+            }}>{roomRamSurface.render(roomRam(roomStatusOpen?roomAction:walkAction??roomAction,(!roomStatusOpen&&panel!==null)||game!==null))}</button>
+            {workingAway&&<div className="room-work-note" role="status"><img src="./assets/generated/school/icons/restaurant.png" alt=""/><strong>我去餐厅打工啦！</strong><ActivityCard pet={current} onCancel={stopActivity}/></div>}
             <span className="scene-pet-name">{current.outing&&<button className="game-button small" onClick={()=>recallPet()}>去{current.outing.place}了 · 叫回来</button>}
               {current.name}<small>{current.sleeping?'睡着了':mood.label}</small>
               {current.sleeping&&<button className="scene-wake" onClick={()=>doCare('sleep')}>轻轻叫醒</button>}
             </span>
           </div>}
         </RoomWalker>
+      )}
+      {pet && panel!=='decor' && <>
         {(!workingAway&&current.activity||courseCompletion)&&<div className="school-scene-status">{current.activity?<ActivityCard pet={current} onCancel={stopActivity}/>:<span role="status">{courseCompletion}</span>}</div>}
         <RoomDock onSelect={destination=>{if(destination==='restaurant'){void enterRestaurant();return;}if(destination==='food')setPocketCategory('food');setPanel(destination)}}/></>}
       {pet&&panel==='decor'&&<DeferredView><RoomFurnishingEditor pet={current} media={roomMedia} bookShelfAvailable={books.unlocked} onDownloadBooks={openBookSettings}
-        onBuy={purchaseFurniture} onPlace={updateFurniture}/></DeferredView>}
+        onBuy={purchaseFurniture} onPlace={updateFurniture} onSaveLayout={saveLayout} onApplyLayout={applyLayout} onDeleteLayout={deleteLayout} onClear={clearFurniture}/></DeferredView>}
       <footer className="classic-footer">{saveError&&<div role="alert">存档未保存，请导出备份</div>}</footer>
     </TimeScene>
     {!pet && <div className="adoption-screen"><section className="adoption-panel"><header className="adoption-header"><h1>{adoptionStep === 'color' ? '领养一只拉姆' : '给它起个名字'}</h1></header><form onSubmit={e => { if (adoptionStep === 'color') { e.preventDefault(); setAdoptionStep('name'); } else adopt(e); }}>
@@ -1151,11 +1265,11 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
         : <><div className="adoption-selected"><Ram color={color} stage={0}/></div><div className="adoption-name"><label htmlFor="pet-name">它的名字</label><input ref={adoptionFocus} id="pet-name" maxLength={12} value={name} onChange={e => setName(e.target.value)} onInput={e => setName(e.currentTarget.value)} placeholder="给拉姆起个名字" required autoFocus/></div></>}
       <button type="submit" className="game-button adopt-cta" disabled={adoptionStep === 'name' && !name.trim()}>{adoptionStep === 'color' ? '给它起名' : '带拉姆回家！'}</button>
       {adoptionStep === 'name' && <button type="button" className="adoption-back" onClick={() => setAdoptionStep('color')}>重新选颜色</button>}
-      <p className="adoption-note">从一颗种子慢慢养大。赠送 1000 摩尔豆，用品到小屋挑选。</p>{webEdition&&<WebAppHelp compact/>}<details className="adoption-save-help"><summary>以前养过拉姆？检查存档或导入备份</summary><SaveManager onImport={importSave} feedback={saveFeedback} onFeedback={setSaveFeedback}/></details>
+      {webEdition&&<WebAppHelp compact/>}<details className="adoption-save-help"><summary>以前养过拉姆？检查存档或导入备份</summary><SaveManager onImport={importSave} feedback={saveFeedback} onFeedback={setSaveFeedback}/></details>
     </form></section></div>}
     {panel && panel!=='decor' && panel!=='notes' && panel!=='bookshelf' && panel!=='music-box' && pet && <GameDialog title={titles[panel]} wide={['shop','growth','games','settings','wardrobe','status','food','memories','school'].includes(panel)} onClose={() => setPanel(null)}>
       <nav className="paper-tabs" aria-label="小屋页面">{(['status','food','shop','wardrobe','games','growth','school','memories','settings'] as const).map(p => <button key={p} onClick={() => setPanel(p)} className={panel === p ? 'active' : ''}>{({status:'状态',food:'背包',shop:'商店',games:'游戏',growth:'成长',memories:'回忆',decor:'布置',wardrobe:'衣橱',school:'学院',settings:'设置'})[p]}</button>)}</nav>
-      {toast && toast !== bubble && <p className="panel-feedback" role="status">{toast}</p>}
+      {toast && toast !== bubble && <p className="panel-feedback" role="status">{ramuVoice(toast)}</p>}
       {panel === 'shop' && <DeferredView><ShopBook key={shopCategory} pet={current} onBuy={buy} initialCategory={shopCategory}/></DeferredView>}
       {panel === 'wardrobe' && <DeferredView><Wardrobe pet={current} onBuy={id=>changeOutfit('buy',id)} onWear={id=>changeOutfit('wear',id)}/></DeferredView>}
       {panel==='school'&&<RamSchoolPanel busy={schoolBusy} pet={current} onLearn={id=>startActivity('course',id)} onSkill={showSkill} onElementSkill={showElementSkill} onCancel={stopActivity}/>}
@@ -1172,7 +1286,7 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
         <StageSettings pet={current} onChange={chooseGrowth}/>
         <SettingsSection title="怎样慢慢长大"><p className="settings-hint">自动成长累计状态良好时的清醒时间。断网和关闭应用期间也会累计，重新打开时最多补算 24 小时。种子到初级约 1 天，初级到中级约 3 天，之后两个阶段分别约 7 天。睡眠或状态不足时暂停。</p><p className="settings-hint">可自由选择五个阶段及全部神力形态。固定形态暂停自然成长；切回自动成长会继续原有的自然进度。手动选后期外观不会提前增加自然成长时间，课程与装扮收藏仍会保留。</p></SettingsSection>
       </div>}
-      {panel === 'status' && <RoomPetPanel key={current.createdAt} pet={current} memory={currentMemory} portrait={roomRam(roomAction)}
+      {panel === 'status' && <RoomPetPanel key={current.createdAt} pet={current} memory={currentMemory} portraitRef={roomRamSurface.portrait}
         onRename={renamePet} onWake={()=>doCare('sleep')} onMood={respondMood} moodBusy={interactionBusy}/>}
       {panel === 'food' && pocket}
       {panel === 'memories' && <DeferredView><PetDiary memory={currentMemory}/></DeferredView>}

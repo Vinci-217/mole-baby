@@ -1,5 +1,6 @@
-import {useId,useLayoutEffect,useRef,useState,type RefObject} from 'react';
+import {useContext,useId,useLayoutEffect,useRef,useState,type RefObject} from 'react';
 import type {OfficialClip} from './official-clips';
+import {RoomRamPaintSurface} from './room-ram-surface';
 
 export interface DrawingBounds{x:number;y:number;width:number;height:number}
 /** Care/skill timelines travel much farther than a resting costume. More
@@ -66,6 +67,7 @@ export function useNativeDrawingBounds(room?:RefObject<HTMLElement|null>){
  * into the available viewport. A SWF reports the artwork inside its padding. */
 export function useDrawingSurface(ref:RefObject<HTMLElement|null>,sourceKey:string,sourceContent?:DrawingBounds|null,fitDesktop=true){
  const token=useId(),content=useRef(sourceContent),refresh=useRef(noFit),firstPaintReady=useRef(readyToPaint);
+ const roomSurface=useContext(RoomRamPaintSurface);
  content.current=sourceContent;
  useLayoutEffect(()=>{
   const node=ref.current;
@@ -126,7 +128,7 @@ export function useDrawingSurface(ref:RefObject<HTMLElement|null>,sourceKey:stri
   if(layout){observer.observe(document.documentElement);placement?.observe(layout,{attributes:true,attributeFilter:['style','class','data-pet-paint-area']});}
   measure(false);schedule();
   return()=>{cancelAnimationFrame(frame);observer.disconnect();placement?.disconnect();if(layout||portrait)clearFit();publish(null);refresh.current=noFit;firstPaintReady.current=readyToPaint;};
- },[ref,sourceKey,token,fitDesktop]);
+ },[ref,sourceKey,token,fitDesktop,roomSurface]);
  useLayoutEffect(()=>refresh.current(),[sourceContent]);
  return firstPaintReady;
 }

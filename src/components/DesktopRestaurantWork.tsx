@@ -1,12 +1,17 @@
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useRef, useState,type CSSProperties} from 'react';
+import {GripHorizontal} from 'lucide-react';
 import type {GameState} from '../game';
 import {loadRestaurantImage, loadRestaurantWorkers, paintRestaurantWorker, RESTAURANT_ASSET} from '../restaurant-painter';
-import {desktopRestaurantFrame} from '../desktop-restaurant-work';
+import {desktopRestaurantFrame,desktopWorkViewBounds,WORK_SCALE_DEFAULT} from '../desktop-restaurant-work';
 import ActivityCountdown from './ActivityCountdown';
+import WorkViewSize from './WorkViewSize';
+import {useWorkViewMove} from './use-work-view-move';
 import './DesktopRestaurantWork.css';
 
-export default function DesktopRestaurantWork({pet,onView,onStop}:{pet:GameState;onView:()=>void;onStop:()=>void}) {
+export default function DesktopRestaurantWork({pet,onView,onStop,native=false,scale=WORK_SCALE_DEFAULT,onScale}:{pet:GameState;onView:()=>void;onStop:()=>void;native?:boolean;scale?:number;onScale?:(scale:number)=>void}) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const surface = useRef<HTMLElement>(null);
+  const {offset,handle}=useWorkViewMove(surface,native);
   const [loadState,setLoadState]=useState<'loading'|'loaded'|'error'>('loading');
   useEffect(()=>{
     let disposed=false, raf=0, elapsed=0, last=0;
@@ -32,9 +37,15 @@ export default function DesktopRestaurantWork({pet,onView,onStop}:{pet:GameState
     void load().catch(()=>{if(!disposed){setLoadState('error');if(canvas.current)canvas.current.dataset.error='true';}});
     return()=>{disposed=true;cancelAnimationFrame(raf)};
   },[pet.color,pet.activity?.id]);
-  return <section className="desktop-restaurant-work" aria-label="桌面餐厅打工" data-testid="desktop-restaurant-work">
+  const bounds=desktopWorkViewBounds(scale);
+  return <section ref={surface} className="desktop-restaurant-work" aria-label="桌面餐厅打工" data-testid="desktop-restaurant-work"
+    style={{'--desktop-work-width':`${bounds.width}px`,translate:native?undefined:`${offset.x}px ${offset.y}px`} as CSSProperties}>
     <button className="desktop-work-view" onClick={onView} aria-label="进入餐厅"><canvas ref={canvas} width={352} height={164} role="img" aria-label="左侧灶台、右侧餐桌，拉姆往返端盘送餐"/>{loadState!=='loaded'&&<span className="desktop-work-loading" role="status">{loadState==='error'?'餐厅动画暂时无法加载，点击进入餐厅':'正在准备餐厅…'}</span>}</button>
-    <div className="desktop-work-caption"><span>拉姆去餐厅打工了</span><button onClick={onStop}>停止打工</button></div>
+    <div className="desktop-work-caption"><span>拉姆去餐厅打工了</span>
+      {onScale&&<><button type="button" className="work-view-control work-view-move" aria-label="拖动打工画面" title="拖动位置" {...handle}><GripHorizontal size={16} aria-hidden="true"/></button>
+        <WorkViewSize value={scale} onChange={onScale}/></>}
+      <button type="button" className="work-view-control" onClick={onStop}>停止打工</button>
+    </div>
     {pet.activity&&<ActivityCountdown activity={pet.activity}/>}
   </section>;
 }

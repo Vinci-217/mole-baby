@@ -10,11 +10,13 @@ import './RoomWalker.css'
 import {ROOM_PET_BASE} from '../room-pet-size'
 import RoomPetSizeEditor,{RoomPetSizeActions} from './RoomPetSizeEditor'
 
-export default function RoomWalker({stage,evolution,blocked:interactionBlocked,randomWalk=true,scale=1,sizing=false,onScale,onSizeFinish,furnitureSeat,onDismount,onWalkingChange,children}:{stage:Stage;evolution?:Evolution;blocked:boolean;randomWalk?:boolean;scale?:number;sizing?:boolean;onScale?:(scale:number)=>void;onSizeFinish?:(commit:boolean)=>void;furnitureSeat?:RoomPoint;onDismount?:()=>void;onWalkingChange?:(walking:boolean)=>void;children:(action:string|null)=>ReactNode}) {
+type WalkTarget = RoomPoint & {automatic:boolean}
+
+export default function RoomWalker({stage,evolution,blocked:interactionBlocked,paused=false,decorating=false,randomWalk=true,scale=1,sizing=false,onScale,onSizeFinish,furnitureSeat,onDismount,onWalkingChange,children}:{stage:Stage;evolution?:Evolution;blocked:boolean;paused?:boolean;decorating?:boolean;randomWalk?:boolean;scale?:number;sizing?:boolean;onScale?:(scale:number)=>void;onSizeFinish?:(commit:boolean)=>void;furnitureSeat?:RoomPoint;onDismount?:()=>void;onWalkingChange?:(walking:boolean)=>void;children:(action:string|null)=>ReactNode}) {
  const blocked=interactionBlocked||stage===0||sizing
- const walkingBlocked=blocked||Boolean(furnitureSeat)
+ const inputBlocked=blocked||paused
  const root=useRef<HTMLDivElement>(null),petAnchor=useRef<HTMLDivElement>(null)
- const point=useRef<RoomPoint>({x:0,y:0}),positioned=useRef(false)
+ const point=useRef<RoomPoint>({x:0,y:0}),positioned=useRef(false),hasMoved=useRef(false)
  const paintPosition=useRef<(point:RoomPoint)=>void>(()=>{})
  const drawing=useNativeDrawingBounds(root)
  const body=visibility.forms[ramForm(stage,evolution)].body
@@ -22,16 +24,19 @@ export default function RoomWalker({stage,evolution,blocked:interactionBlocked,r
  const headroom=Math.max(restingHeadroom,stage===2?MIDDLE_WALK_RISE*ROOM_PET_BASE.height:0)
  const [{area,floor,walkTop,scale:effectiveScale,maxScale},setLayout]=useState(()=>roomWalkLayout(1000,750,undefined,scale,headroom,undefined,restingHeadroom))
  const [drawingArea,setDrawingArea]=useState({top:0,width:1000,height:750})
- const [target,setTarget]=useState<RoomPoint|null>(null),[walkAction,setWalkAction]=useState<string|null>(null)
+ const [target,setTarget]=useState<WalkTarget|null>(null),[walkAction,setWalkAction]=useState<string|null>(null)
+ const walkingBlocked=blocked||Boolean(furnitureSeat)||(target?.automatic===true&&!randomWalk)
  // Keep the original body baseline registered independently of the name label.
  const footOffset=ROOM_PET_BASE.nameOffset+(ROOM_PET_BASE.height-body[3]*1.5)*effectiveScale
  useLayoutEffect(()=>{
+  if(decorating)return
   const element=root.current;if(!element)return
   const room=element.parentElement;
   const header=room?.querySelector('.cottage-top'),dock=room?.querySelector('.room-dock');
   const tools=room?.querySelector('.room-side-tools'),footer=room?.querySelector('.classic-footer');
   const measure=()=>{
    const box=element.getBoundingClientRect(),dockRect=dock?.getBoundingClientRect();
+   if(box.width<=0||box.height<=0)return;
    const top=Math.max(0,(header?.getBoundingClientRect().bottom??box.top)-box.top);
    const bottom=Math.min(dockRect?.top??box.bottom,footer?.getBoundingClientRect().top??box.bottom)-box.top;
    const width=Math.max(1,(tools?.getBoundingClientRect().left??box.right)-box.left);
@@ -39,13 +44,18 @@ export default function RoomWalker({stage,evolution,blocked:interactionBlocked,r
    const dockSpan=dockRect?{left:dockRect.left-box.left,right:dockRect.right-box.left}:undefined
    const layout=roomWalkLayout(box.width,box.height,dockRect?dockRect.top-box.top:undefined,scale,headroom,dockSpan,restingHeadroom),next=layout.area
    setLayout(layout)
-   point.current=roomWalkTarget(positioned.current?point.current:{x:box.width/2,y:layout.floor.bottom-25},next);positioned.current=true
-   setTarget(t=>t?roomWalkTarget(t,next):null)
+   const center={x:box.width/2,y:box.height/2+restingHeadroom*layout.scale/2};
+   point.current=roomWalkTarget(hasMoved.current?point.current:center,next);positioned.current=true
+   setTarget(previous=>{
+    if(!previous)return null
+    const clamped=roomWalkTarget(previous,next)
+    return clamped.x===previous.x&&clamped.y===previous.y?previous:{...previous,...clamped}
+   })
   }
   const observer=new ResizeObserver(measure);observer.observe(element)
   for(const chrome of [header,dock,tools,footer])if(chrome)observer.observe(chrome);
   measure();return()=>observer.disconnect()
- },[scale,headroom,restingHeadroom])
+ },[decorating,scale,headroom,restingHeadroom])
  useLayoutEffect(()=>{
   const element=petAnchor.current;if(!element)return
   const paint=(position:RoomPoint)=>{
@@ -69,14 +79,16 @@ export default function RoomWalker({stage,evolution,blocked:interactionBlocked,r
  },[area,drawing,drawingArea,footOffset])
  useLayoutEffect(()=>{
   if(!furnitureSeat)return
-  // Furniture positions are percentages of the room. Start the next walk
-  // beside the current piece, even after resizing or moving the furniture.
-  point.current=roomWalkTarget({x:furnitureSeat.x*area.width/100,y:furnitureSeat.y*area.height/100},area)
+  hasMoved.current=true
+  const seat={x:furnitureSeat.x*area.width/100,y:furnitureSeat.y*area.height/100};
+  point.current=roomWalkTarget(seat,area)
   paintPosition.current(point.current)
  },[furnitureSeat,area])
  useEffect(()=>()=>onWalkingChange?.(false),[onWalkingChange])
  useEffect(()=>{
   if(walkingBlocked||!target){setWalkAction(null);if(walkingBlocked)setTarget(null);onWalkingChange?.(false);return}
+  // Room panels suspend the route. The destination survives until walking is possible again.
+  if(paused)return
   const media=window.matchMedia('(prefers-reduced-motion: reduce)')
   // The middle form's hop needs more room above its feet than its idle pose.
   const travelPose=Math.min(point.current.y,target.y)<walkTop?'still':target.x<point.current.x?'walk-left':'walk-right'
@@ -93,25 +105,28 @@ export default function RoomWalker({stage,evolution,blocked:interactionBlocked,r
   }
   frame=requestAnimationFrame(tick)
   return()=>cancelAnimationFrame(frame)
- },[target,walkingBlocked,stage,walkTop,onWalkingChange])
+ },[target,walkingBlocked,paused,stage,walkTop,onWalkingChange])
  useEffect(()=>{
-  if(!randomWalk||walkingBlocked||target||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  if(!randomWalk||walkingBlocked||paused||target||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   const timer=window.setInterval(()=>{
    if(document.hidden)return;
+   hasMoved.current=true
    onWalkingChange?.(true);
-   setTarget({x:floor.left+Math.random()*(floor.right-floor.left),y:floor.top+Math.random()*(floor.bottom-floor.top)});
+   setTarget({x:floor.left+Math.random()*(floor.right-floor.left),y:floor.top+Math.random()*(floor.bottom-floor.top),automatic:true});
   },10000+Math.random()*8000);
   return()=>window.clearInterval(timer);
- },[randomWalk,walkingBlocked,target,stage,floor,onWalkingChange]);
+ },[randomWalk,walkingBlocked,paused,target,stage,floor,onWalkingChange]);
  const go=(next:RoomPoint)=>{
-  if(blocked)return
+  if(inputBlocked)return
+  hasMoved.current=true
   onWalkingChange?.(true)
-  if(furnitureSeat)onDismount?.()
-  setTarget(roomWalkTarget(next,area))
+  onDismount?.()
+  setTarget({...roomWalkTarget(next,area),automatic:false})
  }
  useEffect(()=>{
   const element=root.current;if(!element)return
   const redirect=(event:Event)=>{
+   if(paused)return
    const detail=(event as CustomEvent<{clientX:number;clientY:number}>).detail,box=element.getBoundingClientRect();if(!detail)return
    // The pet's transparent padding must yield to a visible furniture control
    // underneath it before treating the point as a floor destination.
@@ -120,7 +135,7 @@ export default function RoomWalker({stage,evolution,blocked:interactionBlocked,r
    go({x:detail.clientX-box.left,y:detail.clientY-box.top})
   }
   element.addEventListener('room-walk-redirect',redirect);return()=>element.removeEventListener('room-walk-redirect',redirect)
- },[area,blocked,furnitureSeat,onDismount,onWalkingChange])
+ },[area,blocked,paused,onDismount,onWalkingChange])
  const down=(e:PointerEvent<HTMLButtonElement>)=>{
   if(e.button!==0||!e.isPrimary)return
   const box=root.current?.getBoundingClientRect();if(box)go({x:e.clientX-box.left,y:e.clientY-box.top})
@@ -130,10 +145,11 @@ export default function RoomWalker({stage,evolution,blocked:interactionBlocked,r
   if(delta){e.preventDefault();go({x:point.current.x+delta[0],y:point.current.y+delta[1]})}
  }
  const motion=walkingBlocked?null:walkAction
- return <div ref={root} className={`room-walker ${motion?'is-moving':''} ${sizing?'is-sizing':''}`} data-stage={stage} data-moving={Boolean(motion)} data-pet-scale={effectiveScale}
+ const moving=Boolean(motion)&&!paused
+ return <div ref={root} className={`room-walker ${moving?'is-moving':''} ${sizing?'is-sizing':''}`} aria-hidden={decorating||undefined} data-stage={stage} data-moving={moving} data-pet-scale={effectiveScale}
   style={{'--room-pet-width':`${ROOM_PET_BASE.width*effectiveScale}px`,'--room-pet-height':`${ROOM_PET_BASE.height*effectiveScale}px`,'--room-pet-foot-offset':`${footOffset}px`} as CSSProperties}>
-  <button className="room-walk-surface" aria-label="小屋地面，点击让拉姆走过去" disabled={blocked} onPointerDown={down} onKeyDown={key}/>
-  {!walkingBlocked&&target&&<span className="room-walk-target" aria-hidden="true" style={{left:target.x,top:target.y}}/>}
+  <button className="room-walk-surface" aria-label="小屋地面，点击让拉姆走过去" disabled={inputBlocked} onPointerDown={down} onKeyDown={key}/>
+  {!walkingBlocked&&!paused&&target&&<span className="room-walk-target" aria-hidden="true" style={{left:target.x,top:target.y}}/>}
   <div ref={petAnchor} className="room-pet-position">{children(motion)}{sizing&&onScale&&onSizeFinish&&<RoomPetSizeEditor scale={effectiveScale} maxScale={maxScale} onChange={onScale}/>}</div>
   {sizing&&onScale&&onSizeFinish&&<RoomPetSizeActions scale={effectiveScale} onDefault={()=>onScale(1)} onFinish={onSizeFinish}/>}
  </div>

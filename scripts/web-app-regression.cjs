@@ -78,8 +78,15 @@ async function clothedPlayer(){
   await expect(page.locator('.cottage-scene')).toBeVisible();const before=await saved(page),clip=page.locator('.scene-character .official-ram-clip');
   await expect(clip).toHaveAttribute('data-loaded','true',{timeout:45000});
   await page.reload();await expect(clip).toHaveAttribute('data-loaded','true',{timeout:45000});
-  await expect.poll(()=>page.evaluate(async()=>{const keys=await caches.keys(),name=keys.find(k=>k.startsWith('mole-baby-web-media-'));return name?(await(await caches.open(name)).keys()).map(r=>r.url).filter(u=>/\.wasm(?:\?|$)/.test(u)).length:0}),{timeout:15000}).toBeGreaterThan(0);
-  const runtimeKeys=await page.evaluate(async()=>{const keys=await caches.keys(),name=keys.find(k=>k.startsWith('mole-baby-web-media-'));return(await(await caches.open(name)).keys()).map(r=>r.url).filter(u=>u.includes('/runtime.html'))});
+  // A previous window may finish a cache write during an update. Verify the
+  // version under test even when WebKit lists older cache keys first.
+  const worker=await page.request.get(base+'sw.js',{headers:{'Cache-Control':'no-cache'}});
+  assert(worker.ok());
+  const version=(await worker.text()).match(/"version":"([a-f0-9]{24})"/)?.[1];
+  assert(version,'The production worker identifies its built media cache');
+  const mediaKeys=()=>page.evaluate(async name=>await caches.has(name)?(await(await caches.open(name)).keys()).map(r=>r.url):[],`mole-baby-web-media-${version}`);
+  await expect.poll(async()=>(await mediaKeys()).filter(u=>/\.wasm(?:\?|$)/.test(u)).length,{timeout:15000}).toBeGreaterThan(0);
+  const runtimeKeys=(await mediaKeys()).filter(u=>u.includes('/runtime.html'));
   assert(runtimeKeys.length>0);assert(runtimeKeys.every(u=>!u.includes('token=')&&!u.includes('restart=')));
   await ctx.setOffline(true);await page.reload();await expect(page.locator('.cottage-scene')).toBeVisible();await expect(clip).toHaveAttribute('data-loaded','true',{timeout:45000});
   const after=await saved(page);for(const key of ['createdAt','name','color','growth','evolution','wearing'])assert.deepEqual(after[key],before[key],key);

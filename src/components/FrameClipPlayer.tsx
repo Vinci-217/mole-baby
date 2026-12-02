@@ -12,8 +12,9 @@ import {useDrawingSurface} from '../original-viewport'
 import {isPlaybackVisible,onPlaybackVisibilityChange} from '../playback-visibility'
 /** Every pose comes from the supplied SWF frame table. No live deformation,
  * prop interpolation, leaf replacement or ActionScript playback is involved. */
-export default function FrameClipPlayer({spec,form,color,fromColor,itemMotion,sound,onEnd,onFirstPaint,placement,loop=false,limit,action,paused=false,playInReducedMotion=false,fallback}:{spec:FrameClipSpec;form:RamForm;color:PetColor;fromColor?:PetColor;itemMotion?:ItemMotion;sound:boolean;fallback?:ReactNode;loop?:boolean;limit?:number;action?:string;paused?:boolean;playInReducedMotion?:boolean;onEnd?:(completed?:boolean)=>void;onFirstPaint?:()=>void;placement?:{left:number;top:number;width:number}}){
+export default function FrameClipPlayer({spec,form,color,fromColor,itemMotion,sound,onEnd,onFirstPaint,placement,loop=false,limit,action,paused=false,playInReducedMotion=false,reverse=false,retainPaint=false,fallback}:{spec:FrameClipSpec;form:RamForm;color:PetColor;fromColor?:PetColor;itemMotion?:ItemMotion;sound:boolean;fallback?:ReactNode;loop?:boolean;limit?:number;action?:string;paused?:boolean;playInReducedMotion?:boolean;reverse?:boolean;retainPaint?:boolean;onEnd?:(completed?:boolean)=>void;onFirstPaint?:()=>void;placement?:{left:number;top:number;width:number}}){
  const[ready,setReady]=useState(false)
+ const previousPaint=useRef(false)
  const ref=useRef<HTMLCanvasElement>(null),end=useRef(onEnd),voice=useRef(sound);end.current=onEnd;voice.current=sound
  const firstPaintReady=useDrawingSurface(ref,`${frameClipFolder(spec)}:${form}`)
  const paint=useRef(onFirstPaint);paint.current=onFirstPaint
@@ -23,7 +24,8 @@ export default function FrameClipPlayer({spec,form,color,fromColor,itemMotion,so
   const canvas=ref.current,context=canvas?.getContext('2d')
   if(!canvas||!context){end.current?.(false);return}
   delete canvas.dataset.loaded;delete canvas.dataset.loadedColor;delete canvas.dataset.sourceFrame
-  delete canvas.dataset.failed;delete canvas.dataset.failureReason;setReady(false)
+  delete canvas.dataset.failed;delete canvas.dataset.failureReason
+  if(!retainPaint||!previousPaint.current){setReady(false);previousPaint.current=false}
   const media=matchMedia('(prefers-reduced-motion: reduce)')
   let live=true,frame=0,finished=false,deadline:ReturnType<typeof setTimeout>|undefined,redraw:(()=>void)|undefined
   const finish=(completed=true)=>{if(!live||finished)return;finished=true;cancelAnimationFrame(frame);clearTimeout(deadline);audio?.stop();end.current?.(completed)}
@@ -65,7 +67,8 @@ export default function FrameClipPlayer({spec,form,color,fromColor,itemMotion,so
     lastTick=now
     if(remaining>=frameMs){position++;remaining-=frameMs}
     if(position>=totalFrames){finish();return}
-    const source=reduced?0:position%spec.frames,elapsed=position*frameMs+remaining
+    const ordinal=reduced?0:position%spec.frames;
+    const source=reverse?spec.frames-1-ordinal:ordinal,elapsed=position*frameMs+remaining
     const poseIndex=clip.frameMap[source],painted=old&&elapsed<spec.durationMs*.6?old:current
     if(poseIndex!==lastPose||painted!==lastPalette){
      context.clearRect(0,0,spec.width,spec.height)
@@ -82,18 +85,19 @@ export default function FrameClipPlayer({spec,form,color,fromColor,itemMotion,so
     }
     if(source!==lastSource){lastSource=source;canvas.dataset.sourceFrame=String(source+1)}
     if(firstFrame){
-     canvas.dataset.loaded='true';setReady(true);paint.current?.()
+     canvas.dataset.loaded='true';previousPaint.current=true;setReady(true);paint.current?.()
     }
     if(!held){audio?.tick(elapsed);if(!reduced)frame=requestAnimationFrame(draw)}
    }
-   redraw=()=>{frame=requestAnimationFrame(draw)};visibility()
+   redraw=()=>{frame=requestAnimationFrame(draw)};
+   draw(performance.now())
   }).catch(error=>{
    if(!live||finished)return
    canvas.dataset.failed='true';canvas.dataset.failureReason=error instanceof Error?error.message:String(error)
    finish(false)
   })
   return()=>{live=false;playback.current.refresh=()=>{};cancelAnimationFrame(frame);clearTimeout(deadline);stopWatching();media.removeEventListener('change',visibility);audio?.stop()}
- },[spec,color,fromColor,itemMotion,loop,limit,action,playInReducedMotion,firstPaintReady])
+ },[spec,color,fromColor,itemMotion,loop,limit,action,playInReducedMotion,reverse,retainPaint,firstPaintReady])
  const rect=frameClipRect(spec,form)
  const layout=placement??{left:rect.x,top:rect.y/108*100,width:rect.width}
  return <>{!ready&&fallback}<canvas ref={ref} width={spec.width} height={spec.height} className={placement?'room-furniture-frame':spec.assetRoot==='daily-frames'?'ram-classic-frame ram-daily-frame':'ram-uploaded-frame'} style={{visibility:ready?'visible':'hidden',position:'absolute',left:`${layout.left}%`,top:`${layout.top}%`,width:`${layout.width}%`,height:'auto',pointerEvents:'none'}} data-sheet={spec.assetRoot==='daily-frames'?'daily':'uploaded'} data-form={form} data-source-form={spec.form} data-uploaded-id={spec.id} data-color={color} data-source-frames={spec.frames} aria-hidden="true"/></>

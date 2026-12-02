@@ -26,7 +26,7 @@ const base=process.env.PREVIEW_URL||'http://127.0.0.1:5173',saveKey='ramu-house-
    if(!(initial.inventory['180006']>0)){await expect(shop.locator('.book-buy')).toBeEnabled();await shop.locator('.book-buy').click()}
    await roomTab(page,'背包');await page.getByRole('tab',{name:'药水',exact:true}).click();await page.locator('.care-pocket [data-item-id="180006"]').click();
    await expect.poll(async()=>(await save()).stats.energy).toBeGreaterThan(99);
-   await expect.poll(()=>page.locator('.scene-character>.ram-sprite').getAttribute('data-action'),{timeout:65000}).toBe('idle');
+   await expect.poll(()=>page.locator('.scene-character .ram-sprite').getAttribute('data-action'),{timeout:65000}).toBe('idle');
    console.log('PASS continuing QA save restored through actual shop and care UI');
   }
   const before=await save();

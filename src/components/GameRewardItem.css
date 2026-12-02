@@ -1,0 +1,12 @@
+.game-reward-icon {
+  display: block;
+  width: 28px;
+  height: 30px;
+  max-width: 100%;
+  object-fit: contain;
+  margin-inline: auto;
+  flex: none;
+  align-self: center;
+}
+
+.memory-rewards .game-reward-icon { grid-row: 1; }

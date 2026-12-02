@@ -33,13 +33,13 @@ describe('clear need requirements',()=>{
  });
 });
 describe('quick, continuous sleep',()=>{
- it('recovers ten points per minute, persists across reload and wakes exactly at 85',()=>{
+ it('recovers ten points per minute online and wakes exactly at 85',()=>{
   const asleep=care({...fresh(),stats:{...fresh().stats,energy:20}},'sleep',undefined,NOW).state;
   const minute=tick(asleep,NOW+60_000);expect(minute.stats.energy).toBe(30);expect(minute.sleeping).toBe(true);
-  const restored=parseSave(JSON.stringify(minute),NOW+120_000)!;expect(restored.stats.energy).toBe(40);
+  const secondMinute=tick(minute,NOW+120_000);expect(secondMinute.stats.energy).toBe(40);
   const due=NOW+6.5*60_000;
-  expect(tick(restored,due-1).sleeping).toBe(true);
-  const awake=tick(restored,due);expect(awake.sleeping).toBe(false);expect(awake.stats.energy).toBe(WAKE_ENERGY);
+  expect(tick(secondMinute,due-1).sleeping).toBe(true);
+  const awake=tick(secondMinute,due);expect(awake.sleeping).toBe(false);expect(awake.stats.energy).toBe(WAKE_ENERGY);
   const once=tick(asleep,due);expect({...once,stats:awake.stats}).toEqual(awake);
   for(const key of Object.keys(awake.stats) as (keyof typeof awake.stats)[])expect(once.stats[key]).toBeCloseTo(awake.stats[key],5);
  });

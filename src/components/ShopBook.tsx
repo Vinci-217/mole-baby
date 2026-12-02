@@ -73,9 +73,9 @@ export default function ShopBook({pet, onBuy, initialCategory = 'food'}: ShopBoo
           setOrder({quantities:{},message:''});
         }}>批量购买</button>
         {batch && <>
-          <span>{orderCount ? `已选 ${orderCount} 份 · ${orderCost} 摩尔豆` : '点商品，每次选一份'}</span>
+          <span>{orderCount ? `已选 ${orderCount} 份 · ${orderCost} 摩尔豆` : '点一下，就能挑一份哦！'}</span>
           <button type="button" className="bookshop-checkout" disabled={!orderCount || orderCost > pet.coins} onClick={() => {
-            if (onBuy(order.quantities)) setOrder({quantities:{},message:`已购买 ${orderCount} 份用品。`});
+            if (onBuy(order.quantities)) setOrder({quantities:{},message:`买好啦，${orderCount} 份用品都收进背包喽！`});
           }}>确认购买</button>
         </>}
       </div>

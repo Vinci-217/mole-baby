@@ -1,18 +1,20 @@
-import {memo,useEffect,useId,useLayoutEffect,useMemo,useRef,useState} from 'react';
+import {Fragment,memo,useEffect,useId,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {ChevronDown, ChevronUp, Copy, Move, X} from 'lucide-react';
-import type {CSSProperties,PointerEvent} from 'react';
-import type {GameState} from '../game';
+import {ArrowDown, ArrowUp, ChevronDown, ChevronUp, Copy, Move, Trash2, X} from 'lucide-react';
+import type {CSSProperties,PointerEvent,ReactNode} from 'react';
+import type {GameState,PetColor} from '../game';
 import type {RoomMediaController} from '../room-media';
 import {COURSES,learned} from '../pet-school';
-import {canOwn,placementKey,furnitureScale,frontFurnitureOrder,MAX_PLACED_FURNITURE,isRoomInteractiveFurniture,MUSIC_BOX_ID,MUSIC_BOX_HOME_POSITION,type Placement} from '../room-furnishings';
+import {canOwn,placementKey,furnitureScale,furnitureLayer,furnitureStack,MAX_PLACED_FURNITURE,MAX_ROOM_LAYOUTS,
+ ROOM_LAYOUT_NAME_LENGTH,isRoomInteractiveFurniture,MUSIC_BOX_ID,MUSIC_BOX_HOME_POSITION,type Placement,type RoomLayout} from '../room-furnishings';
 import {FURNITURE,furnitureById,furnitureImage,furniturePixelWidth} from '../furniture-catalog';
 import {READING_SHELF_ID,SHELF_PAGE_COUNT,normalizeShelfPage,shelfBooks,type RamBookId} from '../reading-books';
 import {ReadingShelfArt,ReadingShelfSpines} from './ReadingShelf';
 import RoomSettings from './RoomSettings';
 import {furnitureArt,furnitureHit} from '../furniture-art';
-import {roomFurnitureAction,type RoomFurniturePlayback} from '../room-furniture-actions';
+import {isFurnitureEffect,isRamFurniture,roomFurnitureAction,roomFurnitureRemark,type RoomFurniturePlayback} from '../room-furniture-actions';
 import FrameClipPlayer from './FrameClipPlayer';
+import ConfirmDialog from './ConfirmDialog';
 import './RoomFurnishings.css';
 
 type Place=(id:string,x:number,y:number,instanceId?:string,scale?:number,order?:number)=>void;
@@ -23,26 +25,82 @@ const FurnitureImage=memo(function FurnitureImage({id,shelfPage=0,interactiveShe
  const a=furnitureArt(id);
  return <span className="furniture-art-crop"><img src={furnitureImage(id)} alt="" draggable={false} style={{position:'absolute',left:`${-a.left/a.width*100}%`,top:`${-a.top/a.height*100}%`,width:`${a.imageWidth/a.width*100}%`,height:`${a.imageHeight/a.height*100}%`}}/>{id.startsWith('certificate-')&&<span>{furnitureById(id)!.name.replace('结业证书','')}</span>}</span>;
 });
-export function RoomFurnishingLayer({pet,edit=false,bookShelfAvailable=true,onPlace,onDuplicate,onRemove,onActivate,onReadBook,onShelfPage,playback,onMotionReady,onMotionEnd}:{
+const FURNITURE_FADE_MS=120;
+interface FurnitureArtworkProps {
+ color:PetColor;
+ idleArt:ReactNode;
+ motion:NonNullable<ReturnType<typeof roomFurnitureAction>>;
+ playing?:RoomFurniturePlayback;
+ paused:boolean;
+ onMotionReady?:(serial:number)=>void;
+ onMotionEnd?:(serial:number,success?:boolean)=>void;
+}
+
+function FurnitureArtwork({color,idleArt,motion,playing,paused,onMotionReady,onMotionEnd}:FurnitureArtworkProps){
+ const [lastEffect,setLastEffect]=useState<RoomFurniturePlayback|null>(null);
+ useLayoutEffect(()=>{
+  if(playing){
+   setLastEffect(!motion.includesPet&&playing.ready?playing:null);
+   return;
+  }
+  if(!lastEffect)return;
+  const timer=setTimeout(()=>setLastEffect(null),FURNITURE_FADE_MS);
+  return()=>clearTimeout(timer);
+ },[playing,lastEffect,motion.includesPet]);
+ // Keep frame one decoded while the animation plays. A pure furniture
+ // effect can briefly fade over that frame while the original pet swaps once.
+ const display=playing??lastEffect;
+ const painted=Boolean(playing?.ready);
+ return <>
+  <span className="room-furniture-poster" data-covered={painted} aria-hidden="true">{idleArt}</span>
+  {display&&<span className="room-furniture-motion" data-painted={painted} data-effect={!motion.includesPet}>
+   <FrameClipPlayer key={display.serial} spec={motion} form="middle" color={motion.includesPet?color:'pink'} sound={false}
+    placement={motion.placement} paused={paused||!playing} loop={!motion.playOnce} playInReducedMotion
+    onFirstPaint={()=>onMotionReady?.(display.serial)} onEnd={success=>onMotionEnd?.(display.serial,success)}/>
+  </span>}
+ </>;
+}
+
+export function RoomFurnishingLayer({pet,edit=false,bookShelfAvailable=true,onPlace,onDuplicate,onRemove,onLayer,onActivate,onReadBook,onShelfPage,playback,animation,paused=false,onMotionReady,onMotionEnd}:{
  pet:GameState;edit?:boolean;hasWall?:boolean;bookShelfAvailable?:boolean;onPlace?:Place;onRemove?:(key:string)=>void;
  onDuplicate?:(key:string)=>string|undefined;
+ onLayer?:(key:string,direction:-1|1)=>void;
  onActivate?:(piece:Placement)=>void;onReadBook?:(id:RamBookId)=>void;onShelfPage?:(key:string,page:number)=>void;
- playback?:RoomFurniturePlayback|null;onMotionReady?:(serial:number)=>void;onMotionEnd?:(serial:number,success?:boolean)=>void;
+ playback?:RoomFurniturePlayback|null;animation?:RoomFurniturePlayback|null;paused?:boolean;
+ onMotionReady?:(serial:number)=>void;onMotionEnd?:(serial:number,success?:boolean)=>void;
 }){
- const root=useRef<HTMLDivElement>(null),drag=useRef<PieceDrag|null>(null),[moving,setMoving]=useState<Placement|null>(null),[selected,setSelected]=useState<string|null>(null),[roomSize,setRoomSize]=useState({width:760,height:480,scale:1,header:0});
+ const root=useRef<HTMLDivElement>(null),drag=useRef<PieceDrag|null>(null),[moving,setMoving]=useState<Placement|null>(null),[selected,setSelected]=useState<string|null>(null),[roomSize,setRoomSize]=useState({width:760,height:480,scale:1,header:0,dock:480});
  const focusCopy=useRef<string|undefined>(undefined);
  const pieces=(pet.room?.placed??[]).filter(p=>canOwn(pet,p.id)),chosen=pieces.find(p=>placementKey(p)===selected);
+ const stack=edit?furnitureStack(pieces):[];
+ const selectedLayer=chosen?stack.indexOf(chosen):-1;
  useEffect(()=>{if(!edit){setSelected(null);setMoving(null);drag.current=null}else if(selected&&!chosen)setSelected(null)},[edit,selected,chosen]);
  useLayoutEffect(()=>{
-  const layer=root.current;if(!layer)return;
-  const header=edit?layer.parentElement?.querySelector('.cottage-top'):null;
+  const layer=root.current,scene=layer?.parentElement;if(!layer||!scene)return;
+  const header=edit?scene.querySelector('.cottage-top'):null;
+  let dock:HTMLElement|null=null,dockActions:HTMLElement|null=null;
   const update=()=>{
    const r=layer.getBoundingClientRect();
    setRoomSize({width:r.width,height:r.height,scale:Math.min(1,Math.max(.75,r.width/760)),
-    header:header?header.getBoundingClientRect().bottom-r.top:0});
+    header:header?header.getBoundingClientRect().bottom-r.top:0,dock:(dock?.offsetTop??r.height)-(dockActions?.offsetHeight??0)});
   };
-  update();const observer=new ResizeObserver(update);observer.observe(layer);if(header)observer.observe(header);
-  return()=>observer.disconnect();
+  const observer=new ResizeObserver(update);
+  observer.observe(layer);
+  if(header)observer.observe(header);
+  const observeDock=()=>{
+   dock=scene.querySelector('.room-decoration-dock');
+   if(!dock)return false;
+   dockActions=dock.querySelector('.furnishing-dock-actions');
+   observer.observe(dock);
+   if(dockActions)observer.observe(dockActions);
+   update();
+   return true;
+  };
+  const mountObserver=new MutationObserver(()=>{if(observeDock())mountObserver.disconnect()});
+  // The catalogue can mount after the furniture layer when the editor opens.
+  if(edit&&!observeDock())mountObserver.observe(scene,{childList:true});
+  update();
+  return()=>{observer.disconnect();mountObserver.disconnect()};
  },[edit]);
  useLayoutEffect(()=>{
   if(!selected||focusCopy.current!==selected)return;
@@ -98,7 +156,7 @@ export function RoomFurnishingLayer({pet,edit=false,bookShelfAvailable=true,onPl
  function key(e:React.KeyboardEvent<HTMLButtonElement>,p:Placement){
   if(!edit)return;const step=e.shiftKey?3:.6;
   const delta:Record<string,[number,number]>={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,-step],ArrowDown:[0,step]};
-  if(e.altKey&&e.key==='ArrowUp'){e.preventDefault();commit({...p,order:frontFurnitureOrder(pieces)});}
+  if(e.altKey&&(e.key==='ArrowUp'||e.key==='ArrowDown')){e.preventDefault();onLayer?.(placementKey(p),e.key==='ArrowUp'?1:-1);}
   else if(e.key==='+'||e.key==='='||e.key==='-'||e.key==='0'){
    e.preventDefault();
    const change=e.key==='-'?-.05:.05;
@@ -114,25 +172,29 @@ export function RoomFurnishingLayer({pet,edit=false,bookShelfAvailable=true,onPl
    const p=moving&&placementKey(moving)===placementKey(saved)?moving:saved,f=furnitureById(p.id)!,a=furnitureArt(p.id),width=Math.min(furniturePixelWidth(p.id)*roomSize.scale*furnitureScale(p),roomSize.width-8,(roomSize.height-8)*a.width/a.height),height=width*a.height/a.width,selectedPiece=edit&&selected===placementKey(p),shelfPage=normalizeShelfPage(p.shelfPage);
    const books=p.id===READING_SHELF_ID?shelfBooks(shelfPage):null;
    const interactiveShelf=!edit&&books!==null&&Boolean(onReadBook);
-   const motion=roomFurnitureAction(p.id);
-   const playing=motion&&!edit&&playback?.key===placementKey(p)?playback:undefined;
+   const motion=roomFurnitureAction(p.id),remark=roomFurnitureRemark(p.id);
+   const interaction=motion?.includesPet?motion.label:undefined;
+   const effect=Boolean(motion&&!interaction),run=interaction?playback:animation;
+   const playing=!edit&&run?.key===placementKey(p)?run:undefined;
+   const interactive=isRoomInteractiveFurniture(p.id);
    const idleArt=<FurnitureImage id={p.id} shelfPage={shelfPage} interactiveShelf={interactiveShelf}/>;
    const label=labelled.has(p.id)?`${f.name} ${index+1}`:f.name;
    labelled.add(p.id);
    const center=clamp(p.x/100*roomSize.width,width/2+4,roomSize.width-width/2-4);
    const bottom=clamp(p.y/100*roomSize.height,height+4,roomSize.height-4),top=bottom-height;
-   // Keep the two buttons reachable on small pieces placed against an edge.
-   const toolsPosition={right:Math.min(0,center+width/2-90),
-    ...(top-roomSize.header<50?{top:Math.max(5,roomSize.header-top+5),bottom:'auto'}:{})};
-   return <div className={`room-piece ${selectedPiece?'is-selected':''}`} key={placementKey(p)} style={{left:center,top:bottom,width,height,zIndex:selectedPiece?10200:p.order!==undefined?100+p.order:Math.round(p.y)+2,...(p.id===READING_SHELF_ID?{'--spine-font-size':`${width/36}px`}:{})} as CSSProperties}>
-    <button className="room-placed-item" data-furniture={p.id} data-room-interactive={!edit&&isRoomInteractiveFurniture(p.id)?'true':undefined} data-instance={placementKey(p)} data-surface={f.surface}
-     data-ram-furniture={motion?'true':undefined} aria-label={label}
-     title={!edit&&isRoomInteractiveFurniture(p.id)?motion?(playing?'结束互动':`让拉姆${motion.label}`):f.name:undefined}
-     aria-pressed={edit?selectedPiece:motion?Boolean(playing):undefined} tabIndex={edit||isRoomInteractiveFurniture(p.id)?0:-1}
+   const geometry={left:center,top:bottom,width,height};
+   const toolsSize=72; // Two 34 px touch buttons and the 4 px gap.
+   const toolsRight=center+width/2+8,toolsLimit=roomSize.width-toolsSize-6;
+   const toolsLeft=toolsRight<=toolsLimit?toolsRight:clamp(center-width/2-toolsSize-8,6,toolsLimit);
+   const toolsPosition={left:toolsLeft-(center-width/2),top:clamp(top,roomSize.header+6,roomSize.dock-toolsSize-6)-top};
+   return <Fragment key={placementKey(p)}><div className={`room-piece ${selectedPiece?'is-selected':''}`} style={{...geometry,zIndex:furnitureLayer(p),...(p.id===READING_SHELF_ID?{'--spine-font-size':`${width/36}px`}:{})} as CSSProperties}>
+    <button className="room-placed-item" data-furniture={p.id} data-room-interactive={!edit&&interactive?'true':undefined} data-instance={placementKey(p)} data-surface={f.surface}
+     data-ram-furniture={interaction?'true':undefined} data-furniture-effect={effect?'true':undefined} aria-label={label}
+     title={!edit&&interactive?(interaction?(playing?'结束互动':`让拉姆${interaction}`):effect?(playing?'停止家具动效':'播放家具动效'):remark?.label??f.name):undefined}
+     aria-pressed={edit?selectedPiece:interaction||effect?Boolean(playing):undefined} tabIndex={edit||interactive?0:-1}
      onFocus={()=>{if(edit)setSelected(placementKey(p))}} onKeyDown={e=>key(e,p)} onClick={()=>{if(!edit){if(books&&onReadBook)onReadBook((books.find(book=>book.id===pet.reading?.lastBook)??books[0]).id);else onActivate?.(p)}}}>
-     {motion&&playing?<FrameClipPlayer key={playing.serial} spec={motion} form="middle" color={pet.color} sound={false}
-      placement={motion.placement} loop playInReducedMotion fallback={idleArt}
-      onFirstPaint={()=>onMotionReady?.(playing.serial)} onEnd={success=>onMotionEnd?.(playing.serial,success)}/>:idleArt}
+     {motion?<FurnitureArtwork color={pet.color} idleArt={idleArt} motion={motion} playing={playing} paused={edit||paused}
+      onMotionReady={onMotionReady} onMotionEnd={onMotionEnd}/>:idleArt}
     </button>
     {interactiveShelf&&books&&<>
      <ReadingShelfSpines books={books} onRead={onReadBook}/>
@@ -144,25 +206,34 @@ export function RoomFurnishingLayer({pet,edit=false,bookShelfAvailable=true,onPl
       <button type="button" data-room-interactive="true" aria-label="书架下一页" disabled={shelfPage===SHELF_PAGE_COUNT-1} onClick={()=>onShelfPage?.(placementKey(p),shelfPage+1)}>›</button>
      </div>}
     </>}
-    {selectedPiece&&(['nw','ne','sw','se'] as const).map(corner=><button key={corner} className={`furniture-handle handle-${corner}`} aria-label={`缩放${f.name} ${corner}`} onPointerDown={e=>{e.stopPropagation();const rect=e.currentTarget.parentElement!.querySelector('.room-placed-item')!.getBoundingClientRect();start(e,p,rect,'resize',corner)}}/>)}
-    {selectedPiece&&!moving&&<div className="furniture-quick-actions" role="group" aria-label={`${f.name}的摆放操作`} style={toolsPosition}>
+   </div>
+   {selectedPiece&&<div className="room-piece-controls" style={geometry}>
+    {(['nw','ne','sw','se'] as const).map(corner=><button type="button" key={corner} className={`furniture-handle handle-${corner}`} aria-label={`缩放${f.name} ${corner}`} onPointerDown={e=>{e.stopPropagation();start(e,p,e.currentTarget.parentElement!.getBoundingClientRect(),'resize',corner)}}/>)}
+    {!moving&&<div className="furniture-quick-actions" role="group" aria-label={`${f.name}的摆放操作`} style={toolsPosition}>
+     {onLayer&&<>
+      <button type="button" aria-label="上移一层" title="上移一层" disabled={selectedLayer>=stack.length-1} onClick={()=>onLayer(placementKey(p),1)}><ArrowUp aria-hidden="true"/></button>
+      <button type="button" aria-label="下移一层" title="下移一层" disabled={selectedLayer<=0} onClick={()=>onLayer(placementKey(p),-1)}><ArrowDown aria-hidden="true"/></button>
+     </>}
      {onDuplicate&&<button type="button" aria-label="复制一件" title="复制一件" disabled={(pet.room?.placed.length??0)>=MAX_PLACED_FURNITURE||p.id===READING_SHELF_ID&&!bookShelfAvailable}
       onClick={event=>{const key=onDuplicate(placementKey(p));if(key){if(event.detail===0)focusCopy.current=key;setSelected(key);}}}><Copy aria-hidden="true"/></button>}
      {onRemove&&<button type="button" aria-label="收回仓库" title="收回仓库" onClick={()=>{setSelected(null);onRemove(placementKey(p));}}><X aria-hidden="true"/></button>}
     </div>}
-   </div>;
+   </div>}
+   </Fragment>;
   })}
  </div>;
 }
 
 const decorationTabs = [
   {id: 'all', label: '全部家具', text: '全部'},
+  {id: 'ram', label: '拉姆互动', text: '拉姆互动'},
+  {id: 'effects', label: '家具动效', text: '家具动效'},
   {id: 'owned', label: '已拥有', text: '已拥有'},
   {id: 'floor', label: '地面', text: '地面'},
   {id: 'wall', label: '墙饰', text: '墙饰'},
-  {id: 'ram', label: '拉姆互动', text: '互动'},
   {id: 'garden', label: '家园家具', text: '家园'},
   {id: 'scenery', label: '小屋风景', text: '风景'},
+  {id: 'layouts', label: '小屋搭配', text: '小屋搭配'},
 ] as const;
 type DecorationTab = typeof decorationTabs[number]['id'];
 const FURNITURE_PAGE_SIZE = 36;
@@ -175,11 +246,15 @@ interface WarehouseDrag {
   moved: boolean;
 }
 
-export function RoomFurnishingEditor({pet, media, onBuy, onPlace, bookShelfAvailable=true, onDownloadBooks}: {
+export function RoomFurnishingEditor({pet, media, onBuy, onPlace, onSaveLayout, onApplyLayout, onDeleteLayout, onClear, bookShelfAvailable=true, onDownloadBooks}: {
   pet: GameState;
   media: RoomMediaController;
   onBuy: (id: string) => string | undefined;
   onPlace: Place;
+  onSaveLayout: (name: string) => boolean;
+  onApplyLayout: (id: string) => boolean;
+  onDeleteLayout: (id: string) => boolean;
+  onClear: () => boolean;
   bookShelfAvailable?:boolean;
   onDownloadBooks?:()=>void;
 }) {
@@ -191,23 +266,30 @@ export function RoomFurnishingEditor({pet, media, onBuy, onPlace, bookShelfAvail
   const [query, setQuery] = useState('');
   const [cataloguePage, setCataloguePage] = useState(0);
   const [collapsed, setCollapsed] = useState(false);
+  const [layoutName, setLayoutName] = useState('');
+  const [namingLayout, setNamingLayout] = useState(false);
+  const [confirmation, setConfirmation] = useState<{kind:'clear'}|{kind:'delete'|'apply';layout:RoomLayout}|null>(null);
+  const [layoutFeedback, setLayoutFeedback] = useState('');
   const [purchaseError, setPurchaseError] = useState<string>();
   const [scroll, setScroll] = useState({previous: false, next: false});
 
   const placed = pet.room?.placed ?? [];
+  const layouts = pet.room?.layouts ?? [];
+  const layoutLimit = layouts.length >= MAX_ROOM_LAYOUTS;
+  const showCatalogue = category !== 'scenery' && category !== 'layouts';
   const full = placed.length >= MAX_PLACED_FURNITURE;
   const search = query.trim().toLowerCase();
   const room=pet.room,education=pet.education;
   const matches = useMemo(() => {
-    if(category==='scenery')return [];
+    if(!showCatalogue)return [];
     const ownership={room,education};
     const certificates=COURSES.filter(course=>learned(ownership,course.id)).map(course=>furnitureById(`certificate-${course.id}`)!);
     return [...FURNITURE,...certificates].filter(item=>
       (item.name.toLowerCase().includes(search)||item.sourceId?.includes(search))&&(
         category==='all'||category===item.surface||category==='owned'&&canOwn(ownership,item.id)||
-        category==='ram'&&roomFurnitureAction(item.id)||category==='garden'&&item.originalArea==='garden'
+        category==='ram'&&isRamFurniture(item.id)||category==='effects'&&isFurnitureEffect(item.id)||category==='garden'&&item.originalArea==='garden'
       ));
-  },[category,search,room,education]);
+  },[category,search,room,education,showCatalogue]);
   const pageCount = Math.max(1, Math.ceil(matches.length / FURNITURE_PAGE_SIZE));
   const activePage = Math.min(cataloguePage, pageCount - 1);
   const items = matches.slice(activePage * FURNITURE_PAGE_SIZE, (activePage + 1) * FURNITURE_PAGE_SIZE);
@@ -241,7 +323,7 @@ export function RoomFurnishingEditor({pet, media, onBuy, onPlace, bookShelfAvail
       list.removeEventListener('scroll', update);
       list.removeEventListener('wheel', wheel);
     };
-  }, [activePage, category, items.length, query]);
+  }, [activePage, category, collapsed, items.length, query]);
 
   function beginDrag(event: PointerEvent<HTMLElement>, id: string) {
     if(id===READING_SHELF_ID&&!bookShelfAvailable)return;
@@ -291,6 +373,10 @@ export function RoomFurnishingEditor({pet, media, onBuy, onPlace, bookShelfAvail
   const toggleDock = () => setCollapsed(value => !value);
   const previewArt = preview && furnitureArt(preview.id);
   return <aside className={`room-decoration-dock${collapsed ? ' is-collapsed' : ''}`} aria-label="小屋布置工具">
+    <div className="furnishing-dock-actions">
+    <button type="button" className="furnishing-dock-toggle furnishing-clear" disabled={!placed.length} onClick={()=>setConfirmation({kind:'clear'})}>
+      <Trash2 aria-hidden="true"/>清空小屋
+    </button>
     <button type="button" className="furnishing-dock-toggle" aria-expanded={!collapsed} aria-controls={`${tabId}-content`}
       onPointerDown={event => {
         if (event.isPrimary && event.button === 0) event.currentTarget.setPointerCapture(event.pointerId);
@@ -303,6 +389,7 @@ export function RoomFurnishingEditor({pet, media, onBuy, onPlace, bookShelfAvail
       {collapsed ? <ChevronUp aria-hidden="true"/> : <ChevronDown aria-hidden="true"/>}
       {collapsed ? '展开家具栏' : '收起家具栏'}
     </button>
+    </div>
     <div id={`${tabId}-content`} className="furnishing-content" inert={collapsed} aria-hidden={collapsed || undefined}>
       <div className="furnishing-toolbar">
         <div className="furnishing-tabs" role="tablist" aria-label="布置分类" onKeyDown={event => {
@@ -319,7 +406,7 @@ export function RoomFurnishingEditor({pet, media, onBuy, onPlace, bookShelfAvail
             aria-selected={category === tab.id} aria-controls={`${tabId}-panel`} tabIndex={category === tab.id ? 0 : -1}
             onClick={() => chooseCategory(tab.id)}>{tab.text}</button>)}
         </div>
-        {category !== 'scenery' && <>
+        {showCatalogue && <>
           <input type="search" aria-label="查找家具" placeholder="查找家具"
             value={query} onChange={event => { setQuery(event.target.value); setCataloguePage(0); setPurchaseError(undefined); }}/>
           {pageCount > 1 && <select className="furnishing-page" aria-label="跳到家具页" value={activePage}
@@ -329,7 +416,21 @@ export function RoomFurnishingEditor({pet, media, onBuy, onPlace, bookShelfAvail
         </>}
       </div>
       <div id={`${tabId}-panel`} role="tabpanel" aria-labelledby={`${tabId}-${category}`}>
-        {category === 'scenery' ? <RoomSettings media={media}/> : <>
+        {category === 'scenery' ? <RoomSettings media={media}/> : category === 'layouts' ? <div className="furnishing-layouts">
+          <ul className="furnishing-layout-rail" aria-label="小屋搭配">
+            <li><button type="button" className="layout-save-card" disabled={layoutLimit} onClick={()=>{setLayoutName('');setNamingLayout(true);}}>
+              <span aria-hidden="true">＋</span>保存当前搭配
+            </button></li>
+            {layouts.map(layout=><li key={layout.id} className="layout-card">
+              <button type="button" className="layout-card-name" title={layout.name}
+                onClick={()=>setConfirmation({kind:'apply',layout})}>{layout.name}</button>
+              <button type="button" className="layout-card-delete" aria-label={`删除搭配 ${layout.name}`}
+                onClick={()=>setConfirmation({kind:'delete',layout})}><Trash2 aria-hidden="true"/></button>
+            </li>)}
+          </ul>
+          {layoutLimit&&<p className="furnishing-feedback">我已经收好 {MAX_ROOM_LAYOUTS} 套搭配啦！删掉一套旧的，就能存新的哦。</p>}
+          {layoutFeedback&&<p className="furnishing-feedback" role="status">{layoutFeedback}</p>}
+        </div> : <>
           {items.length > 0 ? <div className="furnishing-browse">
             <button type="button" className="furnishing-scroll" aria-label="向左浏览家具" disabled={!scroll.previous}
               onClick={() => scrollItems(-1)}>‹</button>
@@ -360,12 +461,30 @@ export function RoomFurnishingEditor({pet, media, onBuy, onPlace, bookShelfAvail
             </div>
             <button type="button" className="furnishing-scroll" aria-label="向右浏览家具" disabled={!scroll.next}
               onClick={() => scrollItems(1)}>›</button>
-          </div> : <p className="furnishing-empty">{search ? '没有找到符合的家具。' : '这里还没有家具。'}</p>}
-          {full && <p className="furnishing-feedback" role="status">小屋已放满，收回一件后可继续摆放。</p>}
+          </div> : <p className="furnishing-empty">{search ? '我还没找到这件家具呢，换个词试试看呀。' : '这里还是空空的，等你来布置呀！'}</p>}
+          {full && <p className="furnishing-feedback" role="status">哎呀，小屋放满啦！收回一件，就能继续摆哦。</p>}
           {purchaseError && <p className="furnishing-feedback" role="alert">{purchaseError}</p>}
         </>}
       </div>
     </div>
+    {namingLayout&&<ConfirmDialog title="保存当前搭配" confirmLabel="保存" confirmDisabled={!layoutName.trim()||layoutLimit}
+      onCancel={()=>setNamingLayout(false)} onConfirm={()=>{
+        if(onSaveLayout(layoutName)){setNamingLayout(false);setLayoutFeedback(`我把「${layoutName.trim()}」收好啦！`);}
+      }}>
+      <label className="layout-name-field">搭配名称
+        <input value={layoutName} maxLength={ROOM_LAYOUT_NAME_LENGTH} onChange={event=>setLayoutName(event.target.value)} required/>
+      </label>
+    </ConfirmDialog>}
+    {confirmation&&<ConfirmDialog title={confirmation.kind==='clear'?'清空小屋':confirmation.kind==='apply'?`切换到「${confirmation.layout.name}」？`:`删除「${confirmation.layout.name}」`}
+      confirmLabel={confirmation.kind==='clear'?'确认清空':confirmation.kind==='apply'?'确认切换':'确认删除'} onCancel={()=>setConfirmation(null)} onConfirm={()=>{
+        if(confirmation.kind==='clear'){if(onClear())setLayoutFeedback('家具都回到仓库啦！');}
+        else if(confirmation.kind==='apply'){if(onApplyLayout(confirmation.layout.id))setLayoutFeedback(`bibo~ 小屋换成「${confirmation.layout.name}」啦！`);}
+        else if(onDeleteLayout(confirmation.layout.id))setLayoutFeedback(`我把「${confirmation.layout.name}」从搭配里删掉啦。`);
+        setConfirmation(null);
+      }}>
+      <p>{confirmation.kind==='clear'?'我会把摆出来的家具都收回仓库。建议先保存当前搭配，再清空哦。':
+        confirmation.kind==='apply'?'换过去以后，家具摆放和风景都会变。建议先保存当前搭配，再切换呀。':'删掉后，我的搭配栏里就没有这一套啦。'}</p>
+    </ConfirmDialog>}
     {preview && previewArt && createPortal(<div className="warehouse-drag-preview"
       style={{left: preview.x, top: preview.y, aspectRatio: previewArt.width / previewArt.height, width: Math.min(110, furniturePixelWidth(preview.id))}}>
       <FurnitureImage id={preview.id}/>

@@ -22,7 +22,7 @@ export interface FrameClipSpec {
 
 export interface FrameAtlasPage {
   readonly neutral: string;
-  readonly mask: string;
+  readonly mask?: string;
   readonly width: number;
   readonly height: number;
 }

@@ -30,8 +30,8 @@ export function unmetNeedReason(stats:PetStats,requirements:readonly NeedRequire
  for(const {key,minimum,exclusive} of requirements){
   if(exclusive?stats[key]>minimum:stats[key]>=minimum)continue;
   const label=STATUS_FIELDS.find(([field])=>field===key)![1];
-  const remedy=key==='energy'?'睡一会儿恢复':key==='hunger'?'先喂食':key==='thirst'?'先喝水':key==='cleanliness'?'先清洁':'先照料身体';
-  return `${label}${exclusive?'需要大于':'至少需要'} ${minimum} 点（当前 ${Math.floor(stats[key]*10)/10} 点），${remedy}后再来。`;
+  const remedy=key==='energy'?'让我眯一会儿吧':key==='hunger'?'可以给我喂食吗，肚子咕噜咕噜啦':key==='thirst'?'陪我喝水吧，我口渴啦':key==='cleanliness'?'帮我洗香香吧':'先帮我照料一下身体吧';
+  return `我的${label}当前有 ${Math.floor(stats[key]*10)/10} 点哦，${exclusive?'要超过':'要攒到'} ${minimum} 点才能开始呢。${remedy}！`;
  }
  return null;
 }

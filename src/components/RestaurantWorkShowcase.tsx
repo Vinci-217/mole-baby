@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
-import { Images, X } from 'lucide-react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { GripHorizontal, Images, X } from 'lucide-react';
 import type { GameState } from '../game';
 import { restaurantWorkFrame, RESTAURANT_BACKGROUNDS, WORK_PHASE_LABELS, type WorkPhase } from '../restaurant-work';
 import {loadRestaurantImage as loadImage, loadRestaurantWorkers, paintRestaurantWorker, RESTAURANT_ASSET as ASSET, GUEST_COLORS} from '../restaurant-painter';
 import './RestaurantWorkShowcase.css';
 import ActivityCountdown from './ActivityCountdown';
+import WorkViewSize from './WorkViewSize';
+import {useWorkViewMove} from './use-work-view-move';
+import {WORK_SCALE_DEFAULT} from '../desktop-restaurant-work';
 
 const BACKGROUND_KEY = 'ramu-restaurant-background-v1';
 
@@ -14,9 +17,10 @@ function initialBackground(pet: GameState) {
   return RESTAURANT_BACKGROUNDS.includes(id) ? id : RESTAURANT_BACKGROUNDS[0];
 }
 
-export default function RestaurantWorkShowcase({ pet, onClose,onStart,onStop }: { pet: GameState; onClose: () => void;onStart?:()=>void;onStop?:()=>void }) {
+export default function RestaurantWorkShowcase({pet,onClose,onStart,onStop,scale=WORK_SCALE_DEFAULT,onScale}:{pet:GameState;onClose:()=>void;onStart?:()=>void;onStop?:()=>void;scale?:number;onScale?:(scale:number)=>void}) {
   const working=pet.activity?.kind==='restaurant';
   const root = useRef<HTMLElement>(null), canvas = useRef<HTMLCanvasElement>(null);
+  const {offset,handle}=useWorkViewMove(root);
   const [roomId, setRoomId] = useState(() => initialBackground(pet));
   const [phase, setPhase] = useState<WorkPhase>('ready');
   const [loading, setLoading] = useState(true), [error, setError] = useState(false);
@@ -29,8 +33,8 @@ export default function RestaurantWorkShowcase({ pet, onClose,onStart,onStop }: 
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); latest.current.onClose(); }
       if (e.key === 'Tab') {
-        const buttons = root.current?.querySelectorAll<HTMLButtonElement>('button'); if (!buttons?.length) return;
-        const first = buttons[0], last = buttons[buttons.length - 1];
+        const controls = root.current?.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled)'); if (!controls?.length) return;
+        const first = controls[0], last = controls[controls.length - 1];
         if (e.shiftKey && (document.activeElement === first || document.activeElement === root.current)) { e.preventDefault(); last.focus(); }
         else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
       }
@@ -120,10 +124,14 @@ export default function RestaurantWorkShowcase({ pet, onClose,onStart,onStop }: 
   };
 
   return <div className="restaurant-work-overlay">
-    <section ref={root} className="restaurant-work-dialog" role="dialog" aria-modal="true" aria-label="拉姆餐厅" tabIndex={-1}>
+    <section ref={root} className={`restaurant-work-dialog${working?' is-working':''}`} role="dialog" aria-modal="true" aria-label="拉姆餐厅" tabIndex={-1}
+      style={{'--restaurant-work-width':`${Math.round(scale*1040)}px`,'--restaurant-work-share':`${Math.round(scale*100)}%`,
+        translate:working?`${offset.x}px ${offset.y}px`:undefined} as CSSProperties}>
       <header className="restaurant-work-header">
         <img src="./assets/original/restaurant/dock.png" alt="" />
         <div><h1>拉姆餐厅</h1><p>{working?`${pet.name}正在餐厅打工`:'今天的餐厅静悄悄'}</p></div>
+        {working&&onScale&&<><button type="button" className="work-view-control work-view-move" aria-label="拖动打工画面"
+          title="拖动位置" {...handle}><GripHorizontal size={16} aria-hidden="true"/></button><WorkViewSize value={scale} onChange={onScale}/></>}
         <button className="restaurant-work-close" type="button" onClick={onClose} aria-label="离开餐厅"><X size={20} /></button>
       </header>
       <div className="restaurant-work-stage">

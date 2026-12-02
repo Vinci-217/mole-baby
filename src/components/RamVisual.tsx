@@ -9,7 +9,7 @@ import {needGesture} from '../need-gesture';
 import NeedActionCue from './NeedActionCue';
 import {isOfficialAction} from '../official-clips';
 import {originalStudyActivity,originalStudyFrames} from '../ram-study';
-import {originalNapClip} from '../ram-rest';
+import {preloadRestFrames} from '../ram-rest';
 import {uploadedMotion,UPLOADED_TOYS} from '../uploaded-actions';
 import {playToolClip,playToolSource} from '../original-play-tools';
 import {originalCareClip} from '../original-care';
@@ -552,7 +552,7 @@ export default function RamVisual({ rawDaily: _rawDaily=false, color, companionI
   const sourceMouth=slumberEmitter(stage===0?'seed':form),sleepFit=bodyFrameRegistration(stage===0?'seed':form,'slumber')
   const mouth=[sourceMouth[0]*sleepFit.scaleX+sleepFit.x/CELL_WIDTH*100,sourceMouth[1]*sleepFit.scaleY+sleepFit.y/CELL_HEIGHT*100]
   const [failedKey, setFailedKey] = useState<string | null>(null)
-  const [finishedNap,setFinishedNap]=useState<string>()
+  const [finishedSleepEntry,setFinishedSleepEntry]=useState<string>()
   const fallback = failedKey === key
   const onBodyError=()=>{if((football||isEmotionClip(action)||needGesture(action))&&onActionEnd)onActionEnd(false);else setFailedKey(key)}
   const usesSourceFlight=!fallback&&(form==='senior'||form==='classic')&&hasFlightRig(form,activeAction)
@@ -565,14 +565,11 @@ export default function RamVisual({ rawDaily: _rawDaily=false, color, companionI
   const explicitOfficial=ambientOriginalClip(action)??playToolClip(ramForm(actualStage,actualEvolution),action,itemId)??(isOfficialAction(action)?originalActionClip(action):undefined)
   const itemOfficial=originalCareClip(ramForm(actualStage,actualEvolution),action,itemId,typeof actionId==='number'?actionId:0)??(itemMotion&&itemId?originalItemClip(itemId,stage===0?'seed':form,typeof actionId==='number'?actionId:0):undefined)
   const bodyForm=ramForm(actualStage,actualEvolution)
-  const napKey=`${companionId}:${bodyForm}:${eventKey}`
-  const nap=resting&&sleepIntro&&!_rawDaily&&finishedNap!==napKey?originalNapClip(bodyForm):undefined
-  if(nap)return <span className="ram-sprite ram-classic ram-official action-sleep" role="img" aria-label="拉姆睡觉"
-    data-stage={stage} data-form={bodyForm} data-action="sleep" data-sleeping="true" data-sleep-source="original-nap">
-    <OfficialRamClip key={napKey} clip={nap} form={bodyForm} color={color} action="sleep" finite paused={paused}
-      sound={gameSound} volume={soundVolume} onEnd={()=>{setFinishedNap(napKey);onActionEnd?.()}}
-      fallback={<RamVisual rawDaily color={color} stage={stage} evolution={evolution} action="sleep" sound={false}/>}/>
-  </span>
+  useEffect(()=>{
+    if(_rawDaily)return;
+    const timer=setTimeout(()=>void preloadRestFrames(bodyForm,color).catch(()=>{}),250);
+    return()=>clearTimeout(timer);
+  },[_rawDaily,bodyForm,color]);
   const studyForm=isOfficialAction(action)&&explicitOfficial&&originalStudyActivity(explicitOfficial)?playbackForm(explicitOfficial,bodyForm):undefined
   const studyFrames=studyForm&&explicitOfficial?originalStudyFrames(explicitOfficial)??uploaded:undefined
   if(explicitOfficial&&studyForm)return <span className={`ram-sprite ram-classic ram-official ram-study ${className}`} role="img"
@@ -595,8 +592,22 @@ export default function RamVisual({ rawDaily: _rawDaily=false, color, companionI
   </span>
   const label = `${petColorName(color)}${['种子期', '初级', '中级', '高级', '神力'][stage]}拉姆，${stage === 0 ? '花盆可以拖动，' : ''}${lifeAction?PASTIME_LABELS[lifeAction]:itemMotion?.label ?? needGesture(activeAction)?.label ?? ACTION_NAMES[activeAction] ?? ACTION_NAMES.idle}`
   const keepSleeping=resting||activeAction==='wake'
-  if(daily)return <span className={`ram-sprite ram-classic ram-daily${reading?' ram-reading':''}`} role="img" aria-label={label} data-stage={stage} data-evolution={evolution} data-action={activeAction} data-life-action={lifeAction} data-color={color} data-sleeping={resting?'true':'false'} data-sleep-source={resting?'adapted-loop':undefined} data-art-style="classic" data-daily-action={daily.id}>
-    <FrameClipPlayer key={eventKey} spec={daily} form={stage===0?'seed':form} color={color} sound={sound} paused={paused} loop={daily.id==='sleep'||action==='focus'} action={daily.id} playInReducedMotion={playInReducedMotion} onEnd={onActionEnd} fallback={<RamVisual rawDaily={keepSleeping} color={color} companionId={companionId} stage={stage} evolution={evolution} action={keepSleeping?'sleep':'still'} sound={false}/>}/>
+  if(daily&&keepSleeping){
+    const sleepKey=`${companionId}:${bodyForm}:${actionId??0}`;
+    // The classroom SWF starts already asleep. Reverse the registered wake
+    // frames for closing the eyes, then hold the same canvas into the loop.
+    const entry=resting&&sleepIntro&&finishedSleepEntry!==sleepKey?dailyFrameSpec(bodyForm,'wake'):undefined;
+    return <span className="ram-sprite ram-classic ram-daily" role="img" aria-label={label} data-stage={stage} data-evolution={evolution}
+      data-action={activeAction} data-color={color} data-sleeping={resting?'true':'false'}
+      data-sleep-source={entry?'closing-eyes':resting?'adapted-loop':undefined} data-art-style="classic" data-daily-action={daily.id}>
+      <FrameClipPlayer key="rest" spec={entry??daily} form={bodyForm} color={color} sound={!entry&&sound} paused={paused}
+        loop={resting&&!entry} reverse={Boolean(entry)} retainPaint action={entry?undefined:daily.id}
+        playInReducedMotion={playInReducedMotion} onEnd={entry?completed=>{setFinishedSleepEntry(sleepKey);onActionEnd?.(completed)}:onActionEnd}
+        fallback={<RamVisual rawDaily color={color} companionId={companionId} stage={stage} evolution={evolution} action={entry?'still':'sleep'} sound={false}/>}/>
+    </span>;
+  }
+  if(daily)return <span className={`ram-sprite ram-classic ram-daily${reading?' ram-reading':''}`} role="img" aria-label={label} data-stage={stage} data-evolution={evolution} data-action={activeAction} data-life-action={lifeAction} data-color={color} data-art-style="classic" data-daily-action={daily.id}>
+    <FrameClipPlayer key={eventKey} spec={daily} form={stage===0?'seed':form} color={color} sound={sound} paused={paused} loop={action==='focus'} action={daily.id} playInReducedMotion={playInReducedMotion} onEnd={onActionEnd} fallback={<RamVisual color={color} companionId={companionId} stage={stage} evolution={evolution} action="still" sound={false}/>}/>
   </span>
   if(uploaded)return <span className="ram-sprite ram-classic ram-uploaded" role="img" aria-label={`${petColorName(color)}拉姆 · ${UPLOADED_TOYS.find(t=>t.id===uploaded.id)?.name??itemMotion?.label??'原版动作'}`} data-stage={stage} data-evolution={evolution} data-action={activeAction} data-color={color} data-sleeping="false" data-art-style="classic" data-uploaded-action={uploaded.id}>
     <FrameClipPlayer key={eventKey} spec={uploaded} form={form} color={color} fromColor={fromColor} itemMotion={itemMotion} sound={sound} paused={paused} playInReducedMotion={playInReducedMotion} onEnd={onActionEnd} fallback={<RamVisual color={fromColor??color} companionId={companionId} stage={stage} evolution={evolution} action="still" sound={false}/>}/>

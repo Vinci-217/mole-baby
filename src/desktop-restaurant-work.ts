@@ -1,6 +1,16 @@
 import type { WorkerPose } from './restaurant-painter';
 
 export const DESKTOP_WORK_BOUNDS = { x: -96, y: 5, width: 352, height: 200 };
+export const WORK_SCALE_DEFAULT = .72;
+export const WORK_SCALE_MIN = .5;
+export const WORK_SCALE_MAX = 1;
+export function workViewScale(value:unknown) {
+  return typeof value==='number'&&Number.isFinite(value)?Math.max(WORK_SCALE_MIN,Math.min(WORK_SCALE_MAX,value)):WORK_SCALE_DEFAULT;
+}
+export function desktopWorkViewBounds(scale:number) {
+  const width=Math.round(DESKTOP_WORK_BOUNDS.width*workViewScale(scale));
+  return {x:80-width/2,y:DESKTOP_WORK_BOUNDS.y,width,height:Math.ceil(width*164/352)+64};
+}
 export const DESKTOP_WORK_CYCLE = 9000;
 export function desktopRestaurantFrame(elapsedMs: number) {
   const t = Math.max(0, Number.isFinite(elapsedMs) ? elapsedMs : 0) % DESKTOP_WORK_CYCLE;

@@ -54,6 +54,7 @@ export interface GameState {
   color: PetColor;
   createdAt: number;
   lastTick: number;
+  closedAt?: number;
   growth: number;
   /** Highest earned progress; changing appearance never removes unlocks. */
   highestGrowth?: number;
@@ -241,7 +242,7 @@ export function configureGrowth(state:GameState,selection:GrowthSelection,now=Da
 }
 
 /** Integrate one continuous awake/asleep span; transitions are handled by tick. */
-function advanceStats(state: GameState, now: number): GameState {
+function advanceStats(state: GameState, now: number, offline = false): GameState {
   const hours = Math.min(now - state.lastTick, OFFLINE_CAP_MS) / 3_600_000;
   const rates = state.sleeping ? NEED_RATES.asleep : NEED_RATES.awake;
 
@@ -253,7 +254,7 @@ function advanceStats(state: GameState, now: number): GameState {
     (state.stats.thirst - 35) / rates.thirst,
     (state.stats.happiness - 35) / rates.happiness,
     (state.stats.cleanliness - 30) / rates.cleanliness,
-    (state.stats.energy - 25) / rates.energy,
+    offline ? Infinity : (state.stats.energy - 25) / rates.energy,
   ));
 
   // Original needs include health. This companion has no death: neglect lowers it
@@ -278,34 +279,47 @@ function advanceStats(state: GameState, now: number): GameState {
       health: rounded(health),
       happiness: rounded(clamp(state.stats.happiness - hours * rates.happiness)),
       cleanliness: rounded(clamp(state.stats.cleanliness - hours * rates.cleanliness)),
-      energy: rounded(clamp(state.stats.energy - hours * rates.energy)),
+      energy: rounded(clamp(state.stats.energy - hours * (offline ? NEED_RATES.asleep.energy : rates.energy))),
     },
   };
 }
 
-function settleRest(state: GameState, now: number): GameState {
+function settleRest(state: GameState, now: number, keepAwake: boolean): GameState {
   if(state.sleeping&&state.stats.energy>=WAKE_ENERGY&&now>=(state.sleepUntil??0))return {...state,sleeping:false};
-  if(!state.sleeping&&state.stats.energy<=REST_ENERGY&&now>=(state.awakeUntil??0))return {...cancelActivity(state),sleeping:true};
+  if(!keepAwake&&!state.sleeping&&state.stats.energy<=REST_ENERGY&&now>=(state.awakeUntil??0))return {...cancelActivity(state),sleeping:true};
   return state;
 }
 
-/** Automatic rest follows energy, independent of the user's one-shot focus timer.
- * Split elapsed time at sleep/wake boundaries so long absences and short ticks agree. */
-export function tick(state: GameState, now = Date.now()): GameState {
-  if(!Number.isFinite(now)||now<state.lastTick)return state;
+/** Settle courses at their own deadline and rest at energy boundaries. */
+export function tick(state: GameState, now = Date.now(), mode: 'online'|'minigame'|'offline' = 'online'): GameState {
+  if(!Number.isFinite(now))return state;
+  const offline=mode==='offline',keepAwake=mode!=='online';
+  if(state.closedAt!==undefined){
+    if(!offline)return state;
+    const {closedAt,...resumed}=state;
+    state={...resumed,lastTick:Math.max(resumed.lastTick,closedAt)};
+  }
+  if(now<state.lastTick)return state;
   if(now===state.lastTick)return settleActivity(state,now);
   let cursor=now-Math.min(now-state.lastTick,OFFLINE_CAP_MS);
-  let current=settleRest(settleActivity(cursor===state.lastTick?state:{...state,lastTick:cursor},cursor),cursor);
+  let current=settleRest(settleActivity(cursor===state.lastTick?state:{...state,lastTick:cursor},cursor),cursor,keepAwake);
   while(cursor<now){
     const untilTransition=current.sleeping
       ? Math.max((WAKE_ENERGY-current.stats.energy)/-NEED_RATES.asleep.energy*3_600_000,(current.sleepUntil??0)-cursor)
-      : Math.max((current.stats.energy-REST_ENERGY)/NEED_RATES.awake.energy*3_600_000,(current.awakeUntil??0)-cursor);
+      : keepAwake?Infinity:Math.max((current.stats.energy-REST_ENERGY)/NEED_RATES.awake.energy*3_600_000,(current.awakeUntil??0)-cursor);
     // Reward at the actual deadline, before a later nap or stat decay. This
     // keeps a bulk offline tick equivalent to many ordinary timer ticks.
     const end=Math.min(now,cursor+Math.max(1,untilTransition),current.activity&&(current.activity.kind==='course'||!current.activity.continuous)?current.activity.endsAt:Infinity);
-    current=settleRest(settleActivity(advanceStats(current,end),end),end);cursor=end;
+    current=settleRest(settleActivity(advanceStats(current,end,offline),end),end,keepAwake);cursor=end;
   }
   return current;
+}
+
+/** Persist the current energy and a departure timestamp exactly once. */
+export function closePetSession(state: GameState, now = Date.now()): GameState {
+  if(state.closedAt!==undefined||!Number.isSafeInteger(now))return state;
+  const current=state.activity?.kind==='restaurant'?cancelActivity(state):state;
+  return {...tick(current,now,'minigame'),closedAt:Math.max(now,state.lastTick)};
 }
 
 export function care(state: GameState, action: Action, foodId?: string, now = Date.now()): CareResult {
@@ -314,24 +328,24 @@ export function care(state: GameState, action: Action, foodId?: string, now = Da
     const waking=state.sleeping||current.sleeping;
     return {
       state: { ...cancelActivity(current), sleeping: !waking, ...(waking?{awakeUntil:now+WAKE_GRACE_MS,sleepUntil:0}:{sleepUntil:now+60_000}) },
-      message: waking ? `${current.name}醒来啦，今天也想和你在一起！` : '晚安呀，睡一会儿就能恢复精力。',
+      message: waking ? '唔，我睡醒啦！今天也想跟你一起玩呀。' : '晚安呀，我呼呼睡一会儿，攒点精力再来陪你！',
       ok: true,
     };
   }
   const restorative=['180006','energy-drink'].includes(foodId??'')&&['feed','drink','wash','use'].includes(action);
-  if (current.sleeping&&!restorative) return { state: current, message: '小拉姆正在休息，先轻轻叫醒它吧。', ok: false };
+  if (current.sleeping&&!restorative) return { state: current, message: '唔……我还在睡觉呢。轻轻叫我一声吧！', ok: false };
   const stats = { ...current.stats };
 
   if (action === 'feed' || action === 'drink' || action === 'wash' || action === 'use') {
     const item = getItem(foodId);
-    if (!item) return { state: current, message: action === 'wash' ? '先从背包挑选一份清洁用品，缺少时可以去商店购买。' : '先从背包挑选一份用品吧。', ok: false };
+    if (!item) return { state: current, message: action === 'wash' ? '从背包帮我挑一样清洁用品吧！用完了，还能去商店补一点哦。' : '打开背包，给我挑一样用品吧！', ok: false };
     // Old clients used feed/juice before the drink action existed.
     const rightCategory = action === 'use' || (action === 'feed' && (item.category === 'food' || item.id === 'juice'))
       || (action === 'drink' && item.category === 'drink') || (action === 'wash' && item.category === 'clean');
-    if (!rightCategory) return { state: current, message: '这种用品需要在对应的照料分类里使用。', ok: false };
-    if (getStage(current.growth) < item.minStage) return { state: current, message: `${item.name}要等到${STAGES[item.minStage].name}才能使用，先留在背包里吧。`, ok: false };
+    if (!rightCategory) return { state: current, message: '这个要去背包里对应的照料分类用哦。', ok: false };
+    if (getStage(current.growth) < item.minStage) return { state: current, message: `等我长到${STAGES[item.minStage].name}就能用${item.name}啦！先帮我收在背包里吧。`, ok: false };
     if(item.category==='toy'){
-      if(current.activity||current.outing)return {state:current,ok:false,message:'先结束当前活动，再一起玩吧。'};
+      if(current.activity||current.outing)return {state:current,ok:false,message:'等我忙完这件事，再来找你一起玩呀！'};
       return {state:current,ok:true,message:`来玩${item.name}吧！`};
     }
     if (!(current.inventory[item.id] > 0)) return { state: current, message: `${item.name}用完啦，去商店用摩尔豆补充一些吧。`, ok: false };
@@ -361,7 +375,7 @@ export function care(state: GameState, action: Action, foodId?: string, now = Da
     stats.happiness = clamp(stats.happiness + 6);
     return { state: { ...current, stats }, message: 'bibobibo～最喜欢你摸摸我啦！', ok: true };
   }
-  if (stats.energy < 12) return { state: current, message: `玩球至少需要 12 点精力（当前 ${Math.floor(stats.energy*10)/10} 点），睡一会儿恢复后再玩吧。`, ok: false };
+  if (stats.energy < 12) return { state: current, message: `我的精力只剩 ${Math.floor(stats.energy*10)/10} 点啦。玩球要 12 点，等我眯一会儿再玩哦！`, ok: false };
   stats.happiness = clamp(stats.happiness + 16);
   stats.energy = clamp(stats.energy - 12);
   stats.hunger = clamp(stats.hunger - 5);
@@ -370,24 +384,24 @@ export function care(state: GameState, action: Action, foodId?: string, now = Da
 
 export function buyItems(state: GameState, quantities: Readonly<Record<string, number>>, source: 'shop' | 'handbook' = 'shop'): CareResult {
   const order = Object.entries(quantities);
-  if (order.length === 0) return { state, message: '先选几件用品吧。', ok: false };
+  if (order.length === 0) return { state, message: '先给我挑几样用品吧！', ok: false };
   const inventory = { ...state.inventory };
   let total = 0;
   let units = 0;
   for (const [id, quantity] of order) {
     const item = getItem(id);
-    if (!item) return { state, message: '商店里暂时没有这种用品。', ok: false };
-    if (customPotionColor(item.id)) return { state, message: '这种药水只能在拉姆换色游戏里自己调制。', ok: false };
+    if (!item) return { state, message: '我在商店里还没找到这件用品呢。', ok: false };
+    if (customPotionColor(item.id)) return { state, message: '这种药水要我们去拉姆换色游戏里自己调哦！', ok: false };
     if (item.category === 'toy') {
       if (source !== 'handbook' || (item.id !== '180004' && item.id !== '180023')) {
-        return { state, message: '玩具可以在一起玩耍里免费使用。', ok: false };
+        return { state, message: '去「一起玩耍」就能免费玩这个玩具啦！', ok: false };
       }
       if (inventory[item.id]) return { state, message: `${item.name}已经在背包里啦。`, ok: false };
     }
-    if (!Number.isSafeInteger(quantity) || quantity < 1) return { state, message: '购买数量无效。', ok: false };
+    if (!Number.isSafeInteger(quantity) || quantity < 1) return { state, message: '我没数清想买几份，再选一次吧！', ok: false };
     const count = (inventory[item.id] ?? 0) + quantity;
     if (count > MAX_INVENTORY || (item.reusable && count > 1)) {
-      return { state, message: `${item.name}在背包里放不下这么多。`, ok: false };
+      return { state, message: `背包挤满啦，${item.name}放不下这么多哦。`, ok: false };
     }
     total += item.price * quantity;
     units += quantity;
@@ -413,14 +427,14 @@ export interface PetCondition { id: PetConditionId; label: string; action: strin
 
 /** Need labels come from the original client; tired/sleep are desktop additions. */
 export function getPetCondition(state: GameState): PetCondition {
-  if (state.sleeping) return { id: 'sleeping', label: '睡梦中', action: 'sleep', description: '正在闭眼休息，点“叫醒”就可以继续互动。' };
-  if (state.stats.health <= 35) return { id: 'sick', label: '生病了', action: 'sick', description: '健康较低，记得照料饮食和清洁；万能药水可以帮助恢复。' };
-  if (state.stats.hunger < 30) return { id: 'hungry', label: '肚子饿了', action: 'hungry', description: '从背包挑一份食物，空背包可以去商店补充。' };
-  if (state.stats.thirst < 30) return { id: 'thirsty', label: '口渴了', action: 'thirsty', description: '需要喝一点麦香牛奶、果汁或其他饮品。' };
-  if (state.stats.cleanliness < 30) return { id: 'dirty', label: '需要清洁', action: 'dirty', description: '使用泡泡浴、洗面奶或沐浴露清洁一下吧。' };
-  if (state.stats.happiness < 30) return { id: 'sad', label: '有点难过', action: 'sad', description: '摸摸它，或者一起玩一会儿。' };
-  if (state.stats.energy < TIRED_ENERGY) return { id: 'tired', label: '有点困了', action: 'tired', description: '困了会自己闭眼休息，睡着后可以轻轻叫醒。' };
-  return { id: 'healthy', label: '状态很好', action: 'idle', description: '吃得饱、喝得足，正在安心地陪伴你。' };
+  if (state.sleeping) return { id: 'sleeping', label: '睡梦中', action: 'sleep', description: '我在呼呼睡觉呢，想一起玩就轻轻叫醒我呀。' };
+  if (state.stats.health <= 35) return { id: 'sick', label: '生病了', action: 'sick', description: '我有点不舒服。帮我吃好、喝好、洗干净吧，万能药水也能让我舒服一点哦。' };
+  if (state.stats.hunger < 30) return { id: 'hungry', label: '肚子饿了', action: 'hungry', description: '我的小肚子咕噜咕噜啦！帮我从背包挑点吃的吧，吃完了可以去商店补哦。' };
+  if (state.stats.thirst < 30) return { id: 'thirsty', label: '口渴了', action: 'thirsty', description: '我想喝一口麦香牛奶或果汁，其他饮品也好呀！' };
+  if (state.stats.cleanliness < 30) return { id: 'dirty', label: '需要清洁', action: 'dirty', description: '给我用泡泡浴、洗面奶或沐浴露洗一洗吧，想变回香香的小拉姆！' };
+  if (state.stats.happiness < 30) return { id: 'sad', label: '有点难过', action: 'sad', description: '可以摸摸我，或者陪我玩一小会儿吗？' };
+  if (state.stats.energy < TIRED_ENERGY) return { id: 'tired', label: '有点困了', action: 'tired', description: '我的眼皮有点沉啦。睡着了也可以轻轻叫醒我哦。' };
+  return { id: 'healthy', label: '状态很好', action: 'idle', description: '吃饱喝足啦，我在这儿陪你呀！' };
 }
 
 export function gameRewardItems(state:GameState):PetItem[]{
@@ -429,7 +443,7 @@ export function gameRewardItems(state:GameState):PetItem[]{
 }
 
 export function rewardGame(state: GameState, score: number, now = Date.now(), random:()=>number=Math.random,round?:RewardRound): CareResult & {rewardItem?:PetItem;prize?:GamePrize;baseCoins?:number;bonusCoins?:number} {
-  const current = tick(state, now),safeScore=Number.isFinite(score)?Math.floor(clamp(score,10)):0;
+  const current = tick(state, now, 'minigame'),safeScore=Number.isFinite(score)?Math.floor(clamp(score,10)):0;
   const fail=(message:string)=>({state:current,message,ok:false});
   if(!Number.isSafeInteger(now)||now<current.lastTick)return fail('时间暂时不正确，请稍后再试。');
   if(current.sleeping)return fail('小拉姆正在睡觉，醒来再一起玩吧。');
@@ -507,6 +521,7 @@ export function normalizeSavedPet(value:unknown, now = Date.now(), manualStageSe
       color: value.color as PetColor,
       createdAt: value.createdAt,
       lastTick: value.lastTick,
+      ...(isIntegerIn(value.closedAt,value.createdAt,now+300_000)?{closedAt:value.closedAt}:{}),
       growth: value.growth,
       ...(isNumberIn(value.naturalGrowth,0,GROWTH_MAX)?{naturalGrowth:value.naturalGrowth}:{}),
       highestGrowth:Math.max(isNumberIn(value.naturalGrowth,0,GROWTH_MAX)?value.naturalGrowth:value.growth,isNumberIn(value.highestGrowth,0,GROWTH_MAX)?value.highestGrowth:0),
@@ -518,7 +533,7 @@ export function normalizeSavedPet(value:unknown, now = Date.now(), manualStageSe
       stats: { hunger, thirst, happiness, cleanliness, health, energy },
       inventory,
       sleeping: value.sleeping,
-      ...(isIntegerIn(value.awakeUntil,0,now+WAKE_GRACE_MS)?{awakeUntil:value.awakeUntil}:{}),
+      ...(isIntegerIn(value.awakeUntil,now+1,now+WAKE_GRACE_MS)?{awakeUntil:value.awakeUntil}:{}),
       ...(isIntegerIn(value.sleepUntil,0,now+60_000)?{sleepUntil:value.sleepUntil}:{}),
       completedGames: value.completedGames,
       lastRewardAt: value.lastRewardAt,
@@ -529,7 +544,7 @@ export function normalizeSavedPet(value:unknown, now = Date.now(), manualStageSe
       ...(education?{education}:{}),...(activity?{activity}:{}),...(room?{room}:{}),
       ...(reading?{reading}:{}),
       ...(isIntegerIn(value.lastOutingAt,value.createdAt,now+300000)?{lastOutingAt:value.lastOutingAt}:{}),
-    }), now);
+    }), now, 'offline');
   } catch {
     return null;
   }
