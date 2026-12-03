@@ -19,6 +19,7 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /scripts/windows-shortcut-native-repro.cjs
+            /scripts/windows-shell-link-reader.cs
             /electron/main.cjs
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -64,11 +65,19 @@ jobs:
             if (!$p.WaitForExit(180000) -or $p.ExitCode -ne 0) { throw 'Published installer did not finish successfully' }
 
             if (!(Test-Path -LiteralPath $env:MOLE_SHORTCUT)) { throw 'Desktop .lnk missing after installer finished' }
-            $shell = New-Object -ComObject WScript.Shell
-            $shortcut = $shell.CreateShortcut($env:MOLE_SHORTCUT)
-            $record = [ordered]@{sha256=$hash; shortcut=$env:MOLE_SHORTCUT; target=$shortcut.TargetPath; workingDirectory=$shortcut.WorkingDirectory; arguments=$shortcut.Arguments; targetExists=(Test-Path -LiteralPath $exe)}
+            Copy-Item -LiteralPath $env:MOLE_SHORTCUT -Destination (Join-Path $evidence 'installed-desktop.lnk')
+            $record = [ordered]@{sha256=$hash; shortcut=$env:MOLE_SHORTCUT; expectedTarget=$exe; installedExeExists=(Test-Path -LiteralPath $exe)}
+            try {
+              Add-Type -Path scripts/windows-shell-link-reader.cs
+              $shortcut = [NativeShortcut]::Read($env:MOLE_SHORTCUT)
+              $record.target = $shortcut.TargetPath
+              $record.workingDirectory = $shortcut.WorkingDirectory
+              $record.arguments = $shortcut.Arguments
+              $record.targetMatches = ($shortcut.TargetPath -eq $exe -and $shortcut.WorkingDirectory -eq $installed -and !$shortcut.Arguments)
+            } catch {
+              $record.readerError = $_.Exception.Message
+            }
             $record | ConvertTo-Json | Tee-Object -FilePath (Join-Path $evidence 'shortcut-target.json') | Write-Output
-            if (!$record.targetExists -or $record.target -ne $exe -or $record.workingDirectory -ne $installed -or $record.arguments) { throw 'Desktop .lnk does not match the new installation' }
 
             Stop-Probe
             Start-Process -FilePath $env:MOLE_SHORTCUT -WorkingDirectory $env:WINDIR
@@ -82,7 +91,8 @@ jobs:
             Write-Output "Cold .lnk launch opened a window in PID $($primary[0].Id)"
             Stop-Probe
 
-            Run-Probe published
+            $publishedError = $null
+            try { Run-Probe published } catch { $publishedError = $_; Write-Warning $_.Exception.Message }
 
             $resources = Join-Path $installed 'resources'
             $archive = Join-Path $resources 'app.asar'
@@ -92,6 +102,8 @@ jobs:
             Copy-Item -LiteralPath electron/main.cjs -Destination (Join-Path $unpacked 'electron/main.cjs') -Force
             Rename-Item -LiteralPath $archive -NewName 'app.asar.original'
             Run-Probe patched
+            if ($publishedError) { throw $publishedError }
+            if (!$record.targetMatches) { throw 'Desktop .lnk target/working directory could not be verified' }
           } finally {
             Stop-Probe
             if (Test-Path -LiteralPath $startupLog) { Copy-Item -LiteralPath $startupLog -Destination (Join-Path $evidence 'startup.log') }
