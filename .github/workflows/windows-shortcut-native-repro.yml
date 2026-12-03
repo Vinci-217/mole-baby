@@ -1,0 +1,117 @@
+name: Windows desktop shortcut reproduction
+on:
+  push:
+    branches: [preview/windows-shortcut-repro]
+    paths: ['.github/workflows/windows-shortcut-native-repro.yml']
+permissions:
+  contents: read
+jobs:
+  shortcut:
+    name: Open the installed desktop shortcut while the app is running
+    runs-on: windows-latest
+    timeout-minutes: 14
+    env:
+      MOLE_BABY_DISABLE_UPDATES: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/windows-shortcut-native-repro.cjs
+            /electron/main.cjs
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Check the published and patched applications through the same .lnk
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:GH_TOKEN = $null
+          $ProgressPreference = 'SilentlyContinue'
+          $null = New-Item -ItemType Directory -Path artifacts -Force
+          $evidence = (Resolve-Path artifacts).Path
+          $installer = Join-Path $env:RUNNER_TEMP 'mole-baby-0.35.1-Setup.exe'
+          $installed = Join-Path $env:RUNNER_TEMP '拉姆 快捷方式检查'
+          $exe = Join-Path $installed '拉姆.exe'
+          $desktop = [Environment]::GetFolderPath('DesktopDirectory')
+          $env:MOLE_EXE = $exe
+          $env:MOLE_SHORTCUT = Join-Path $desktop '拉姆.lnk'
+          $startupLog = Join-Path ([Environment]::GetFolderPath('ApplicationData')) 'mole-baby/logs/startup.log'
+          function Stop-Probe {
+            Get-Process -ErrorAction SilentlyContinue |
+              Where-Object { $_.Path -and $_.Path.Equals($exe, [StringComparison]::OrdinalIgnoreCase) } |
+              Stop-Process -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Milliseconds 800
+          }
+          function Run-Probe([string]$phase) {
+            try {
+              $p = Start-Process -FilePath $exe -ArgumentList '--inspect=127.0.0.1:19291' -WorkingDirectory $installed -PassThru -RedirectStandardError (Join-Path $evidence ('stderr-' + $phase + '.txt'))
+              $env:MOLE_PID = [string]$p.Id
+              node scripts/windows-shortcut-native-repro.cjs $phase
+              if ($LASTEXITCODE -ne 0) { throw "Shortcut probe failed for $phase" }
+            } finally {
+              Stop-Probe
+            }
+          }
+          try {
+            curl.exe -fL --silent --show-error --retry 2 --max-time 180 -o $installer https://github.com/Vinci-217/mole-baby/releases/download/v0.35.1/mole-baby-0.35.1-Setup.exe
+            if ($LASTEXITCODE -ne 0) { throw 'Published installer download failed' }
+            $hash = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($hash -ne 'e5221df476c022bd062d6db7dae336934b49495aa8c17c629841e56fc03470ab') { throw 'Unexpected published installer hash' }
+            Write-Output "v0.35.1 installer SHA256 $hash"
+            $p = Start-Process -FilePath $installer -ArgumentList "/S /currentuser /D=$installed" -PassThru
+            if (!$p.WaitForExit(180000) -or $p.ExitCode -ne 0) { throw 'Published installer did not finish successfully' }
+
+            if (!(Test-Path -LiteralPath $env:MOLE_SHORTCUT)) { throw 'Desktop .lnk missing after installer finished' }
+            $shell = New-Object -ComObject WScript.Shell
+            $shortcut = $shell.CreateShortcut($env:MOLE_SHORTCUT)
+            $record = [ordered]@{sha256=$hash; shortcut=$env:MOLE_SHORTCUT; target=$shortcut.TargetPath; workingDirectory=$shortcut.WorkingDirectory; arguments=$shortcut.Arguments; targetExists=(Test-Path -LiteralPath $exe)}
+            $record | ConvertTo-Json | Tee-Object -FilePath (Join-Path $evidence 'shortcut-target.json') | Write-Output
+            if (!$record.targetExists -or $record.target -ne $exe -or $record.workingDirectory -ne $installed -or $record.arguments) { throw 'Desktop .lnk does not match the new installation' }
+
+            Stop-Probe
+            Start-Process -FilePath $env:MOLE_SHORTCUT -WorkingDirectory $env:WINDIR
+            $deadline = [DateTime]::UtcNow.AddSeconds(60)
+            do {
+              $primary = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe -and $_.MainWindowHandle -ne 0 })
+              if ($primary.Count) { break }
+              Start-Sleep -Milliseconds 200
+            } while ([DateTime]::UtcNow -lt $deadline)
+            if (!$primary.Count) { throw 'The real desktop shortcut did not open the installed application from a stopped state' }
+            Write-Output "Cold .lnk launch opened a window in PID $($primary[0].Id)"
+            Stop-Probe
+
+            Run-Probe published
+
+            $resources = Join-Path $installed 'resources'
+            $archive = Join-Path $resources 'app.asar'
+            $unpacked = Join-Path $resources 'app'
+            npm.cmd exec --yes --package=@electron/asar@3.4.1 -- asar extract $archive $unpacked
+            if ($LASTEXITCODE -ne 0) { throw 'Could not extract the installed app for the test-only patch' }
+            Copy-Item -LiteralPath electron/main.cjs -Destination (Join-Path $unpacked 'electron/main.cjs') -Force
+            Rename-Item -LiteralPath $archive -NewName 'app.asar.original'
+            Run-Probe patched
+          } finally {
+            Stop-Probe
+            if (Test-Path -LiteralPath $startupLog) { Copy-Item -LiteralPath $startupLog -Destination (Join-Path $evidence 'startup.log') }
+            $summary = Join-Path $evidence 'summary.md'
+            if (Test-Path -LiteralPath (Join-Path $evidence 'shortcut-published.json')) {
+              '### Observed desktop shortcut transitions' | Set-Content -LiteralPath $summary
+              Get-ChildItem -Path $evidence -Filter 'shortcut-*.json' | ForEach-Object {
+                $e = Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json
+                if ($e.phase) {
+                  foreach ($t in $e.transitions) {
+                    "$($e.phase) | $($t.label) | before $($t.before.view | ConvertTo-Json -Compress) | after $($t.after.view | ConvertTo-Json -Compress)" | Add-Content -LiteralPath $summary
+                  }
+                }
+              }
+              Get-Content -LiteralPath $summary | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+            }
+          }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: windows-desktop-shortcut-evidence
+          path: artifacts/
+          retention-days: 7

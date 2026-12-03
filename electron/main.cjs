@@ -856,11 +856,19 @@ function closeWindow() {
 }
 
 function showFromTray(home = false) {
+  showWindow(home ? 'room' : 'desktop');
+}
+
+function showWindow(view) {
+  if (quitting) return;
   if (!mainWindow || mainWindow.isDestroyed()) { createWindow(); return; }
   if (!rendererReady) { void startupRecovery?.show(); return; }
-  if(!home&&(roomFullscreen.isFullscreen()||roomFullscreen.isChanging())){void roomFullscreen.set(false).then(()=>showFromTray(home)).catch(error=>console.error(error.message));return;}
+  if (view === 'desktop' && (roomFullscreen.isFullscreen() || roomFullscreen.isChanging())) {
+    void roomFullscreen.set(false).then(() => showWindow(view)).catch(error => console.error(error.message));
+    return;
+  }
   revealPet();
-  changePetMode(hasPet && !home);
+  if (view !== 'current') changePetMode(hasPet && view === 'desktop');
   if (mainWindow.isMinimized()) mainWindow.restore();
   mainWindow.show();
   mainWindow.focus();
@@ -1154,7 +1162,7 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', () => {
-    showFromTray();
+    showWindow(process.platform === 'win32' ? 'current' : 'desktop');
   });
   app.whenReady().then(() => {
     startupRecovery=createStartupRecovery({directory:stableUserDataPath,
