@@ -63,17 +63,21 @@ jobs:
               const errors = [];
               page.on('pageerror', error => errors.push(error.message));
               await page.waitForFunction(() => typeof window.desktop?.getState === 'function');
-              await page.evaluate(() => {
-                const now = Date.now();
-                localStorage.setItem('ramu-house-save-v1', JSON.stringify({version:1,name:'小蓝',color:'blue',
+              const {reloadWithStorage} = require('./scripts/smoke-storage.cjs');
+              const now = Date.now();
+              await reloadWithStorage(page, {
+                'ramu-house-save-v1':JSON.stringify({version:1,name:'小蓝',color:'blue',
                   createdAt:now-10000,lastTick:now,growth:180,naturalGrowth:180,highestGrowth:180,growthLocked:true,
                   coins:1000,inventory:{},sleeping:false,completedGames:0,lastRewardAt:0,
                   stats:{hunger:90,thirst:90,happiness:90,cleanliness:60,health:100,energy:95},
-                  room:{owned:['ram-bath'],placed:[{id:'ram-bath',x:55,y:70}]}}));
-                localStorage.setItem('ramu-house-preferences-v2',JSON.stringify({lively:false,presence:false,roomWander:false,sound:false}));
+                  room:{owned:['ram-bath'],placed:[{id:'ram-bath',x:55,y:70}]}}),
+                'ramu-house-preferences-v2':JSON.stringify({lively:false,presence:false,roomWander:false,sound:false}),
               });
-              await page.evaluate(() => window.desktop.setPetMode(false));
-              await page.reload({waitUntil:'domcontentloaded'});
+              await page.locator('[data-testid="desktop-character"], .scene-character').first().waitFor({state:'attached',timeout:35000});
+              if (!(await page.locator('.scene-character').count())) {
+                await expect.poll(()=>page.evaluate(async()=>Boolean((await window.desktop.getState()).petMode))).toBe(true);
+                await page.evaluate(async()=>{await window.desktop.revealPet();await window.desktop.setPetMode(false);});
+              }
               await expect(page.locator('.scene-character')).toBeVisible({timeout:30000});
               await expect(page.locator('.room-placed-item[data-furniture="ram-bath"]')).toHaveCount(0);
               await page.getByRole('button',{name:'打开背包',exact:true}).click();
@@ -87,6 +91,10 @@ jobs:
               assert(saved.stats.cleanliness >= 79);
               assert.deepEqual(errors,[]);
               console.log('PASS native arm64 launch, existing furniture migration, and complete blue bath playback');
+            } catch (error) {
+              const page = await app.firstWindow();
+              console.error('Room test window:', await page.locator('body').innerText().then(text=>text.slice(0,600)).catch(()=>''));
+              throw error;
             } finally { await app.close(); }
           })().catch(error => { console.error(error); process.exitCode=1; });
           NODE
