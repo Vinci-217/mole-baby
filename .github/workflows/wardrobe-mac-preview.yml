@@ -1,145 +1,43 @@
-name: macOS room furniture test package
+name: Transfer verified macOS room test package
 on:
   push:
     branches: [preview/build-mac-test]
 permissions:
-  contents: read
-concurrency:
-  group: mole-baby-room-care-mac-preview
-  cancel-in-progress: false
+  actions: read
 jobs:
-  arm64:
+  transfer:
     if: github.repository == 'Vinci-217/mole-baby' && github.ref == 'refs/heads/preview/build-mac-test'
-    runs-on: macos-26
-    timeout-minutes: 40
-    env:
-      ELECTRON_DEV: '0'
-      MOLE_ANIMATION_PREVIEW: '1'
-      MOLE_MAC_DISTRIBUTION: local
-      MOLE_BABY_DISABLE_UPDATES: '1'
-      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-      VITE_WEB_APP: '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '22'
-          cache: npm
-      - run: npm ci
-      - run: npm run build
-      - name: Use the verified, unchanged library for on-demand books
-        shell: bash
-        run: |
-          set -euo pipefail
-          index="$RUNNER_TEMP/canonical-book-packs.json"
-          curl --fail --silent --show-error --location --retry 3 'https://github.com/Vinci-217/mole-baby/releases/download/assets-556b9fad26cace258fa46191/book-packs.json' -o "$index"
-          printf '%s  %s\n' 92e58de679baa6e5cf080cf1bfcbf4aebaadba202679108b913d24d97a88a2af "$index" | shasum -a 256 -c
-          python3 scripts/split-resource-packs.py dist "$RUNNER_TEMP/mole-book-packs" --light-renderer dist-preview --book-index "$index"
-          mv dist "$RUNNER_TEMP/mole-dist-full"
-          mv dist-preview dist
-          node scripts/verify-offline-assets.cjs dist
-      - name: Make and mount the preview DMG
-        shell: bash
-        run: |
-          set -euo pipefail
-          npx --no-install electron-builder --config electron-builder.mac.cjs --mac dmg --arm64 --publish never
-          node scripts/verify-mac-package.cjs arm64 --bundle-only
-      - name: Launch the signed test application and verify the bath inventory
-        shell: bash
-        run: |
-          set -euo pipefail
-          node <<'NODE'
-          const { _electron, expect } = require('@playwright/test');
-          const assert = require('node:assert/strict');
-          const fs = require('node:fs');
-          const path = require('node:path');
-          (async () => {
-            assert.equal(process.arch, 'arm64');
-            const profile = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP, 'mole-preview-qa-'));
-            const executable = path.resolve('release/mac-arm64/拉姆.app/Contents/MacOS/拉姆');
-            const app = await _electron.launch({executablePath: executable, args: ['--user-data-dir=' + profile]});
-            try {
-              const page = await app.firstWindow();
-              const errors = [];
-              page.on('pageerror', error => errors.push(error.message));
-              await page.waitForFunction(() => typeof window.desktop?.getState === 'function');
-              const {reloadWithStorage} = require('./scripts/smoke-storage.cjs');
-              const now = Date.now();
-              await reloadWithStorage(page, {
-                'ramu-house-save-v1':JSON.stringify({version:1,name:'小蓝',color:'blue',
-                  createdAt:now-10000,lastTick:now,growth:180,naturalGrowth:180,highestGrowth:180,growthLocked:true,
-                  coins:1000,inventory:{},sleeping:false,completedGames:0,lastRewardAt:0,
-                  stats:{hunger:90,thirst:90,happiness:90,cleanliness:60,health:100,energy:95},
-                  room:{owned:['ram-bath'],placed:[{id:'ram-bath',x:55,y:70}]}}),
-                'ramu-house-preferences-v2':JSON.stringify({lively:false,presence:false,roomWander:false,sound:false}),
-              });
-              await page.locator('[data-testid="desktop-character"], .scene-character').first().waitFor({state:'attached',timeout:35000});
-              if (!(await page.locator('.scene-character').count())) {
-                await expect.poll(()=>page.evaluate(async()=>Boolean((await window.desktop.getState()).petMode))).toBe(true);
-                await page.evaluate(async()=>{await window.desktop.revealPet();await window.desktop.setPetMode(false);});
-              }
-              await expect(page.locator('.scene-character')).toBeVisible({timeout:30000});
-              await expect(page.locator('.room-placed-item[data-furniture="ram-bath"]')).toHaveCount(0);
-              await page.getByRole('button',{name:'打开背包',exact:true}).click();
-              await page.getByRole('tab',{name:'清洁',exact:true}).click();
-              await page.locator('.pocket-slot[data-item-id="ram-bath"]').click();
-              const canvas = page.locator('.scene-character canvas[data-uploaded-id="ram-bath"]');
-              await expect(canvas).toHaveAttribute('data-loaded-color','blue',{timeout:20000});
-              await expect(canvas).toHaveCount(0,{timeout:25000});
-              const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('ramu-house-save-v1')));
-              assert.equal(saved.inventory['ram-bath'],1);
-              assert(saved.stats.cleanliness >= 79);
-              assert.deepEqual(errors,[]);
-              console.log('PASS native arm64 launch, existing furniture migration, and complete blue bath playback');
-            } catch (error) {
-              const page = await app.firstWindow();
-              console.error('Room test window:', await page.locator('body').innerText().then(text=>text.slice(0,600)).catch(()=>''));
-              throw error;
-            } finally { await app.close(); }
-          })().catch(error => { console.error(error); process.exitCode=1; });
-          NODE
-      - name: Encrypt the verified DMG for Room delivery
-        shell: bash
-        run: |
-          set -euo pipefail
-          cat > "$RUNNER_TEMP/mole-preview-key.pem" <<'PEM'
-          -----BEGIN PUBLIC KEY-----
-          MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEA2ZxX0UoOT47n4buyOK9c
-          xG37QR1a2acW5hM4QuvlOfR0+6WIyWrrAEr6lQTdsh7bSErdQuxkDG3S4LBtIvyv
-          hoRZC2IZoR74JFoLh3TMjmV5TgqEJxcSxamRyspeoLs3gmUs72fXm7C6BkcBVGpi
-          tWp8G/25lW7q5hoJw3NeedZ+6DlDoUC6BwA6rtLjqpSi5fs9gc8lispJpqiZAMn2
-          3SxXpvAg3MTI611LzzWD//zcZ4a2RWPXqbGEyHmcWD39LiD4u1W8UjqcskXfrool
-          CSu6zPXsnPvTX35DQltr0Z3rsoIOxRwE4B2Ws3k22PTZeY9Lq91Tq9kjdSrWo0LD
-          8hUdopf1U7oHLlP+wsNSsntxFeVreS4ML6ru4+PtHqbuwOVWlPDH2njPImNQ/pXR
-          fyI4Mnbz1zX9A7SpPQZs61KBv5i+VKm3+xY9qkdz/RRh4AV/bG9hbCOxl28jYCH7
-          UzMHXIkW5W7nvKkgvrA1R4nVF7Jd/M3dnD49o4VuOJHdAgMBAAE=
-          -----END PUBLIC KEY-----
-          PEM
-          mkdir -p preview-delivery
-          node <<'NODE'
-          const fs = require('node:fs');
-          const path = require('node:path');
-          const crypto = require('node:crypto');
-          const { pipeline } = require('node:stream/promises');
-          (async () => {
-            const { version } = require('./package.json');
-            const filename = 'mole-baby-' + version + '-mac-arm64.dmg';
-            const key = crypto.randomBytes(32), nonce = crypto.randomBytes(12);
-            const pem = fs.readFileSync(path.join(process.env.RUNNER_TEMP,'mole-preview-key.pem'));
-            const wrappedKey = crypto.publicEncrypt({key:pem,oaepHash:'sha256'},key);
-            const cipher = crypto.createCipheriv('aes-256-gcm',key,nonce);
-            const input = path.join('release', filename);
-            await pipeline(fs.createReadStream(input),cipher,fs.createWriteStream('preview-delivery/mole-baby-mac-arm64.dmg.enc'));
-            const checksum = fs.readFileSync('release/SHA256SUMS-mac-arm64.txt','utf8').trim().split(/\s/)[0];
-            fs.writeFileSync('preview-delivery/manifest.json',JSON.stringify({filename, sha256:checksum,
-              bytes:fs.statSync(input).size, wrappedKey:wrappedKey.toString('base64'), nonce:nonce.toString('base64'),
-              tag:cipher.getAuthTag().toString('base64'), source:process.env.GITHUB_SHA},null,2));
-          })().catch(error => { console.error(error); process.exitCode=1; });
-          NODE
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: mole-baby-mac-arm64-room-test-encrypted
-          path: preview-delivery/
-          if-no-files-found: error
+          path: source
+          run-id: '47020665788'
+          github-token: ${{ github.token }}
+      - name: Split the existing authenticated ciphertext into two archives
+        run: |
+          set -euo pipefail
+          test -s source/manifest.json
+          mkdir part-0 part-1
+          split -b 400m -d -a 1 source/mole-baby-mac-arm64.dmg.enc ciphertext-
+          test -s ciphertext-0 && test -s ciphertext-1 && test ! -e ciphertext-2
+          cmp source/mole-baby-mac-arm64.dmg.enc <(cat ciphertext-0 ciphertext-1)
+          mv ciphertext-0 part-0/
+          mv ciphertext-1 part-1/
+          cp source/manifest.json part-0/
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mole-baby-mac-arm64-encrypted-part-0
+          path: part-0/
           compression-level: 0
           retention-days: 3
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mole-baby-mac-arm64-encrypted-part-1
+          path: part-1/
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
