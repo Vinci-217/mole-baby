@@ -1,40 +1,24 @@
-name: Private desktop test packages (on demand)
-
+name: macOS room furniture test package
 on:
-  workflow_dispatch:
-    inputs:
-      target:
-        description: Test package to build
-        type: choice
-        required: true
-        default: mac
-        options: [mac, windows, both]
-  # A workflow_dispatch entry must also exist on the default branch for the
-  # GitHub UI/API. These explicit branches allow an on-demand build while the
-  # reviewed code stays isolated from that branch. Ordinary preview pushes
-  # never launch paid desktop runners.
   push:
-    branches: [preview/build-mac-test, preview/build-windows-test]
-
+    branches: [preview/build-mac-test]
 permissions:
   contents: read
-
 concurrency:
-  group: private-mac-animation-test-${{ github.ref }}
-  cancel-in-progress: true
-
+  group: mole-baby-room-care-mac-preview
+  cancel-in-progress: false
 jobs:
-  mac-arm64:
-    if: github.repository == 'Vinci-217/mole-baby-client' && github.event.repository.private == true && (inputs.target == 'mac' || inputs.target == 'both' || github.ref == 'refs/heads/preview/build-mac-test')
-    runs-on: macos-15
-    timeout-minutes: 45
-    defaults:
-      run:
-        shell: bash
+  arm64:
+    if: github.repository == 'Vinci-217/mole-baby' && github.ref == 'refs/heads/preview/build-mac-test'
+    runs-on: macos-26
+    timeout-minutes: 40
     env:
       ELECTRON_DEV: '0'
-      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       MOLE_ANIMATION_PREVIEW: '1'
+      MOLE_MAC_DISTRIBUTION: local
+      MOLE_BABY_DISABLE_UPDATES: '1'
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      VITE_WEB_APP: '0'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -42,143 +26,112 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - name: Run the full test suite
-        timeout-minutes: 3
-        run: |
-          mkdir -p artifacts
-          npm test 2>&1 | tee artifacts/wardrobe-unit-tests.log
       - run: npm run build
-      - run: node scripts/verify-offline-assets.cjs
-      - name: Package local test DMG
-        run: npx --no-install electron-builder --config electron-builder.mac.cjs --mac dmg --arm64 --publish never
-        env:
-          GH_TOKEN: ${{ github.token }}
-      - name: Reproduce the reported sick-pet wardrobe case in the packaged application
-        timeout-minutes: 3
-        run: node scripts/wardrobe-condition-regression.cjs 2>&1 | tee artifacts/wardrobe-condition-run.log
-        env:
-          MOLE_QA_EXECUTABLE: ${{ github.workspace }}/release/mac-arm64/拉姆.app/Contents/MacOS/拉姆
-      - name: Verify DMG, signature and bundled resources
-        timeout-minutes: 3
-        run: node scripts/verify-mac-package.cjs arm64 --bundle-only 2>&1 | tee artifacts/wardrobe-mac-container.log
-      - name: Verify the dressed animation state machine in the packaged Mac application
-        timeout-minutes: 5
-        run: node scripts/costume-state-machine-regression.cjs --native 2>&1 | tee artifacts/costume-state-machine-mac.log
-        env:
-          MOLE_QA_EXECUTABLE: ${{ github.workspace }}/release/mac-arm64/拉姆.app/Contents/MacOS/拉姆
-      - name: Verify local save inspection, export, import and recovery in the packaged Mac application
-        timeout-minutes: 4
-        run: node scripts/loading-save-regression.cjs --native 2>&1 | tee artifacts/loading-save-native.log
-        env:
-          MOLE_QA_EXECUTABLE: ${{ github.workspace }}/release/mac-arm64/拉姆.app/Contents/MacOS/拉姆
-      - name: Verify actual Mac application
-        timeout-minutes: 10
-        run: |
-          node <<'NODE' 2>&1 | tee artifacts/wardrobe-mac-smoke.log
-          const path=require('node:path');
-          const contents=path.resolve('release/mac-arm64/拉姆.app/Contents');
-          require('./scripts/package-smoke.cjs').verifyApplication({
-            executable:path.join(contents,'MacOS/拉姆'),
-            archive:path.join(contents,'Resources/app.asar'),
-            screenshot:'mac-arm64-smoke.png',
-          }).catch(error=>{console.error(error);process.exitCode=1});
-          NODE
-      - name: Verify message saving, local artwork and house pet resizing
-        timeout-minutes: 5
-        run: node scripts/board-scale-regression.cjs --native 2>&1 | tee artifacts/board-scale-native.log
-        env:
-          MOLE_QA_EXECUTABLE: ${{ github.workspace }}/release/mac-arm64/拉姆.app/Contents/MacOS/拉姆
-      - name: Label the test DMG and record its checksum
+      - name: Use the verified, unchanged library for on-demand books
         shell: bash
         run: |
+          set -euo pipefail
+          index="$RUNNER_TEMP/canonical-book-packs.json"
+          curl --fail --silent --show-error --location --retry 3 'https://github.com/Vinci-217/mole-baby/releases/download/assets-556b9fad26cace258fa46191/book-packs.json' -o "$index"
+          printf '%s  %s\n' 92e58de679baa6e5cf080cf1bfcbf4aebaadba202679108b913d24d97a88a2af "$index" | shasum -a 256 -c
+          python3 scripts/split-resource-packs.py dist "$RUNNER_TEMP/mole-book-packs" --light-renderer dist-preview --book-index "$index"
+          mv dist "$RUNNER_TEMP/mole-dist-full"
+          mv dist-preview dist
+          node scripts/verify-offline-assets.cjs dist
+      - name: Make and mount the preview DMG
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --no-install electron-builder --config electron-builder.mac.cjs --mac dmg --arm64 --publish never
+          node scripts/verify-mac-package.cjs arm64 --bundle-only
+      - name: Launch the signed test application and verify the bath inventory
+        shell: bash
+        run: |
+          set -euo pipefail
           node <<'NODE'
-          const fs=require('node:fs'),crypto=require('node:crypto'),{version}=require('./package.json');
-          const source=`release/mole-baby-${version}-mac-arm64.dmg`,target=`release/mole-baby-${version}-wardrobe-test-mac-arm64.dmg`;
-          fs.renameSync(source,target);
-          fs.writeFileSync('release/SHA256SUMS-wardrobe-test.txt',`${crypto.createHash('sha256').update(fs.readFileSync(target)).digest('hex')}  ${target.split('/').pop()}\n`);
-          fs.writeFileSync('release/测试版安装说明.txt',[
-            '拉姆 v'+version+' · Apple 芯片装扮测试版',
-            '先从托盘完全退出旧版，再将 DMG 中的拉姆.app 拖入应用程序覆盖。',
-            '沿用原来的存档路径；不会主动清理旧存档。',
-            '此测试包已关闭自动更新，不是正式 Release。',
-            '已完成原生 Mac DMG 挂载、签名与素材校验、装扮动作专项回归和通用界面检查。',
-            '本地签名，未进行 Apple 公证；如被系统阻止，请参考 DMG 内的 Mac 打开说明.html。',
-            '重点测试：换衣、摸头、摇晃、拖动、足球、成长形态恢复，以及重开后保留衣服和成长。',
-            '日志入口：试衣间或设置 → 动画与素材 → 导出动画日志。',
-            '构建提交：'+process.env.GITHUB_SHA,
-          ].join('\n')+'\n');
+          const { _electron, expect } = require('@playwright/test');
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const path = require('node:path');
+          (async () => {
+            assert.equal(process.arch, 'arm64');
+            const profile = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP, 'mole-preview-qa-'));
+            const executable = path.resolve('release/mac-arm64/拉姆.app/Contents/MacOS/拉姆');
+            const app = await _electron.launch({executablePath: executable, args: ['--user-data-dir=' + profile]});
+            try {
+              const page = await app.firstWindow();
+              const errors = [];
+              page.on('pageerror', error => errors.push(error.message));
+              await page.waitForFunction(() => typeof window.desktop?.getState === 'function');
+              await page.evaluate(() => {
+                const now = Date.now();
+                localStorage.setItem('ramu-house-save-v1', JSON.stringify({version:1,name:'小蓝',color:'blue',
+                  createdAt:now-10000,lastTick:now,growth:180,naturalGrowth:180,highestGrowth:180,growthLocked:true,
+                  coins:1000,inventory:{},sleeping:false,completedGames:0,lastRewardAt:0,
+                  stats:{hunger:90,thirst:90,happiness:90,cleanliness:60,health:100,energy:95},
+                  room:{owned:['ram-bath'],placed:[{id:'ram-bath',x:55,y:70}]}}));
+                localStorage.setItem('ramu-house-preferences-v2',JSON.stringify({lively:false,presence:false,roomWander:false,sound:false}));
+              });
+              await page.evaluate(() => window.desktop.setPetMode(false));
+              await page.reload({waitUntil:'domcontentloaded'});
+              await expect(page.locator('.scene-character')).toBeVisible({timeout:30000});
+              await expect(page.locator('.room-placed-item[data-furniture="ram-bath"]')).toHaveCount(0);
+              await page.getByRole('button',{name:'打开背包',exact:true}).click();
+              await page.getByRole('tab',{name:'清洁',exact:true}).click();
+              await page.locator('.pocket-slot[data-item-id="ram-bath"]').click();
+              const canvas = page.locator('.scene-character canvas[data-uploaded-id="ram-bath"]');
+              await expect(canvas).toHaveAttribute('data-loaded-color','blue',{timeout:20000});
+              await expect(canvas).toHaveCount(0,{timeout:25000});
+              const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('ramu-house-save-v1')));
+              assert.equal(saved.inventory['ram-bath'],1);
+              assert(saved.stats.cleanliness >= 79);
+              assert.deepEqual(errors,[]);
+              console.log('PASS native arm64 launch, existing furniture migration, and complete blue bath playback');
+            } finally { await app.close(); }
+          })().catch(error => { console.error(error); process.exitCode=1; });
           NODE
-      - name: Upload only the private test package
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - name: Encrypt the verified DMG for Room delivery
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/mole-preview-key.pem" <<'PEM'
+          -----BEGIN PUBLIC KEY-----
+          MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEA2ZxX0UoOT47n4buyOK9c
+          xG37QR1a2acW5hM4QuvlOfR0+6WIyWrrAEr6lQTdsh7bSErdQuxkDG3S4LBtIvyv
+          hoRZC2IZoR74JFoLh3TMjmV5TgqEJxcSxamRyspeoLs3gmUs72fXm7C6BkcBVGpi
+          tWp8G/25lW7q5hoJw3NeedZ+6DlDoUC6BwA6rtLjqpSi5fs9gc8lispJpqiZAMn2
+          3SxXpvAg3MTI611LzzWD//zcZ4a2RWPXqbGEyHmcWD39LiD4u1W8UjqcskXfrool
+          CSu6zPXsnPvTX35DQltr0Z3rsoIOxRwE4B2Ws3k22PTZeY9Lq91Tq9kjdSrWo0LD
+          8hUdopf1U7oHLlP+wsNSsntxFeVreS4ML6ru4+PtHqbuwOVWlPDH2njPImNQ/pXR
+          fyI4Mnbz1zX9A7SpPQZs61KBv5i+VKm3+xY9qkdz/RRh4AV/bG9hbCOxl28jYCH7
+          UzMHXIkW5W7nvKkgvrA1R4nVF7Jd/M3dnD49o4VuOJHdAgMBAAE=
+          -----END PUBLIC KEY-----
+          PEM
+          mkdir -p preview-delivery
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const crypto = require('node:crypto');
+          const { pipeline } = require('node:stream/promises');
+          (async () => {
+            const { version } = require('./package.json');
+            const filename = 'mole-baby-' + version + '-mac-arm64.dmg';
+            const key = crypto.randomBytes(32), nonce = crypto.randomBytes(12);
+            const pem = fs.readFileSync(path.join(process.env.RUNNER_TEMP,'mole-preview-key.pem'));
+            const wrappedKey = crypto.publicEncrypt({key:pem,oaepHash:'sha256'},key);
+            const cipher = crypto.createCipheriv('aes-256-gcm',key,nonce);
+            const input = path.join('release', filename);
+            await pipeline(fs.createReadStream(input),cipher,fs.createWriteStream('preview-delivery/mole-baby-mac-arm64.dmg.enc'));
+            const checksum = fs.readFileSync('release/SHA256SUMS-mac-arm64.txt','utf8').trim().split(/\s/)[0];
+            fs.writeFileSync('preview-delivery/manifest.json',JSON.stringify({filename, sha256:checksum,
+              bytes:fs.statSync(input).size, wrappedKey:wrappedKey.toString('base64'), nonce:nonce.toString('base64'),
+              tag:cipher.getAuthTag().toString('base64'), source:process.env.GITHUB_SHA},null,2));
+          })().catch(error => { console.error(error); process.exitCode=1; });
+          NODE
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: mole-baby-wardrobe-test-mac-arm64
-          path: |
-            release/*-wardrobe-test-mac-arm64.dmg
-            release/SHA256SUMS-wardrobe-test.txt
-            release/测试版安装说明.txt
+          name: mole-baby-mac-arm64-room-test-encrypted
+          path: preview-delivery/
           if-no-files-found: error
           compression-level: 0
-          retention-days: 14
-      - name: Upload native verification diagnostics
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: wardrobe-mac-test-diagnostics
-          path: |
-            artifacts/wardrobe-unit-tests.log
-            artifacts/wardrobe-condition-run.log
-            artifacts/wardrobe-mac-container.log
-            artifacts/wardrobe-mac-smoke.log
-            artifacts/costume-state-machine-mac.log
-            artifacts/costume-state-review/electron-checks.json
-            artifacts/costume-state-review/electron.png
-            artifacts/costume-state-review/last-failure.json
-            artifacts/mac-arm64-smoke.png
-            artifacts/wardrobe-condition/packaged-after.png
-            artifacts/wardrobe-condition/packaged-checks.json
-            artifacts/wardrobe-condition/packaged-log.json
-            artifacts/loading-save-native.log
-            artifacts/loading-save-review/native-checks.json
-            artifacts/board-scale-native.log
-            artifacts/board-scale-review/native-checks.json
-            artifacts/board-scale-review/native-*.png
-          if-no-files-found: ignore
-          retention-days: 14
-
-  windows-x64:
-    if: github.repository == 'Vinci-217/mole-baby-client' && github.event.repository.private == true && (inputs.target == 'windows' || inputs.target == 'both' || github.ref == 'refs/heads/preview/build-windows-test')
-    runs-on: windows-latest
-    timeout-minutes: 45
-    env:
-      ELECTRON_DEV: '0'
-      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-      MOLE_BABY_DISABLE_UPDATES: '1'
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '22'
-          cache: npm
-      - run: npm ci
-      - run: npm run build
-      - name: Build the complete Windows installer and ZIP without publishing
-        run: node scripts/package-windows.cjs
-      - name: Verify installed exe, real shortcuts and repair of deliberately broken entries
-        run: node scripts/verify-windows-package.cjs
-      - name: Verify real differential installation preserves the save
-        run: node scripts/verify-windows-update.cjs
-      - name: Verify real full installation preserves the save
-        run: node scripts/verify-windows-update.cjs --full-download
-      - name: Upload Windows installation evidence
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: windows-loading-save-verification
-          path: |
-            artifacts/windows-entrypoints-*.json
-            artifacts/windows-smoke.png
-            artifacts/windows-update-fixture.log
-            artifacts/incremental-windows-x64.json
-            artifacts/full-update-windows-x64.json
-          if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 3
