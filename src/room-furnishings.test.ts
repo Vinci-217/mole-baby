@@ -223,23 +223,26 @@ describe('independent furniture copies and free layout',()=>{
    expect(clip.pages.every((page:{mask?:string})=>Boolean(page.mask))).toBe(true);
   }
  });
- it('moves a previously bought bath from the room and saved layouts into reusable care supplies',()=>{
+ it('opens both old bath previews without keeping the tub in the room or the inventory',()=>{
   const id='ram-bath';
   const placed=[{id,x:45,y:56},{id:'plant',x:50,y:55}];
-  const old={...p(),growth:STAGES[1].threshold,room:{owned:[id,'plant'],placed,
-   layouts:[{id:'layout-a',name:'花园',backgroundId:'ramu-home',placed}]}};
-  const restored=parseSave(JSON.stringify(old),now)!;
-  expect(restored.coins).toBe(old.coins);
-  expect(restored.inventory[id]).toBe(1);
-  expect(restored.room?.owned).toEqual(['plant']);
-  expect(restored.room?.placed).toEqual(placed.slice(1));
-  expect(restored.room?.layouts?.[0].placed).toEqual(placed.slice(1));
-  expect(buyFurniture(restored,id).ok).toBe(false);
+  const original={...p(),growth:STAGES[1].threshold};
+  const layout={id:'layout-a',name:'花园',backgroundId:'ramu-home'};
+  const furnitureSave={...original,room:{owned:[id,'plant'],placed,layouts:[{...layout,placed}]}};
+  const careSave={...original,inventory:{...original.inventory,[id]:1},room:{
+   owned:['plant'],placed:placed.slice(1),layouts:[{...layout,placed:placed.slice(1)}],
+  }};
+  for(const old of [furnitureSave,careSave]){
+   const restored=parseSave(JSON.stringify(old),now)!;
+   expect(restored.coins).toBe(original.coins);
+   expect(restored.inventory).toEqual(original.inventory);
+   expect(restored.room?.owned).toEqual(['plant']);
+   expect(restored.room?.placed).toEqual(placed.slice(1));
+   expect(restored.room?.layouts?.[0]).toMatchObject({...layout,placed:placed.slice(1)});
+   expect(buyFurniture(restored,id).ok).toBe(false);
+   expect(care(restored,'wash',id,now).ok).toBe(false);
+  }
   expect(isRamFurniture(id)).toBe(false);
-  expect(getItem(id)).toMatchObject({category:'clean',reusable:true});
-  const washed=care(restored,'wash',id,now);
-  expect(washed.ok).toBe(true);
-  expect(washed.state.stats.cleanliness).toBeGreaterThan(restored.stats.cleanliness);
-  expect(parseSave(JSON.stringify(washed.state),now)?.inventory[id]).toBe(1);
+  expect(getItem(id)).toBeUndefined();
  });
 });

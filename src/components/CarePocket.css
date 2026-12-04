@@ -33,3 +33,55 @@
 .pocket-category-label{position:absolute;right:calc(100% + 5px);top:50%;transform:translateY(-50%);padding:3px 7px;border:1px solid #ddc79c;border-radius:5px;background:#fff9e9;color:#79583b;font-size:10px;line-height:16px;white-space:nowrap;visibility:hidden;pointer-events:none}
 .pocket-categories>button:hover,.pocket-categories>button:focus-visible{z-index:3}
 .pocket-categories>button:hover>.pocket-category-label,.pocket-categories>button:focus-visible>.pocket-category-label{visibility:visible}
+
+.care-inventory:not(.pocket-compact){
+ position:relative;max-width:584px;display:grid;grid-template-columns:minmax(0,1fr);
+ grid-template-areas:'categories' 'items' 'pages';gap:14px;padding-block:4px;
+}
+.care-inventory:not(.pocket-compact)>.pocket-categories{
+ display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:4px;
+ border:1px solid #eadfc9;border-radius:12px;background:#f6eddd;
+}
+.care-inventory:not(.pocket-compact)>.pocket-categories>button{
+ display:flex;justify-content:center;align-items:center;gap:5px;height:38px;padding:0 4px;
+ background:none;color:#75583c;font-size:14px;font-weight:500;border-radius:8px;
+}
+.care-inventory:not(.pocket-compact)>.pocket-categories>button[aria-selected=true]{
+ background:#fffdf5;border-color:#e4c690;color:#684523;box-shadow:0 1px 2px #6b432015;
+}
+.care-inventory:not(.pocket-compact) .pocket-category-label{
+ position:static;visibility:visible;transform:none;padding:0;border:0;background:none;font:inherit;white-space:nowrap;
+}
+.care-inventory:not(.pocket-compact) .pocket-categories img{width:19px;height:19px}
+.care-inventory:not(.pocket-compact)>.pocket-items{
+ height:auto;min-height:110px;aspect-ratio:auto;margin:0;align-content:start;gap:9px;
+}
+.care-inventory:not(.pocket-compact) .pocket-slot{
+ display:flex;flex-direction:column;justify-content:center;align-items:center;
+ gap:5px;aspect-ratio:auto;min-height:88px;padding:10px 5px 8px;background:#fffdf9;
+}
+.care-inventory:not(.pocket-compact) .pocket-slot>img{width:40px;height:40px}
+.pocket-slot-name{max-width:100%;text-align:center;overflow-wrap:anywhere;color:#65492e;font-size:13px;line-height:1.25}
+.care-inventory:not(.pocket-compact) .pocket-slot-count{
+ top:5px;right:5px;bottom:auto;padding:0 4px;border-radius:5px;background:#f3ead9;color:#775939;
+ font-size:11px;line-height:16px;font-variant-numeric:tabular-nums;
+}
+.care-inventory:not(.pocket-compact) .pocket-slot:hover:not(:disabled){background:#fff5de}
+.care-inventory:not(.pocket-compact) .pocket-item-hint{
+ position:absolute;bottom:31px;left:0;max-width:calc(100% - 70px);z-index:3;
+ padding:5px 9px;border:1px solid #e5cfa6;border-radius:7px;background:#fffaf0;color:#67492c;pointer-events:none;
+}
+.pocket-empty{grid-column:1/-1;align-self:center;justify-self:center;margin:36px 0;color:#866947}
+.care-inventory:not(.pocket-compact) .pocket-pages{justify-content:flex-start;height:auto;min-height:30px}
+.care-inventory:not(.pocket-compact) .pocket-pages button{min-height:30px;border-radius:8px}
+.care-inventory:not(.pocket-compact) .pocket-pages .pocket-link{padding:2px 11px;border:1px solid #e4cc9c;color:#714c27;font-size:13px;background:#fff7e5}
+@media(max-width:600px),(max-height:500px) and (pointer:coarse){
+ .care-inventory:not(.pocket-compact)>.pocket-items{min-height:84px;gap:6px}
+ .care-inventory:not(.pocket-compact) .pocket-slot{min-height:72px;gap:4px;padding:8px 4px 6px}
+ .care-inventory:not(.pocket-compact) .pocket-slot>img{width:36px;height:36px;flex:none}
+ .care-inventory:not(.pocket-compact) .pocket-slot-name{font-size:12px}
+}
+@media(max-width:420px){
+ .care-inventory:not(.pocket-compact) .pocket-categories>button{flex-direction:column;gap:1px;font-size:12px;height:43px}
+ .care-inventory:not(.pocket-compact)>.pocket-items{grid-template-columns:repeat(3,minmax(0,1fr))}
+}

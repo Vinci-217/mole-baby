@@ -8,7 +8,6 @@ import {isOfficialAction,officialClip,originalActionForms,supportsOfficial} from
 import type {RamForm} from './original-actions'
 import {playToolClip,playToolSource} from './original-play-tools'
 import {originalCareClip} from './original-care'
-import {bathMotion} from './bath-motion'
 
 const specs: Record<string,FrameClipSpec> = index
 // The archive supplies identical bubble gum art at all four levels.
@@ -31,8 +30,6 @@ export const isUploadedAction=(action:string)=>action.startsWith('uploaded-')&&U
 export const uploadedSpec=(form:string,id:string)=>id==='180097'&&['junior','middle','senior','classic'].includes(form)
  ?bubblegum:specs[`${form}-${id}`]
 export function uploadedMotion(form:string,action:string,itemId?:string):FrameClipSpec|undefined{
- const bath=bathMotion(form as RamForm,action,itemId);
- if(bath)return bath;
  const tool=playToolSource(action,itemId);
  if(tool){
   const forms=originalActionForms[form as RamForm];

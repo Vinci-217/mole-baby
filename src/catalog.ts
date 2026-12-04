@@ -39,7 +39,6 @@ export const ITEMS: PetItem[] = [
   { id: '180001', sourceId: '180001', name: '巧克力豆', category: 'food', image: './assets/original/items/180001.png', emoji: '🍽️', price: 10, originalPrice: 10, localPrice: false, hunger: 20, thirst: 0, cleanliness: 0, happiness: 0, health: 0, minStage: 0, description: '饱食+20。' },
   { id: '180002', sourceId: '180002', name: '麦香牛奶', category: 'drink', image: './assets/original/items/180002.png', emoji: '🥛', price: 10, originalPrice: 10, localPrice: false, hunger: 0, thirst: 20, cleanliness: 0, happiness: 0, health: 0, minStage: 0, description: '水分+20。' },
   { id: '180003', sourceId: '180003', name: '泡泡浴', category: 'clean', image: './assets/original/items/180003.png', emoji: '🛁', price: 10, originalPrice: 10, localPrice: false, hunger: 0, thirst: 0, cleanliness: 20, happiness: 0, health: 0, minStage: 0, description: '清洁+20。' },
-  { id: 'ram-bath', sourceId: 'ram-bath', name: '拉姆木浴盆', category: 'clean', image: './assets/original/care-frames/ram-bath/prop.webp', emoji: '🛁', price: 80, originalPrice: 0, localPrice: true, hunger: 0, thirst: 0, cleanliness: 20, happiness: 0, health: 0, minStage: 1, reusable: true, description: '可重复使用，洗澡时清洁+20。' },
   { id: '180005', sourceId: '180005', name: '万能药水', category: 'medicine', image: './assets/original/items/180005.png', emoji: '🧪', price: 400, originalPrice: 400, localPrice: false, hunger: 24, thirst: 26, cleanliness: 20, happiness: 22, health: 100, energy: 24, minStage: 0, description: '恢复全部六项状态，健康补满。' },
   { id: '180007', sourceId: '180007', name: '青叶粽子', category: 'food', image: './assets/original/items/180007.png', emoji: '🍽️', price: 25, originalPrice: 25, localPrice: false, hunger: 20, thirst: 0, cleanliness: 0, happiness: 10, health: 0, minStage: 0, description: '饱食+20，心情+10。' },
   { id: '180009', sourceId: '180009', name: '青苹果洗面奶', category: 'clean', image: './assets/original/items/180009.png', emoji: '🛁', price: 20, originalPrice: 20, localPrice: false, hunger: 0, thirst: 0, cleanliness: 50, happiness: 0, health: 0, minStage: 0, description: '清洁+50。' },
@@ -61,18 +60,22 @@ export const ITEMS: PetItem[] = [
   { id: '180047', sourceId: '180047', name: '热狗', category: 'food', image: './assets/original/items/180047.png', emoji: '🍽️', price: 40, originalPrice: 40, localPrice: false, hunger: 50, thirst: 0, cleanliness: 0, happiness: 0, health: 0, minStage: 0, description: '饱食+50。' },
   { id: '180070', sourceId: '180070', name: '云朵面包', category: 'food', image: './assets/original/items/180070.png', emoji: '🍽️', price: 35, originalPrice: 0, localPrice: true, hunger: 30, thirst: 30, cleanliness: 0, happiness: 30, health: 0, minStage: 0, description: '饱食+30，水分+30，心情+30；活动道具，商店价格为桌宠设定。' },
   { id: '180071', sourceId: '180071', name: '拉姆能量星', category: 'food', image: './assets/original/items/180071.png', emoji: '🍽️', price: 45, originalPrice: 0, localPrice: true, hunger: 30, thirst: 30, cleanliness: 30, happiness: 30, health: 0, minStage: 0, description: '饱食+30，水分+30，清洁+30，心情+30；活动道具，商店价格为桌宠设定。' },
+  { id: '180072', sourceId: '180072', name: '虫虫谷特色布丁', category: 'food', image: './assets/original/ui/icon-food.png', emoji: '🍽️', price: 10, originalPrice: 0, localPrice: true, hunger: 1, thirst: 1, cleanliness: 1, happiness: 1, health: 0, minStage: 0, description: '饱食、水分、清洁、心情各+1。' },
   { id: '180073', sourceId: '180073', name: '优质牛奶', category: 'drink', image: './assets/original/items/180073.png', emoji: '🥛', price: 60, originalPrice: 0, localPrice: true, hunger: 50, thirst: 50, cleanliness: 0, happiness: 50, health: 0, minStage: 0, description: '饱食+50，水分+50，心情+50；活动道具，商店价格为桌宠设定。' },
 ];
 
 ITEMS.push(...UPLOADED_ITEMS);
-const toyDefinitions=[['180004','运动足球',0],['180011','逗逗拉姆·一',0],['180012','逗逗拉姆·二',0],['180013','逗逗拉姆·三',0],['180023','魔法弹簧',0],['drawing-kit','彩色涂鸦套装',0]] as const;
-for(const [id,name,price] of toyDefinitions){
+// Use the original Spirit values for numbered toys. The four drawing clips
+// share the desk pet's six-point play reward.
+const toyDefinitions=[['180004','运动足球',15],['180011','逗逗拉姆·一',10],['180012','逗逗拉姆·二',10],['180013','逗逗拉姆·三',10],['180023','魔法弹簧',30],['drawing-kit','彩色涂鸦套装',6]] as const;
+for(const [id,name,happiness] of toyDefinitions){
  const sourceId=id==='drawing-kit'?'tuya1':id,frame=toyFrames[`junior-${sourceId}` as keyof typeof toyFrames];
  const image=['180004','180023'].includes(id)?`./assets/original/items/${id}.png`:frame?`./assets/original/uploaded-actions/${frame.assetKey}/poster.png`:'./assets/original/ui/icon-happy.png';
- ITEMS.push({id,sourceId,name,category:'toy',image,emoji:'⚽',price,originalPrice:id==='180004'?800:id==='180023'?1200:0,localPrice:true,hunger:0,thirst:0,cleanliness:0,happiness:0,health:0,minStage:1,reusable:true,animationIds:id==='drawing-kit'?['tuya1','tuya2','tuya3','tuya4']:[sourceId],description:'免费玩耍，在一起玩耍里直接使用。'});
+ ITEMS.push({id,sourceId,name,category:'toy',image,emoji:'⚽',price:0,originalPrice:id==='180004'?800:id==='180023'?1200:0,localPrice:true,hunger:0,thirst:0,cleanliness:0,happiness,health:0,minStage:1,reusable:true,animationIds:id==='drawing-kit'?['tuya1','tuya2','tuya3','tuya4']:[sourceId],description:`玩完心情 +${happiness}，饱食、精力各消耗 1 点。`});
 }
 ITEMS.push({id:'180026',sourceId:'180026',name:'乐刷刷',category:'clean',image:'./assets/original/items/180026.png',emoji:'🛁',price:30,originalPrice:0,localPrice:true,hunger:0,thirst:0,cleanliness:40,happiness:0,health:0,minStage:1,description:'清洁+40，播放对应原版刷洗动作；价格与清洁效果为桌宠适配。'},
  {id:'180097',sourceId:'180097',name:'比巴卜泡泡糖',category:'food',image:'./assets/original/items/180097.png',emoji:'🍬',price:50,originalPrice:50,localPrice:false,hunger:0,thirst:0,cleanliness:0,happiness:80,health:0,minStage:1,description:'心情+80，播放原版泡泡糖动作。'},
+ {id:'180098',sourceId:'180098',name:'熊博士口嚼糖',category:'food',image:'./assets/original/ui/icon-food.png',emoji:'🍬',price:40,originalPrice:50,localPrice:true,hunger:0,thirst:0,cleanliness:0,happiness:80,health:0,minStage:1,description:'心情+80。'},
  {id:'180115',sourceId:'180115',name:'健达奇趣蛋',category:'food',image:'./assets/original/ui/icon-food.png',emoji:'🍫',price:100,originalPrice:100,localPrice:false,hunger:40,thirst:0,cleanliness:0,happiness:60,health:0,minStage:0,description:'饱食+40，心情+60。'});
 // Keep the original ID/icon/animation and stock in existing players' backpacks.
 Object.assign(ITEMS.find(item=>item.id==='180006')!,{hunger:100,thirst:100,cleanliness:100,happiness:100,health:100,energy:100,description:'一键将饱食、水分、清洁、心情、健康、精力全部恢复到100（桌宠适配）。'});

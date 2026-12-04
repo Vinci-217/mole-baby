@@ -54,6 +54,14 @@ contextBridge.exposeInMainWorld('desktop', Object.freeze({
   getLaunchAtLogin:()=>ipcRenderer.invoke('desktop:get-launch-at-login'),
   setLaunchAtLogin:enabled=>ipcRenderer.invoke('desktop:set-launch-at-login',enabled),
   flushSave:()=>ipcRenderer.invoke('desktop:flush-save'),
+  ramChat:Object.freeze({
+    getConnection:()=>ipcRenderer.invoke('ram-chat:get-connection'),
+    saveConnection:draft=>ipcRenderer.invoke('ram-chat:save-connection',draft),
+    clearConnection:()=>ipcRenderer.invoke('ram-chat:clear-connection'),
+    testConnection:()=>ipcRenderer.invoke('ram-chat:test-connection'),
+    complete:(id,messages)=>ipcRenderer.invoke('ram-chat:complete',id,messages),
+    cancel:id=>ipcRenderer.send('ram-chat:cancel',id),
+  }),
   localSaves:Object.freeze({
     inspect:()=>ipcRenderer.invoke('saves:inspect'),
     checkpoint:(text,reason='automatic')=>ipcRenderer.invoke('saves:checkpoint',text,reason),
@@ -95,7 +103,7 @@ contextBridge.exposeInMainWorld('desktop', Object.freeze({
   },
   setCompanionPanel: (open, layout = 'compact') => {
     if (typeof open !== 'boolean') return Promise.reject(new TypeError('Companion panel visibility must be a boolean'));
-    if (!['compact', 'classic', 'profile'].includes(layout)) return Promise.reject(new TypeError('Unknown companion layout'));
+    if (!['compact', 'classic', 'profile','chat'].includes(layout)) return Promise.reject(new TypeError('Unknown companion layout'));
     return ipcRenderer.invoke('desktop:set-companion-panel', open, layout);
   },
   setPetCanMove: (enabled) => {

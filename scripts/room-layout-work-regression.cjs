@@ -314,8 +314,21 @@ async function furniture(browser) {
       await button(id).press('Enter');
       await expect(motion(id)).toHaveCount(0);
     }
+    const swing='original-160206',fountain='original-160058';
+    let releaseSwingAtlas;
+    const swingAtlasDelay=new Promise(resolve=>{releaseSwingAtlas=resolve;});
+    await page.route('**/assets/original/furniture-actions/160206/frame-0.webp',async route=>{
+      await swingAtlasDelay;
+      await route.continue();
+    },{times:1});
     for(const id of originalActions){
-      await button(id).press('Enter');
+      try{
+        await button(id).press('Enter');
+        if(id===swing){
+          await expect(button(id).locator('.room-furniture-motion')).toHaveAttribute('data-painted','false');
+          await expect(character).toBeVisible();
+        }
+      }finally{if(id===swing)releaseSwingAtlas();}
       await checkFrames(id);
       await expect(motion(id)).toHaveAttribute('data-loaded-color','blue',{timeout:25000});
       await expect(motion(id)).toHaveAttribute('data-source-frames',String(furnitureMotions[id].frames));
@@ -323,7 +336,6 @@ async function furniture(browser) {
       await button(id).press('Enter');
       await expect(character).toBeVisible();
     }
-    const swing='original-160206',fountain='original-160058';
     const poster=button(fountain).locator('.room-furniture-poster img');
     await expect.poll(()=>poster.evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
     const originalPoster=await poster.elementHandle();
@@ -352,7 +364,53 @@ async function furniture(browser) {
     await expect(motion(wheel)).toHaveCount(0);
     await expect(button(wheel)).toHaveAttribute('aria-pressed','false');
     await expect(motion(fountain)).toHaveAttribute('data-loaded','true');
-    return {originalFurnitureUse:originalActions.length,stationaryEffects:effects.length,independentPlayback:true,retainedPoster:true,originalShopFinishesOnce:true};
+    return {originalFurnitureUse:originalActions.length,stationaryEffects:effects.length,visibleUntilFirstFrame:true,independentPlayback:true,retainedPoster:true,originalShopFinishesOnce:true};
+  }finally{await page.context().close();}
+}
+
+async function mirrorTransitions(browser) {
+  const page=await browser.newPage({viewport:{width:1080,height:760}});
+  const mirrorId='original-160424';
+  const mirror=page.locator(`[data-furniture="${mirrorId}"]`);
+  const walker=page.locator('.room-walker');
+  const smoke=page.locator('.room-mirror-smoke');
+  const position=()=>walker.locator('.room-pet-position').evaluate(node=>[node.dataset.x,node.dataset.y]);
+  const resize=exact(page,'button','调整小屋拉姆大小');
+  const handle=exact(page,'button','调整小屋拉姆大小 se');
+  const scale=()=>walker.getAttribute('data-pet-scale');
+  try{
+    await seed(page,{room:{owned:[mirrorId],placed:[{id:mirrorId,x:26,y:60,scale:1}]}});
+    const feet=await position();
+    await mirror.click();
+    await expect(smoke).toBeVisible();
+    await expect.poll(scale).toBe('1.65');
+    assert.deepEqual(await position(),feet,'The mirror changes size around the existing feet');
+    await expect(walker).toHaveAttribute('data-moving','true');
+
+    await resize.click();
+    await expect(walker).toHaveAttribute('data-pet-scale','1.65');
+    await handle.press('ArrowUp');
+    await expect.poll(scale).toBe('1.7');
+    await exact(page,'button','取消').click();
+    await expect(walker).toHaveAttribute('data-pet-scale','1.65');
+
+    await resize.click();
+    await handle.press('ArrowUp');
+    await exact(page,'button','完成').click();
+    await expect(walker).toHaveAttribute('data-pet-scale','1.7');
+    await expect.poll(async()=> (await prefs(page)).roomPetScale).toBe(1.03);
+    await mirror.click();
+    await expect(smoke).toBeVisible();
+    await expect(smoke).toHaveCount(0);
+    await expect.poll(scale).toBe('1.03');
+
+    await mirror.click();
+    await expect(smoke).toBeVisible();
+    await exact(page,'button','布置小屋').click();
+    await exact(page,'button','完成布置').click();
+    await expect(smoke).toHaveCount(0);
+    await expect(walker.locator('.scene-character')).toHaveAttribute('aria-disabled','false');
+    return {feetStayPut:true,editorUsesDisplayedScale:true,temporaryScaleNotSaved:true,decorationStopsSmoke:true};
   }finally{await page.context().close();}
 }
 
@@ -409,6 +467,7 @@ async function main() {
     result.return=await offlineEnergy(browser);
     result.walking=await roomWalking(browser);
     result.furniture=await furniture(browser);
+    result.mirror=await mirrorTransitions(browser);
     result.roomPolish=await roomPolish(browser);
     await writeFile(path.join(output,'browser-checks.json'),JSON.stringify(result,null,2)+'\n');
     console.log(JSON.stringify(result));

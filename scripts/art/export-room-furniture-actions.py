@@ -16,7 +16,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[2]
 VAULT = ROOT / 'local-assets'
 OUT = ROOT / 'public/assets/original/furniture-actions'
-CARE_OUT = OUT.with_name('care-frames')
+CARE_OUT = VAULT / 'research/room-furniture-bath-2026-12-02/care-frames'
 RECEIPT = ROOT / 'research/original-furniture-import.json'
 SHOP_CATALOG = ROOT / 'public/assets/original/furniture/pet-shop-catalog.json'
 SHOP_SOURCE = VAULT / 'research/room-furniture-client-2026-12-02/raw/resource/map/21.swf'
@@ -425,7 +425,7 @@ def export_bath(stage, java):
     write_json(CARE_OUT / 'index.json', {BATH_ID: variants})
     write_json(CARE_OUT / 'sources.json', dict(id=BATH_ID, name='拉姆木浴盆',
                path='root/resource/NPC/lamubone.swf', sha256=BATH_SHA256,
-               trigger='Original wash timeline, used from the care inventory', fps=fps,
+               trigger='Original wash timeline with a temporary prop', fps=fps,
                vesselShape=205, variants=details, bodyShapeIds=shape_ids))
 
 
@@ -449,10 +449,12 @@ def main():
                 tool, *map(str, arguments)]
 
     archive = {item['id']: item for item in json.loads(RECEIPT.read_text())['records']}
-    selected = args.item or [*ITEMS, *SHOP_ITEMS, BATH_ID]
+    selected = args.item or [*ITEMS, *SHOP_ITEMS]
     if BATH_ID in selected:
         export_bath(stage, java)
         selected = [item for item in selected if item != BATH_ID]
+        if not selected:
+            return
 
     def export_selected(item_id):
         if item_id in SHOP_ITEMS:

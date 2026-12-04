@@ -76,12 +76,8 @@ html.android-host{background:#fff8e8;color-scheme:light;-webkit-tap-highlight-co
  .android-host .school-course-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
  .android-host .school-course-grid article{min-width:0}
  .android-host .school-panel>header{gap:10px;padding:10px 0}
- .android-host .open-shop-book{grid-template-columns:1fr;display:grid}
- .android-host .book-left-page,.android-host .book-right-page{min-width:0;border:0}
  .android-host .bookshop-shelf{overflow-x:auto;justify-content:flex-start}
  .android-host .bookshop-cover{min-width:80px;flex-shrink:0}
- .android-host .book-item-detail{display:flex;flex-direction:column;align-items:center;padding:10px}
- .android-host .book-item-portrait{width:70px;height:70px}
  .android-host .color-mixer-game{padding:14px}
  .android-host .color-mixer-stage{gap:4px;min-height:170px}
  .android-host .mixing-preview{min-width:100px;width:110px}

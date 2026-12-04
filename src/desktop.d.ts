@@ -1,4 +1,4 @@
-export {};
+import type {ChatApiConnection,ChatApiDraft,ChatApiMessage} from '../electron/ram-chat-transport.mjs';
 declare global {
   interface BookDownloadStatus {
     phase:'idle'|'downloading'|'pausing'|'paused'|'error';
@@ -29,8 +29,8 @@ declare global {
     motion?: 'idle' | 'left' | 'right';
     companionPanel: boolean;
     panelSide: 'left' | 'right';
-    panelLayout?: 'compact' | 'classic' | 'profile';
-    panelGeometry?: {petX:number;petY:number;panelX:number;panelY:number;panelWidth:number;panelHeight:number;scale:number}|null;
+    panelLayout?: 'compact' | 'classic' | 'profile' | 'chat';
+    panelGeometry?: {petX:number;petY:number;chatShiftY?:number;panelX:number;panelY:number;panelWidth:number;panelHeight:number;scale:number}|null;
     edgeSide: 'left' | 'right' | 'top' | 'bottom' | null;
     edgePose: 'visible' | 'tucking' | 'hidden' | 'peek';
     edgeOffset?: { x: number; y: number };
@@ -52,6 +52,14 @@ declare global {
       getLaunchAtLogin?:()=>Promise<boolean|null>;
       setLaunchAtLogin?:(enabled:boolean)=>Promise<boolean|null>;
       flushSave?:()=>Promise<boolean>;
+      ramChat?: {
+        getConnection:()=>Promise<ChatApiConnection>;
+        saveConnection:(draft:ChatApiDraft)=>Promise<ChatApiConnection>;
+        clearConnection:()=>Promise<ChatApiConnection>;
+        testConnection:()=>Promise<boolean>;
+        complete:(id:string,messages:ChatApiMessage[])=>Promise<string>;
+        cancel:(id:string)=>void;
+      };
       localSaves?:{
         inspect:()=>Promise<{version:string;profileDirectory:string;storageDirectory:string;backupDirectory:string;profiles:{directory:string;active:boolean;hasBrowserData:boolean;hasBackup:boolean;backupAt:number|null;backupBytes:number}[]}>;
         checkpoint:(text:string,reason?:'automatic'|'before-update'|'before-import')=>Promise<boolean>;
@@ -92,7 +100,7 @@ declare global {
       endRoomResize:()=>Promise<void>;
       adjustRoomSize:(dx:number,dy:number)=>Promise<boolean>;
       openManorSite:()=>Promise<void>;
-      setCompanionPanel: (open: boolean, layout?: 'compact' | 'classic' | 'profile') => Promise<DesktopState>;
+      setCompanionPanel: (open: boolean, layout?: 'compact' | 'classic' | 'profile' | 'chat') => Promise<DesktopState>;
       setPetStatus:(status:{name:string;stage:number;sleeping:boolean;stats:Record<string,number>;activity?:'course'|'restaurant'|'outing'}|null)=>Promise<void>;
       setPetEffectBounds:(bounds:{x:number;y:number;width:number;height:number}|null)=>Promise<DesktopState>;
       setPetArtworkBounds?:(bounds:{x:number;y:number;width:number;height:number}|null)=>Promise<DesktopState>;

@@ -20,10 +20,11 @@ import type {PocketCategory} from './CarePocket';
 import {desktopCondition} from '../desktop-condition';
 import {isIdlePerformance} from '../idle-behavior';
 
-export type CompanionPanel = 'status' | 'food' | 'play' | 'notes';
+export type CompanionPanel = 'status' | 'food' | 'play' | 'notes' | 'chat';
 interface Props {
   moodLabel:string;moodBusy:boolean;interactionReason:string|null;pocketContent:ReactNode;statusContent:ReactNode;notesContent:ReactNode;
-  onOriginalPlay:(id:string)=>void;onUploadedPlay:(id:string)=>void;onStopUploaded:()=>void;uploadedPlaying:boolean;courseCompletion:string;onElementSkill:(id:string)=>void;
+  chatEnabled:boolean;chatContent:ReactNode;
+  onOriginalPlay:(id:string)=>void;onStopPerformance:()=>void;courseCompletion:string;onElementSkill:(id:string)=>void;
   pet: GameState; stage: Stage; action: string; actionId: number | string; itemId?: string; fromColor?: PetColor;
   bubble: string; bubbleVisible: boolean; careFeedback:CareFeedbackData|null; panel: CompanionPanel | null;
   native: boolean; desktopState: DesktopState; sound: boolean; gameSound:boolean; soundVolume:number;
@@ -42,7 +43,7 @@ interface Props {
 }
 const icons = { food: 'items/180001', wash: 'items/180003', timer: 'ui/icon-book', chat: 'ui/toolbar-talk-normal', play: 'items/180004', status: 'ui/status-health', home: 'ui/toolbar-home-normal' };
 function Icon({ path }: { path: string }) { return <img alt="" draggable={false} src={`./assets/original/${path}.png`}/>; }
-const labels: Record<CompanionPanel, string> = {status:'拉姆状态',food:'拉姆背包',play:'拉姆一起玩耍',notes:'桌面留言板'};
+const labels: Record<Exclude<CompanionPanel, 'chat'>, string> = {status:'拉姆状态',food:'拉姆背包',play:'拉姆一起玩耍',notes:'桌面留言板'};
 export default function DesktopCompanion(p: Props) {
   const appearance=petAppearance(p.pet);
   const reading=p.reading;
@@ -112,7 +113,7 @@ export default function DesktopCompanion(p: Props) {
       // Forwarded moves still reveal tools while the transparent window passes clicks through.
       if(dockedRef.current){peek(Boolean(target?.closest('.desktop-character')));setTools(false);}
       else if(target?.closest('.desktop-character,.pet-actions,.compact-hover-bridge,.compact-pet-name,.compact-pet-condition'))revealTools();else hideTools();
-      window.desktop?.setMousePassthrough(!target?.closest('button,input,textarea,select,summary,[role="dialog"],a,.compact-hover-bridge'));
+      window.desktop?.setMousePassthrough(!target?.closest('button,input,textarea,select,summary,[role="dialog"],a,.compact-hover-bridge,.desktop-chat-bubble'));
     };
     document.addEventListener('mousemove', hit);
     return () => { document.removeEventListener('mousemove', hit); window.desktop?.setMousePassthrough(false); };
@@ -125,7 +126,7 @@ export default function DesktopCompanion(p: Props) {
   useEffect(() => () => { void window.desktop?.setInteracting(false); }, []);
   useEffect(() => () => clearTimeout(hideTimer.current), []);
   useEffect(() => {
-    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') { p.onPanel(null); setTools(false); } };
+    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.isComposing) { p.onPanel(null); setTools(false); } };
     document.addEventListener('keydown', escape); return () => document.removeEventListener('keydown', escape);
   }, [p.onPanel]);
   const touchPet = () => {if(reading||p.moodBusy&&p.action!=='pet')return;if(dockedRef.current){peek(true);return;} void window.desktop?.revealPet(); revealTools(); p.onPet(); };
@@ -150,7 +151,7 @@ export default function DesktopCompanion(p: Props) {
       // Manual pickup interrupts a finite performance, without changing its
       // already committed care result, growth or saved clothing. Clear only
       // the temporary drawing surface before asking the native window to move.
-      if(!['idle','still','waiting'].includes(p.action)||p.itemId)p.onStopUploaded();
+      if(!['idle','still','waiting'].includes(p.action)||p.itemId)p.onStopPerformance();
       if(p.native)void (async()=>{
         const prepared=await d.prepared;
         await window.desktop?.setPetEffectBounds?.(null);
@@ -202,16 +203,30 @@ export default function DesktopCompanion(p: Props) {
   const paintedOffset = docked && dragging ? heldEdgeOffset : targetOffset;
   const edgeAction = entering ? edgeEntryAction(appearance.stage, edgeSide) : edge === 'hidden' ? 'still' : edge === 'peek' ? 'idle' : p.action;
   const displayAction = tucked && !p.itemId && !p.pet.sleeping ? edgeAction : p.action;
-  const layoutStyle = { '--classic-pet-x': `${bookGeometry?.petX??p.desktopState.petOffset?.x??0}px`, '--classic-pet-y': `${bookGeometry?.petY??p.desktopState.petOffset?.y??0}px`, '--edge-x': `${paintedOffset.x}px`, '--edge-y': `${paintedOffset.y}px`, '--pocket-x':`${bookGeometry?.panelX??160}px`,'--pocket-y':`${bookGeometry?.panelY??20}px`,'--pocket-width':`${bookGeometry?.panelWidth??324}px`,'--pocket-height':`${bookGeometry?.panelHeight??272}px`,...(!p.native ? { transform: `translate(${offset.x}px,${offset.y}px) scale(${previewScale})`,transformOrigin:'80px 240px' } : {}) } as CSSProperties;
+  const petX=bookGeometry?.petX??p.desktopState.petOffset?.x??0;
+  const chatGeometry=p.panel==='chat'&&p.desktopState.panelLayout==='chat'?bookGeometry:null;
+  const petY=(bookGeometry?.petY??p.desktopState.petOffset?.y??0)+(chatGeometry?.chatShiftY??0);
+  const layoutStyle = {
+    '--classic-pet-x': `${petX}px`, '--classic-pet-y': `${petY}px`,
+    '--edge-x': `${paintedOffset.x}px`, '--edge-y': `${paintedOffset.y}px`,
+    '--pocket-x':`${bookGeometry?.panelX??160}px`, '--pocket-y':`${bookGeometry?.panelY??20}px`,
+    '--pocket-width':`${bookGeometry?.panelWidth??324}px`, '--pocket-height':`${bookGeometry?.panelHeight??272}px`,
+    ...(chatGeometry ? {
+      '--chat-tail-x': `${petX+80-chatGeometry.panelX}px`,
+      '--chat-bubble-bottom': `${Math.max(32,petY+63-chatGeometry.panelY)}px`,
+    } : {}),
+    ...(!p.native ? {transform:`translate(${offset.x}px,${offset.y}px) scale(${previewScale})`,transformOrigin:'80px 240px'} : {}),
+  } as CSSProperties;
   const working=p.pet.activity?.kind==='restaurant';
   const toolsVisible=!working&&!resizing&&!dragging&&!docked&&(tools||p.panel!==null);
+  const showBubble=p.bubbleVisible&&p.panel!=='chat';
   const condition=desktopCondition(p.pet,p.moodLabel);
   const detailsHidden=docked||Boolean(p.desktopState.petDetailsOnHover&&!detailsHovered&&!detailsFocused);
   const paintArea=p.desktopState.petWorkArea?{workArea:p.desktopState.petWorkArea,scale:p.desktopState.petScale??1}:p.desktopState.petPaintArea;
   return <div ref={root} className={`companion-layout ${detailsHidden?'pet-details-hidden':''} ${reading?'is-reading':''} ${working?'is-working':''} ${p.panel ? 'panel-open' : ''} ${classicOpen?'classic-open':''} ${tucked?'is-edge-docked':''} ${dragging?'is-pet-dragging':''} ${resizing?'is-pet-resizing':''} panel-${side} ${p.desktopState.mouseThrough?'is-mouse-through':''} ${p.native ? 'is-native' : 'is-preview'} edge-${edge} edge-${edgeSide ?? 'none'}`} data-edge-pose={edge} data-edge-side={edgeSide ?? 'none'} data-pet-paint-area={paintArea?JSON.stringify(paintArea):undefined} style={layoutStyle}>
     <div className={`desktop-pet compact-pet ${toolsVisible ? 'actions-open' : ''} ${p.pet.outing?'pet-is-away':''} ${p.pet.activity?.kind==='restaurant'?'pet-at-work':''}`} onPointerMove={e=>{look(e.clientX,e.clientY);setDetailsHovered(Boolean((e.target as Element).closest(detailsTarget)));}} onPointerLeave={()=>{setDetailsHovered(false);gaze.current={x:0,y:0};hideTools();}} onFocusCapture={e=>{setDetailsFocused(e.target.matches(':focus-visible')&&Boolean(e.target.closest(detailsTarget)));revealTools();}} onBlurCapture={e=>{setDetailsFocused(e.relatedTarget instanceof Element&&e.relatedTarget.matches(':focus-visible')&&Boolean(e.relatedTarget.closest(detailsTarget)));if(!e.currentTarget.contains(e.relatedTarget))hideTools();}} onContextMenu={contextMenu}>
-      {p.timerRunning&&!docked&&!resizing&&<div className={`pet-focus-time ${p.bubbleVisible?'with-bubble':''}`} role="timer" aria-label={p.timerDirection==='countup'?'专注正向计时':'专注倒计时'}><Icon path="ui/icon-book"/><span>{reminderTime(p.reminderSeconds)}</span></div>}
-      <CareFeedback feedback={docked||classicOpen||p.pet.activity?.kind==='restaurant'?null:p.careFeedback}/>{p.bubbleVisible&&!docked&&!p.pet.activity&&!p.courseCompletion&&<button type="button" className={`compact-bubble ${p.bubbleVisible&&!docked ? 'visible' : ''}`} aria-label="收起拉姆提示" aria-hidden={!p.bubbleVisible||docked} tabIndex={p.bubbleVisible&&!docked?0:-1} disabled={!p.bubbleVisible||docked} onClick={()=>{setTools(true);p.onBubble();}}><span role="status">{p.bubble}</span></button>}
+      {p.timerRunning&&!docked&&!resizing&&<div className={`pet-focus-time ${showBubble?'with-bubble':''}`} role="timer" aria-label={p.timerDirection==='countup'?'专注正向计时':'专注倒计时'}><Icon path="ui/icon-book"/><span>{reminderTime(p.reminderSeconds)}</span></div>}
+      <CareFeedback feedback={docked||classicOpen||p.pet.activity?.kind==='restaurant'?null:p.careFeedback}/>{showBubble&&!docked&&!p.pet.activity&&!p.courseCompletion&&<button type="button" className="compact-bubble visible" aria-label="收起拉姆提示" onClick={()=>{setTools(true);p.onBubble();}}><span role="status">{p.bubble}</span></button>}
       <button className={`compact-pet-name ${p.pet.sleeping ? 'sleeping-badge' : ''}`} aria-label={p.pet.sleeping ? '叫醒拉姆' : '打开拉姆背包'} aria-hidden={detailsHidden} tabIndex={detailsHidden?-1:0} disabled={detailsHidden} onClick={() => p.pet.sleeping ? p.onCare('sleep') : show('food')}>{p.pet.name}</button>
       <button className="compact-pet-condition" data-testid="desktop-condition" data-condition={condition.id} data-attention={condition.attention} aria-label={p.pet.sleeping?'叫醒拉姆：睡梦中':`查看拉姆状态：${condition.label}`} aria-hidden={detailsHidden} tabIndex={detailsHidden?-1:0} disabled={detailsHidden} onClick={()=>p.pet.sleeping?p.onCare('sleep'):show('status')}>{condition.label}</button>
       <button className="desktop-character" data-testid="desktop-character" aria-label={reading?'拉姆正在专注':'拉姆：悬停互动，点击摸摸，按住拖动'} onPointerEnter={()=>{setDetailsHovered(true);revealTools();}} onPointerDown={down} onPointerMove={move} onPointerUp={e => up(e)} onPointerCancel={e => up(e, true)} onClick={e => { if (e.detail === 0) touchPet(); }}>
@@ -219,11 +234,13 @@ export default function DesktopCompanion(p: Props) {
       </button>
       {working&&<DesktopRestaurantWork pet={p.pet} native={p.native} scale={p.workScale} onScale={p.onWorkScale} onView={p.onViewRestaurant} onStop={p.onStopWork}/>}
       {p.pet.outing&&<div className="pet-away-note" role="status"><img src="./assets/original/ui/icon-book-large.png" alt=""/><span>去{p.pet.outing.place}啦</span><small>{new Date(p.pet.outing.returnsAt).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})} 回来</small><button onClick={p.onRecall}>叫拉姆回来</button></div>}
-      {toolsVisible && <><div className="compact-hover-bridge" onPointerEnter={revealTools}/><nav className="pet-actions" data-testid="pet-actions" aria-label="拉姆快捷操作" onPointerEnter={revealTools}>
+      {toolsVisible && <><div className={`compact-hover-bridge${p.chatEnabled?' with-chat':''}`} onPointerEnter={revealTools}/><nav className={`pet-actions${p.chatEnabled?' with-chat':''}`} data-testid="pet-actions" aria-label="拉姆快捷操作" onPointerEnter={revealTools}>
                 <button aria-label="状态" onClick={() => show('status')}><Icon path={icons.status}/></button>
         <button aria-label="玩耍" onClick={() => show('play')}><Icon path={icons.play}/></button>
         <button className={`timer-tool ${p.timerRunning?'running':''}`} aria-label={p.timerRunning?'取消计时':'开始计时'} aria-pressed={p.timerRunning} disabled={!p.reminders} onClick={p.onFocus}><Icon path={icons.timer}/></button>
 
+        {p.chatEnabled&&<button className="chat-tool" aria-label="聊天" title="聊天" aria-pressed={p.panel==='chat'}
+          onClick={()=>p.panel==='chat'?p.onPanel(null):show('chat')}><Icon path={icons.chat}/></button>}
         <button aria-label="进入小屋" onClick={p.onHome}><Icon path={icons.home}/></button>
       </nav></>}
       {(p.pet.activity?.kind==='course'||p.courseCompletion)&&!docked&&<div className="school-desktop-status">{p.pet.activity?<ActivityCountdown activity={p.pet.activity}/>:<span role="status">{p.courseCompletion}</span>}</div>}
@@ -234,8 +251,9 @@ export default function DesktopCompanion(p: Props) {
       </div>}
       {p.saveError && <span className="compact-save-error">存档未保存，请到小屋备份</span>}
     </div>
-    {p.panel&&<section className={`companion-panel panel-${p.panel}`} role="dialog" aria-label={labels[p.panel]} data-testid="companion-panel">
-      {p.panel==='status'?p.statusContent:p.panel==='food'?p.pocketContent:p.panel==='notes'?p.notesContent:<><header><strong>一起玩耍</strong><button aria-label="关闭小窗" onClick={()=>p.onPanel(null)}>×</button></header><OfficialClipMenu pet={p.pet} busy={p.moodBusy} onPlay={p.onOriginalPlay} onElementSkill={p.onElementSkill} onMagic={p.onMagic} onStop={p.onStopUploaded} playing={isOfficialAction(p.action)||p.action.startsWith('element-')||p.action==='skill-magic'} activities={<div className="desktop-play">
+    {p.panel==='chat'&&<section className="desktop-chat-overlay" role="dialog" aria-label="桌面聊天">{p.chatContent}</section>}
+    {p.panel&&p.panel!=='chat'&&<section className={`companion-panel panel-${p.panel}`} role="dialog" aria-label={labels[p.panel]} data-testid="companion-panel">
+      {p.panel==='status'?p.statusContent:p.panel==='food'?p.pocketContent:p.panel==='notes'?p.notesContent:<><header><strong>一起玩耍</strong><button aria-label="关闭小窗" onClick={()=>p.onPanel(null)}>×</button></header><OfficialClipMenu pet={p.pet} busy={p.moodBusy} onPlay={p.onOriginalPlay} onElementSkill={p.onElementSkill} onMagic={p.onMagic} onStop={p.onStopPerformance} playing={isOfficialAction(p.action)||p.action.startsWith('element-')||p.action==='skill-magic'} activities={<div className="desktop-play">
         {(!p.native||Boolean(window.desktop?.openSizeEditor))&&<button aria-label="放大缩小" disabled={reading} onClick={beginResize}><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 3H3v6m12 12h6v-6M3 3l7 7m11 11-7-7"/></svg>调整大小</button>}
         <button aria-label={working?'结束餐厅打工':'去餐厅打工'} disabled={!working&&(p.moodBusy||p.stage===0)} onClick={working?p.onStopWork:p.onWork}><img alt="" src="./assets/generated/school/icons/restaurant.png"/>{working?'结束打工':'餐厅打工'}</button>
         <button onClick={p.onViewRestaurant}><img alt="" src="./assets/original/restaurant/dock.png"/>进入餐厅</button>

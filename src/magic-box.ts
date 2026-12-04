@@ -8,6 +8,7 @@ const targetStart=MAGIC_BOX_TIMELINE.findIndex(frame=>frame.subject==='box'&&fra
 const targetEnd=MAGIC_BOX_TIMELINE.findIndex((frame,index)=>index>targetStart&&frame.smoke!==null);
 const incomingSmoke=MAGIC_BOX_TIMELINE.slice(0,targetStart);
 const outgoingSmoke=MAGIC_BOX_TIMELINE.slice(targetEnd);
+export const TRANSFORMATION_SMOKE_IN=incomingSmoke.flatMap(frame=>frame.smoke===null?[]:[{...frame,smoke:frame.smoke}]);
 export function transformationTimeline(targetDuration:number){
  return [...incomingSmoke,{...MAGIC_BOX_TIMELINE[targetStart],ms:targetDuration},...outgoingSmoke];
 }

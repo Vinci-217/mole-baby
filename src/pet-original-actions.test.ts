@@ -2,7 +2,7 @@ import {describe,it,expect} from 'vitest';
 import {createPet,care,buyItem,changePetStage,configureGrowth,parseSave,STAGES,GROWTH_MAX,type GameState} from './game';
 import {restorePetBackup} from './pet-backup';
 import {createMemory,recordEvent} from './companion-memory';
-import {ITEMS} from './catalog';
+import {ITEMS,getItem} from './catalog';
 import {originalActionForms,supportsOfficial} from './official-clips';
 import {FORM_NAMES,naturalOriginalActions,originalMagicActions,originalItemClip,originalPlayTools,playbackForm,autonomousOriginalActions,autonomousMagicActions,isAutonomousMagic,chooseAutonomousOriginal,autonomousActionLine,ambientOriginalClip,ambientPerformanceClip,usesAmbientAdaptation} from './pet-original-actions';
 import type {RamForm} from './original-actions';
@@ -31,17 +31,35 @@ describe('curated original interactions',()=>{
   expect(all.size).toBeGreaterThan(30);
   for(const form of ['super','water','wood','fire'] as RamForm[])expect(naturalOriginalActions(form)).toEqual([]);
  });
- it('plays toys without buying, changing coins, consuming old stock or changing needs',()=>{
+ it('settles the original toy rewards with one point of each play cost and preserves old stock',()=>{
+  const happiness:Record<string,number>={'180004':15,'180011':10,'180012':10,'180013':10,'180023':30,'drawing-kit':6};
   for(const item of ITEMS.filter(item=>item.category==='toy')){
-   const before={...pet(),inventory:{...pet().inventory,[item.id]:0}};
-   const played=care(before,'use',item.id,now);expect(played.ok).toBe(true);expect(played.state).toEqual(before);
+   const base=pet();
+   const before={...base,stats:{...base.stats,happiness:50},inventory:{...base.inventory,[item.id]:2}};
+   for(const id of item.animationIds??[item.id]){
+    const played=care(before,'use',id,now);
+    expect(played.ok).toBe(true);
+    expect(played.state).toEqual({...before,stats:{...before.stats,happiness:50+happiness[item.id],hunger:89,energy:89}});
+   }
    expect(buyItem(before,item.id)).toMatchObject({ok:false,state:before});
   }
   for(const form of ['junior','middle','senior','classic','super','water','wood','fire'] as RamForm[]){
    expect(originalPlayTools(form)).toHaveLength(11);expect(originalMagicActions(form)).toHaveLength(7);
    for(const row of [...originalPlayTools(form),...originalMagicActions(form)])expect(playbackForm(row.clip,form)).toBeDefined();
+   expect(originalPlayTools(form).filter(row=>row.happiness!==undefined)).toHaveLength(9);
   }
   expect(originalPlayTools('seed')).toEqual([]);
+ });
+ it('keeps the ball activity reward and caps the original toy bonus without subtracting below zero',()=>{
+  const before=pet();
+  const low={...before,stats:{...before.stats,happiness:50,hunger:1,energy:1}};
+  expect(care(low,'play',undefined,now).state.stats).toMatchObject({happiness:66,hunger:0,energy:0});
+  expect(care(low,'use','180023',now).state.stats).toMatchObject({happiness:80,hunger:0,energy:0});
+  const hungry={...low,stats:{...low.stats,hunger:.5}};
+  expect(care(hungry,'use','180004',now)).toMatchObject({ok:false,state:hungry});
+  expect(care(before,'use','180023',now).state.stats.happiness).toBe(100);
+  expect(getItem('180026')).toMatchObject({category:'clean',happiness:0});
+  expect(getItem('180097')).toMatchObject({category:'food',happiness:80});
  });
  it('selects the same original pool with clothes, sharing classic Super Ram sources across later forms',()=>{
   const shapes=[['junior',60,2],['middle',180,3],['senior',420,4],

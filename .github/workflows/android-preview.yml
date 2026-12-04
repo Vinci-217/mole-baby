@@ -76,7 +76,7 @@ jobs:
           mkdir -p mobile-release
           npm ci 2>&1 | tee mobile-release/dependencies.log
           npm test 2>&1 | tee mobile-release/renderer-tests.log
-          npm run build 2>&1 | tee mobile-release/renderer-build.log
+          VITE_RAMU_DIRECT_CHAT=1 npm run build 2>&1 | tee mobile-release/renderer-build.log
           renderer=dist
           if [[ "$GITHUB_REF" == refs/tags/v* || "$GITHUB_REF" == refs/heads/release/v* ]]; then
             python3 scripts/split-resource-packs.py dist "$RUNNER_TEMP/android-book-index" --book-index "$RUNNER_TEMP/android-book-index/book-packs.json" --light-renderer dist-android-main

@@ -65,7 +65,7 @@ export function originalItemClip(id:string|undefined,form:RamForm,variant=0):Off
 }
 const naturalNames:Record<string,string>={'0':'打个瞌睡','1':'眨眨眼','4':'吃口点心','5':'惊讶一下','7':'坐着歇歇','2':'做做作业','3':'敲敲节拍','6':'扫扫地','8':'发会儿呆','9':'颠颠足球','10':'摆摆图板','11':'看看显微镜','12':'拿起放大镜','13':'练习写字','14':'读读小书','15':'听课','16':'做几道题','17':'擦擦桌子','18':'想想心事','19':'量一量','20':'练习朗读'};
 const magicNames:Record<string,string>={mofaxingxing:'魔法星星',mofaxianzhiqiu:'魔法先知球',bibobibo:'bibo变变变',baibiansuixin:'百变随心',xingchenshouhu:'星辰守护',shikongganying:'时空感应',yishouzhetian:'一手遮天'};
-export interface OriginalChoice {id:string;name:string;clip:OfficialClip;image?:string}
+export interface OriginalChoice {id:string;name:string;clip:OfficialClip;image?:string;happiness?:number}
 /** Stage variants are one behaviour; classroom UI, certificates and icons are excluded. */
 export function naturalOriginalActions(form:RamForm):OriginalChoice[]{
  const seen=new Set<string>();
@@ -93,7 +93,10 @@ export function originalMagicActions(form:RamForm):OriginalChoice[]{
 }
 const tools=PLAY_TOOLS;
 export function originalPlayTools(form:RamForm):OriginalChoice[]{
- return tools.flatMap(([source,name])=>{const clip=playToolClip(form,'uploaded-'+source),item=getItem(source);return clip?[{id:clip.id,name,clip,image:item?.image}]:[];});
+ return tools.flatMap(([source,name])=>{
+  const clip=playToolClip(form,'uploaded-'+source),item=getItem(source);
+  return clip?[{id:clip.id,name,clip,image:item?.image,happiness:item?.category==='toy'?item.happiness:undefined}]:[];
+ });
 }
 export function originalSpecialActions(form:RamForm):OriginalChoice[]{
  const seen=new Set<string>();return OFFICIAL_CLIPS.filter(clip=>['transform','skill'].includes(clip.kind)&&clip.animated&&playableOriginal(clip)&&playbackForm(clip,form)).flatMap(clip=>{

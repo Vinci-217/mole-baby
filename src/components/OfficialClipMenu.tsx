@@ -26,7 +26,10 @@ export default function OfficialClipMenu({pet,busy,onPlay,onElementSkill,onMagic
    {tab==='activities'?activities:tab==='magic'?<>
     {ELEMENT_SKILLS.map(skill=><button type="button" key={skill.id} disabled={blocked||!learnedElementSkill(pet,skill.id)} onPointerEnter={warmMagic} onFocus={warmMagic} onClick={()=>onElementSkill(skill.id)} aria-label={`播放${skill.name}`} title={learnedElementSkill(pet,skill.id)?skill.name:'完成对应三系课程后使用'}><img src={`./assets/original/element-skills/icons/${skill.type}.png`} alt="" draggable={false}/><span>{skill.name}</span></button>)}
     <button type="button" disabled={blocked||!learned(pet,'magic')} onPointerEnter={warmMagic} onFocus={warmMagic} onClick={onMagic} aria-label="播放变盒子" title={learned(pet,'magic')?'变盒子':'完成魔法课程后使用'}><img src="./assets/generated/magic-box/box/01.png" alt="" draggable={false}/><span>变盒子</span></button>
-   </>:rows.map(row=><button type="button" key={row.id} disabled={blocked} onPointerEnter={()=>warmTool(row.clip.id)} onFocus={()=>warmTool(row.clip.id)} onPointerDown={()=>warmTool(row.clip.id)} onClick={()=>onPlay(row.clip.id)} aria-label={`播放${row.name}`} title={row.name}><img src={row.image??'./assets/original/ui/icon-happy.png'} alt="" draggable={false}/><span>{row.name}</span></button>)}
+   </>:rows.map(row=>{
+    const effect=row.happiness!==undefined?`心情 +${row.happiness}，精力和饱食各消耗 1 点`:'动作预览，使用用品请打开背包';
+    return <button type="button" key={row.id} disabled={blocked} onPointerEnter={()=>warmTool(row.clip.id)} onFocus={()=>warmTool(row.clip.id)} onPointerDown={()=>warmTool(row.clip.id)} onClick={()=>onPlay(row.clip.id)} aria-label={`播放${row.name}`} aria-description={effect} title={effect}><img src={row.image??'./assets/original/ui/icon-happy.png'} alt="" draggable={false}/><span>{row.name}</span></button>;
+   })}
   </div>
  </section>;
 }

@@ -310,7 +310,7 @@ describe('original item catalogue', () => {
   });
 
   it('applies the listed item effects and consumes exactly one item', () => {
-    for (const item of ITEMS.filter(item=>!item.changesColor)) {
+    for (const item of ITEMS.filter(item=>item.category!=='toy'&&!item.changesColor)) {
       const state = { ...fresh(), growth: GROWTH_MAX, stats: { hunger: 10, thirst: 10, cleanliness: 10, happiness: 10, health: 10, energy: 80 } };
       state.inventory[item.id] = 2;
       const result = care(state, 'use', item.id, NOW);

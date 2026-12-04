@@ -69,10 +69,31 @@ function nearbyWanderTarget(bounds,area,anchor=bounds,random=Math.random,scale=1
 
 module.exports = { scaledPetMetrics, PET_SIZE, PET_PADDING, fitPetBounds, cornerSide, cornerBounds, edgeOffset, canAnimateDesktop, nearbyWanderTarget };
 
-/** A 216px pocket follows the pet without changing its physical anchor. */
-function compactPanelBounds(base, area,scale=1) {
+/** Keep the saved anchor while making room for a reply above and an input below. */
+function chatPanelBounds(base, area, scale) {
+  const {size}=scaledPetMetrics(scale);
+  const margin=4;
+  const width=Math.min(Math.round(220*scale),area.width-2*margin);
+  const x=Math.round(Math.max(area.x+margin,Math.min(base.x+(size.width-width)/2,area.x+area.width-width-margin)));
+  // The row starts at 244 and is 32 CSS pixels high, under the toolbar at 239.
+  const below=Math.round(276*scale);
+  const displayY=Math.min(Math.max(base.y,area.y+margin),area.y+area.height-margin-below);
+  const y=Math.max(area.y+margin,displayY-Math.round(34*scale));
+  const bottom=displayY+below;
+  const hostX=Math.min(base.x,x),hostY=Math.min(displayY,y);
+  return {
+    bounds:{x:hostX,y:hostY,width:Math.max(base.x+size.width,x+width)-hostX,height:bottom-hostY},
+    panelSide:'right',
+    geometry:{petX:base.x-hostX,petY:base.y-hostY,chatShiftY:displayY-base.y,panelX:x-hostX,panelY:y-hostY,panelWidth:width,panelHeight:bottom-y,scale:1},
+  };
+}
+
+/** A pocket follows the pet without changing its physical anchor. */
+function compactPanelBounds(base, area,scale=1,layout='compact') {
+  if(layout==='chat')return chatPanelBounds(base,area,scale);
   const {size:PET_SIZE,padding:PET_PADDING}=scaledPetMetrics(scale);
-  const width=Math.round(212*scale),height=Math.round(216*scale),gap=20*scale,margin=4;
+  const gap=20*scale,margin=4;
+  const width=Math.round(212*scale),height=Math.round(216*scale);
   const right=base.x+PET_PADDING.left+100*scale+gap,left=base.x+PET_PADDING.left-width-gap;
   const side=right+width<=area.x+area.width-margin?'right':'left';
   const x=Math.round(Math.max(area.x+margin,Math.min(side==='right'?right:left,area.x+area.width-width-margin)));

@@ -1,0 +1,59 @@
+import {useEffect,useState,type FormEvent} from 'react';
+import {chatConnectionError,clearChatConnection,getChatConnection,saveChatConnection,testChatConnection,
+ type ChatApiConnection,type ChatApiDraft} from '../ram-chat-api';
+import {SettingsSection} from './SettingsPanel';
+
+const emptyDraft={apiUrl:'',model:'',apiKey:''};
+
+export default function RamChatSettings(){
+ const [draft,setDraft]=useState<ChatApiDraft>(emptyDraft);
+ const [connection,setConnection]=useState<ChatApiConnection>();
+ const [busy,setBusy]=useState(false);
+ const [feedback,setFeedback]=useState<{message:string;error?:boolean}>();
+ const update=(next:ChatApiConnection)=>{
+  setConnection(next);setDraft({apiUrl:next.apiUrl,model:next.model,apiKey:''});
+ };
+ useEffect(()=>{
+  let active=true;
+  void getChatConnection().then(next=>{if(active)update(next);})
+   .catch(cause=>{if(active)setFeedback({message:chatConnectionError(cause),error:true});});
+  return()=>{active=false;};
+ },[]);
+ const field=(name:keyof ChatApiDraft,value:string)=>{
+  setDraft(previous=>({...previous,[name]:value}));
+  setFeedback(undefined);
+ };
+ const perform=async(work:()=>Promise<string>)=>{
+  setBusy(true);setFeedback(undefined);
+  try{setFeedback({message:await work()});}
+  catch(cause){setFeedback({message:chatConnectionError(cause),error:true});}
+  finally{setBusy(false);}
+ };
+ function submit(event:FormEvent){
+  event.preventDefault();
+  void perform(async()=>{
+   const next=await saveChatConnection(draft);update(next);
+   return next.ready?'聊天设置已保存。':'地址和模型已保存，请填写 API Key。';
+  });
+ }
+ const changed=Boolean(draft.apiKey)||draft.apiUrl!==connection?.apiUrl||draft.model!==connection?.model;
+ return <SettingsSection title="聊天 API">
+  <form className="settings-chat-provider" onSubmit={submit}>
+   <label><span>API URL</span><input type="url" maxLength={500} required autoComplete="off" value={draft.apiUrl}
+    placeholder="https://服务商地址/v1" onChange={event=>field('apiUrl',event.target.value)}/></label>
+   <label><span>模型</span><input maxLength={160} required autoComplete="off" value={draft.model}
+    placeholder="服务商提供的模型名" onChange={event=>field('model',event.target.value)}/></label>
+   <label><span>API Key</span><input type="password" maxLength={2000} autoComplete="off" value={draft.apiKey}
+    placeholder={connection?.hasKey?'已保存，保持空白可继续使用':'填服务商的 Key'} onChange={event=>field('apiKey',event.target.value)}/></label>
+   <p>对话和少量小屋状态会发给所选服务商。{connection?.keyStorage==='session'?'此环境的 Key 仅在本次运行使用。':''}</p>
+   <div className="settings-chat-actions">
+    <button type="submit" className="game-button small" disabled={busy||!draft.apiUrl.trim()||!draft.model.trim()}>保存设置</button>
+    <button type="button" className="game-button small" disabled={busy||changed||!connection?.ready}
+     onClick={()=>void perform(async()=>{await testChatConnection();return '连接成功。';})}>测试连接</button>
+    {connection?.apiUrl&&<button type="button" className="settings-chat-clear" disabled={busy}
+     onClick={()=>void perform(async()=>{update(await clearChatConnection());return '聊天设置已清除。';})}>清除</button>}
+   </div>
+   {feedback&&<p role={feedback.error?'alert':'status'}>{feedback.message}</p>}
+  </form>
+ </SettingsSection>;
+}

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, Notification, dialog, screen, Tray, Menu, nativeImage, shell, net, protocol, autoUpdater:nativeAutoUpdater } = require('electron');
+const { app, BrowserWindow, ipcMain, Notification, dialog, screen, Tray, Menu, nativeImage, shell, net, protocol, safeStorage, autoUpdater:nativeAutoUpdater } = require('electron');
 const {registerOriginalAssets}=require('./original-assets.cjs');
 const {createBookResources,requestBookPack}=require('./book-resources.cjs');
 protocol.registerSchemesAsPrivileged([
@@ -18,7 +18,7 @@ const cornerSide=(b,a)=>geometry.cornerSide(b,a,petScale);
 const cornerBounds=(b,a,s)=>geometry.cornerBounds(b,a,s,petScale);
 const edgeOffset=(s,p,f)=>geometry.edgeOffset(s,p,f,petScale);
 const nearbyWanderTarget=(b,a,h)=>geometry.nearbyWanderTarget(b,a,h,Math.random,petScale);
-const compactPanelBounds=(b,a)=>geometry.compactPanelBounds(b,a,petScale);
+const compactPanelBounds=(b,a,layout)=>geometry.compactPanelBounds(b,a,petScale,layout);
 const effectWindowBounds=(b,a,e,inward=false)=>geometry.effectWindowBounds(b,a,e,petScale,inward);
 function applyPetMetrics(scale){petScale=scale;const metrics=geometry.scaledPetMetrics(scale);PET_SIZE=metrics.size;PET_PADDING=metrics.padding;}
 
@@ -77,6 +77,8 @@ const stableUserDataPath = require('./profile-location.cjs').selectProfile({appD
 app.setPath('userData', stableUserDataPath);
 app.setName(windowsEdition?.productName??'拉姆');
 const petStorage=require('./pet-storage.cjs').createPetStorage({directory:stableUserDataPath,profiles:legacyProfiles,version:applicationMetadata.version});
+const {createRamChatConnection,requestRamChat}=require('./ram-chat-connection.cjs');
+const ramChat=createRamChatConnection({directory:stableUserDataPath,safeStorage,request:(...args)=>requestRamChat(net,...args)});
 
 let mainWindow = null;
 let rendererURL = '';
@@ -554,7 +556,8 @@ function changePetArtworkBounds(bounds){
  publishState();return getDesktopState();
 }
 function companionBounds(base){
- const result=compactPanelBounds(base,screen.getDisplayMatching(base).workArea),art=artworkWindowBounds(base),old=result.bounds;
+ const result=compactPanelBounds(base,screen.getDisplayMatching(base).workArea,panelLayout),old=result.bounds;
+ const art=artworkWindowBounds({...base,y:base.y+(result.geometry.chatShiftY??0)});
  const x=Math.min(old.x,art.x),y=Math.min(old.y,art.y);
  result.bounds={x,y,width:Math.max(old.x+old.width,art.x+art.width)-x,height:Math.max(old.y+old.height,art.y+art.height)-y};
  for(const key of ['petX','panelX'])result.geometry[key]+=old.x-x;
@@ -563,12 +566,13 @@ function companionBounds(base){
 }
 function changeCompanionPanel(open, layout = 'compact') {
   if (typeof open !== 'boolean') throw new TypeError('Companion panel visibility must be a boolean');
-  if (!['compact', 'classic', 'profile'].includes(layout)) throw new TypeError('Unknown companion layout');
-  if (!petMode || (open === companionPanel && (!open || layout === panelLayout))) return getDesktopState();
+  if (!['compact', 'classic', 'profile','chat'].includes(layout)) throw new TypeError('Unknown companion layout');
+  const nextLayout = open && layout === 'chat' ? 'chat' : 'compact';
+  if (!petMode || (open === companionPanel && nextLayout === panelLayout)) return getDesktopState();
   if (open) { changePetEffectBounds(null);revealPet(); }
   stopMovement();
   const base = currentPetBounds();
-  panelLayout = 'compact';
+  panelLayout = nextLayout;
   const target = open ? companionBounds(base) : artworkWindowBounds(clampBounds(base, PET_SIZE));
   if (!open) panelGeometry = null;
   changingMode = true;
@@ -590,14 +594,14 @@ function changeCompanionPanel(open, layout = 'compact') {
 function changePetScale(scale,anchor=null){
  if(typeof scale!=='number'||!Number.isFinite(scale)||scale<.5||scale>3)throw new TypeError('拉姆大小须在 0.5 到 3 倍之间');
  if(petEffectBounds||dragging)throw new Error('请等当前动作结束后再调整大小');
- const base=petMode?currentPetBounds():petBounds,oldSize=PET_SIZE,open=companionPanel;
+ const base=petMode?currentPetBounds():petBounds,oldSize=PET_SIZE,open=companionPanel,layout=panelLayout;
  if(open)changeCompanionPanel(false);
  stopMovement();revealPet();applyPetMetrics(Math.round(scale*100)/100);
  if(base)petBounds=fitPetBounds(anchor?anchoredPetBounds(anchor,petScale,PET_SIZE):{x:base.x+(oldSize.width-PET_SIZE.width)/2,y:base.y+oldSize.height-PET_SIZE.height},screen.getDisplayMatching(base).workArea);
  if(petMode){
   const baseTarget=clampBounds(petBounds,PET_SIZE),target=artworkWindowBounds(baseTarget);changingMode=true;
   try{applyMinimum(target,true);mainWindow.setBounds({...target,...nativePosition(target)});mainWindow.webContents.setZoomFactor?.(petScale);const actual=mainWindow.getBounds();petOffset={x:baseTarget.x-actual.x,y:baseTarget.y-actual.y};if(petArtworkBounds)petArtworkAnchor={x:baseTarget.x,y:baseTarget.y};}finally{changingMode=false;}
-  if(open)changeCompanionPanel(true);
+  if(open)changeCompanionPanel(true,layout);
  }
  wanderAnchor=null;if(!petResizing)saveWindowState();publishState();if(!petResizing)scheduleWander();return petScale;
 }
@@ -856,11 +860,19 @@ function closeWindow() {
 }
 
 function showFromTray(home = false) {
+  showWindow(home ? 'room' : 'desktop');
+}
+
+function showWindow(view) {
+  if (quitting) return;
   if (!mainWindow || mainWindow.isDestroyed()) { createWindow(); return; }
   if (!rendererReady) { void startupRecovery?.show(); return; }
-  if(!home&&(roomFullscreen.isFullscreen()||roomFullscreen.isChanging())){void roomFullscreen.set(false).then(()=>showFromTray(home)).catch(error=>console.error(error.message));return;}
+  if (view === 'desktop' && (roomFullscreen.isFullscreen() || roomFullscreen.isChanging())) {
+    void roomFullscreen.set(false).then(() => showWindow(view)).catch(error => console.error(error.message));
+    return;
+  }
   revealPet();
-  changePetMode(hasPet && !home);
+  if (view !== 'current') changePetMode(hasPet && view === 'desktop');
   if (mainWindow.isMinimized()) mainWindow.restore();
   mainWindow.show();
   mainWindow.focus();
@@ -986,6 +998,12 @@ function registerIPC() {
   handle('saves:read',profile=>petStorage.read(profile));
   handle('saves:open-folder',kind=>shell.openPath(petStorage.folder(kind)));
   handle('saves:forget',petId=>petStorage.forget(petId));
+  handle('ram-chat:get-connection',ramChat.info);
+  handle('ram-chat:save-connection',ramChat.save);
+  handle('ram-chat:clear-connection',ramChat.clear);
+  handle('ram-chat:test-connection',ramChat.test);
+  handle('ram-chat:complete',ramChat.complete);
+  listen('ram-chat:cancel',ramChat.cancel);
   handle('desktop:set-pet-status',updateTrayStatus);
   handle('desktop:flush-save',()=>{mainWindow.webContents.session.flushStorageData();return true});
   handle('desktop:open-board',snapshot=>messageBoard.open(snapshot));
@@ -1133,6 +1151,7 @@ function createWindow() {
   });
   window.webContents.on('render-process-gone', () => { rendererReady=false; });
   window.webContents.on('did-start-navigation', (_event, _url, isInPlace, isMainFrame) => {
+    if(isMainFrame&&!isInPlace)ramChat.cancelAll();
     if (isMainFrame && !isInPlace) rendererReady=false;
   });
   window.webContents.on('will-navigate', (event, target) => {
@@ -1154,7 +1173,7 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', () => {
-    showFromTray();
+    showWindow(process.platform === 'win32' ? 'current' : 'desktop');
   });
   app.whenReady().then(() => {
     startupRecovery=createStartupRecovery({directory:stableUserDataPath,

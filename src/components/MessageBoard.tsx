@@ -95,7 +95,7 @@ export default function MessageBoard({pet,onChange,onClose,compact=false}:{pet:B
  const scale=width/770;
  return <div className="message-board-overlay" onMouseDown={event=>{if(event.target===event.currentTarget)onClose()}}>
   <section ref={dialog} tabIndex={-1} className="message-board-window" role="dialog" aria-modal="true" aria-label="小屋留言板">
-   <div className="message-board-mobile-bar"><span>小屋留言板 · 左右滑动查看</span><button onClick={onClose} aria-label="关闭留言板">×</button></div>
+   <div className="message-board-mobile-bar"><span>小屋留言板</span><button onClick={onClose} aria-label="关闭留言板">×</button></div>
    <div ref={scroll} className="message-board-scroll">
     <div className="message-board-stage" style={{width,height:531*scale}}>
      <div className="message-board-original" style={{transform:`scale(${scale})`}}>
@@ -120,7 +120,6 @@ export default function MessageBoard({pet,onChange,onClose,compact=false}:{pet:B
      </div>
     </div>
    </div>
-   <p className="message-board-save-note">本地自动保存 · 点击留言正文可编辑，待办完成后可以勾选。</p>
    {error&&!compose&&!removing&&<p className="board-inline-error" role="alert">{error}</p>}
    {compose&&<div className="board-compose-overlay"><form className="board-compose" onSubmit={event=>{event.preventDefault();save()}} aria-label={compose.kind==='reply'?'回复留言':compose.kind==='edit'?'编辑留言':'写留言'}>
     <img className="board-compose-art" src="./assets/original/message-board/compose.png" alt="" draggable={false}/>

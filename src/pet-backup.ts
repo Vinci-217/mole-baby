@@ -2,6 +2,7 @@ import {MAX_SAVE_LENGTH,normalizeSavedPet,legacyUnlockedGrowth,earnedGrowth} fro
 import type {GameState} from './game'
 import {memoryKey,parseMemory} from './companion-memory'
 import type {CompanionMemory} from './companion-memory'
+import {chatBackup,chatKey,parseChat} from './ram-chat-memory'
 
 export const PET_SAVE_KEY='ramu-house-save-v1'
 export const MAX_BACKUP_BYTES=MAX_SAVE_LENGTH
@@ -11,10 +12,12 @@ export class InvalidPetBackup extends Error {
 export type BackupStorage=Pick<Storage,'getItem'|'setItem'|'removeItem'>
 export interface RestoredPetBackup {pet:GameState;memory:CompanionMemory}
 const LOCAL_DATA_KEYS=['ramu-house-preferences-v2','ramu-room-media-v1'];
-const allowedLocalKey=(key:string,pet:GameState)=>LOCAL_DATA_KEYS.includes(key)||key===`ramu-presence-v1:${pet.createdAt}`;
+const allowedLocalKey=(key:string,pet:GameState)=>LOCAL_DATA_KEYS.includes(key)||key===`ramu-presence-v1:${pet.createdAt}`||key===chatKey(pet.createdAt);
 export function petBackupText(pet:GameState,memory:CompanionMemory,storage:Pick<Storage,'getItem'>):string{
  const localData:Record<string,string>={};
  for(const key of [...LOCAL_DATA_KEYS,`ramu-presence-v1:${pet.createdAt}`]){const value=storage.getItem(key);if(value!==null)localData[key]=value}
+ const dialogueKey=chatKey(pet.createdAt),dialogue=chatBackup(storage.getItem(dialogueKey),pet.createdAt);
+ if(dialogue)localData[dialogueKey]=dialogue;
  return JSON.stringify({...pet,companionMemory:memory,localData},null,2);
 }
 
@@ -47,7 +50,14 @@ export function restorePetBackup(text:string,storage:BackupStorage,now=Date.now(
  try{
   if(localData&&typeof localData==='object'&&!Array.isArray(localData))for(const [entry,value] of Object.entries(localData)){
    if(!allowedLocalKey(entry,pet)||typeof value!=='string')continue;
-   staged.set(entry,storage.getItem(entry));storage.setItem(entry,value);
+   const previous=storage.getItem(entry);
+   let incoming=value;
+   if(entry===chatKey(pet.createdAt)){
+    const record=chatBackup(value,pet.createdAt);
+    if(!record)continue;
+    incoming=JSON.stringify({...parseChat(record,pet.createdAt),lines:parseChat(previous,pet.createdAt).lines});
+   }
+   staged.set(entry,previous);storage.setItem(entry,incoming);
   }
   storage.setItem(key,encodedMemory);staged.set(key,previousMemory);
   storage.setItem(PET_SAVE_KEY,encodedPet)

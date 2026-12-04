@@ -322,6 +322,20 @@ export function closePetSession(state: GameState, now = Date.now()): GameState {
   return {...tick(current,now,'minigame'),closedAt:Math.max(now,state.lastTick)};
 }
 
+const PLAY_NEED_COST = 1;
+
+function settlePlay(current: GameState, happiness: number, message: string): CareResult {
+  const { stats } = current;
+  if (stats.energy < PLAY_NEED_COST) return { state: current, ok: false, message: '精力不到 1 点啦，等我眯一会儿再玩哦！' };
+  if (stats.hunger < PLAY_NEED_COST) return { state: current, ok: false, message: '饱食不到 1 点啦，陪我吃点东西再玩吧！' };
+  return {
+    state: { ...current, stats: { ...stats, happiness: clamp(stats.happiness + happiness),
+      energy: stats.energy - PLAY_NEED_COST, hunger: stats.hunger - PLAY_NEED_COST } },
+    message,
+    ok: true,
+  };
+}
+
 export function care(state: GameState, action: Action, foodId?: string, now = Date.now()): CareResult {
   const current = tick(state, now);
   if (action === 'sleep') {
@@ -346,7 +360,7 @@ export function care(state: GameState, action: Action, foodId?: string, now = Da
     if (getStage(current.growth) < item.minStage) return { state: current, message: `等我长到${STAGES[item.minStage].name}就能用${item.name}啦！先帮我收在背包里吧。`, ok: false };
     if(item.category==='toy'){
       if(current.activity||current.outing)return {state:current,ok:false,message:'等我忙完这件事，再来找你一起玩呀！'};
-      return {state:current,ok:true,message:`来玩${item.name}吧！`};
+      return settlePlay(current, item.happiness, `和你一起玩${item.name}，真开心呀！`);
     }
     if (!(current.inventory[item.id] > 0)) return { state: current, message: `${item.name}用完啦，去商店用摩尔豆补充一些吧。`, ok: false };
     if (item.changesColor) {
@@ -363,8 +377,8 @@ export function care(state: GameState, action: Action, foodId?: string, now = Da
       stats[key] = clamp(stats[key] + (item[key] ?? 0));
     }
     return {
-      state: { ...current, stats,...(restorative?{sleeping:false,sleepUntil:0,awakeUntil:now+WAKE_GRACE_MS}:{}), inventory: item.reusable ? current.inventory : { ...current.inventory, [item.id]: current.inventory[item.id] - 1 } },
-      message: item.id==='ram-bath' ? 'bibo~ 泡了个澡，现在香喷喷啦！' : item.category === 'clean' ? `${item.name}的泡泡香香的，洗干净啦！`
+      state: { ...current, stats,...(restorative?{sleeping:false,sleepUntil:0,awakeUntil:now+WAKE_GRACE_MS}:{}), inventory: { ...current.inventory, [item.id]: current.inventory[item.id] - 1 } },
+      message: item.category === 'clean' ? `${item.name}的泡泡香香的，洗干净啦！`
         : item.category === 'drink' ? `咕嘟咕嘟，${item.name}真解渴！`
           : item.category === 'medicine' ? '喝过药水，身体舒服多啦。谢谢你照顾我！' : `啊呜！${item.name}真好吃，谢谢你。`,
       ok: true,
@@ -375,11 +389,7 @@ export function care(state: GameState, action: Action, foodId?: string, now = Da
     stats.happiness = clamp(stats.happiness + 6);
     return { state: { ...current, stats }, message: 'bibobibo～最喜欢你摸摸我啦！', ok: true };
   }
-  if (stats.energy < 12) return { state: current, message: `我的精力只剩 ${Math.floor(stats.energy*10)/10} 点啦。玩球要 12 点，等我眯一会儿再玩哦！`, ok: false };
-  stats.happiness = clamp(stats.happiness + 16);
-  stats.energy = clamp(stats.energy - 12);
-  stats.hunger = clamp(stats.hunger - 5);
-  return { state: { ...current, stats }, message: '小球来啦，和你一起玩一会儿真开心。', ok: true };
+  return settlePlay(current, 16, '小球来啦，和你一起玩一会儿真开心。');
 }
 
 export function buyItems(state: GameState, quantities: Readonly<Record<string, number>>, source: 'shop' | 'handbook' = 'shop'): CareResult {
@@ -504,14 +514,14 @@ export function normalizeSavedPet(value:unknown, now = Date.now(), manualStageSe
     if (!isNumberIn(hunger, 0, 100) || !isNumberIn(thirst, 0, 100) || !isNumberIn(health, 0, 100) || !isNumberIn(happiness, 0, 100) || !isNumberIn(cleanliness, 0, 100) || !isNumberIn(energy, 0, 100)) return null;
     const inventory: Record<string, number> = {};
     for (const [id, count] of Object.entries(value.inventory)) {
+      // The wooden tub was only available in a preview.
+      if (id === 'ram-bath') continue;
       const item = getItem(id);
       if (!item || !isIntegerIn(count, 0, MAX_INVENTORY) || Object.hasOwn(inventory, item.id)) return null;
       inventory[item.id] = count;
     }
     if(Object.keys(inventory).filter(id=>customPotionColor(id)).length>MAX_CUSTOM_POTION_COLORS)return null;
     for (const item of ITEMS) inventory[item.id] ??= 0;
-    const savedRoom=value.room as {owned?:unknown}|undefined;
-    if(Array.isArray(savedRoom?.owned)&&savedRoom.owned.includes('ram-bath'))inventory['ram-bath']=1;
     const importedOuting=value.growth>=STAGES[1].threshold?normalizeOuting(value.outing,now,value.createdAt):undefined;
     const education=normalizeEducation(value.education,now),room=normalizeRoom(value.room),reading=normalizeReadingProgress(value.reading);
     const checkIn=normalizeCheckIn(value.checkIn,now),gameRewards=normalizeGameRewards(value.gameRewards,localDay(now));
