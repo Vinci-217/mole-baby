@@ -11,8 +11,11 @@ export function playToolSource(action:string,itemId?:string):string|undefined{
  const clip=isOfficialAction(action)?officialClip(action.replace(/^(official-|ambient-)/,'')):undefined;
  const source=clip?.kind==='care'?clip.path.split('/').at(-1)!.replace(/\.swf$/,''):action.startsWith('uploaded-')?action.slice(9):undefined;
  if(source&&sources.has(source))return source;
- if(itemId&&getItem(itemId)?.category==='toy'&&['use','play','feed'].includes(action)){
-  const id=getItem(itemId)!.sourceId;return sources.has(id)?id:undefined;
+ if(itemId&&['use','play','feed'].includes(action)){
+  const item=getItem(itemId);
+  if(!item?.reusable)return;
+  const id=item.animationIds?.includes(itemId)?itemId:item.sourceId;
+  return sources.has(id)?id:undefined;
  }
 }
 export function playToolClip(form:RamForm,action:string,itemId?:string){

@@ -14,6 +14,7 @@ export interface PetItem {
   sourceId: string;
   name: string;
   category: ItemCategory;
+  careCategory?: 'food' | 'clean';
   image: string;
   emoji: string;
   price: number;
@@ -29,6 +30,7 @@ export interface PetItem {
   description: string;
   changesColor?: PetColor;
   reusable?:boolean;
+  shopAvailable?:false;
   animationIds?:string[];
 }
 
@@ -71,10 +73,13 @@ const toyDefinitions=[['180004','运动足球',15],['180011','逗逗拉姆·一'
 for(const [id,name,happiness] of toyDefinitions){
  const sourceId=id==='drawing-kit'?'tuya1':id,frame=toyFrames[`junior-${sourceId}` as keyof typeof toyFrames];
  const image=['180004','180023'].includes(id)?`./assets/original/items/${id}.png`:frame?`./assets/original/uploaded-actions/${frame.assetKey}/poster.png`:'./assets/original/ui/icon-happy.png';
- ITEMS.push({id,sourceId,name,category:'toy',image,emoji:'⚽',price:0,originalPrice:id==='180004'?800:id==='180023'?1200:0,localPrice:true,hunger:0,thirst:0,cleanliness:0,happiness,health:0,minStage:1,reusable:true,animationIds:id==='drawing-kit'?['tuya1','tuya2','tuya3','tuya4']:[sourceId],description:`玩完心情 +${happiness}，饱食、精力各消耗 1 点。`});
+ const originalPrice=id==='180004'?800:id==='180023'?1200:0;
+ const price=id==='180023'?120:80;
+ const shopAvailable=id==='180004'||id==='180023';
+ ITEMS.push({id,sourceId,name,category:'toy',image,emoji:'⚽',price,originalPrice,localPrice:true,hunger:0,thirst:0,cleanliness:0,happiness,health:0,minStage:1,reusable:true,shopAvailable:shopAvailable?undefined:false,animationIds:id==='drawing-kit'?['tuya1','tuya2','tuya3','tuya4']:[sourceId],description:`玩完心情 +${happiness}，饱食、精力各消耗 1 点。`});
 }
-ITEMS.push({id:'180026',sourceId:'180026',name:'乐刷刷',category:'clean',image:'./assets/original/items/180026.png',emoji:'🛁',price:30,originalPrice:0,localPrice:true,hunger:0,thirst:0,cleanliness:40,happiness:0,health:0,minStage:1,description:'清洁+40，播放对应原版刷洗动作；价格与清洁效果为桌宠适配。'},
- {id:'180097',sourceId:'180097',name:'比巴卜泡泡糖',category:'food',image:'./assets/original/items/180097.png',emoji:'🍬',price:50,originalPrice:50,localPrice:false,hunger:0,thirst:0,cleanliness:0,happiness:80,health:0,minStage:1,description:'心情+80，播放原版泡泡糖动作。'},
+ITEMS.push({id:'180026',sourceId:'180026',name:'乐刷刷',category:'toy',careCategory:'clean',image:'./assets/original/items/180026.png',emoji:'🛁',price:30,originalPrice:0,localPrice:true,hunger:0,thirst:0,cleanliness:40,happiness:0,health:0,minStage:1,description:'清洁+40，播放对应原版刷洗动作；价格与清洁效果为桌宠适配。'},
+ {id:'180097',sourceId:'180097',name:'比巴卜泡泡糖',category:'toy',careCategory:'food',image:'./assets/original/items/180097.png',emoji:'🍬',price:50,originalPrice:50,localPrice:false,hunger:0,thirst:0,cleanliness:0,happiness:80,health:0,minStage:1,description:'心情+80，播放原版泡泡糖动作。'},
  {id:'180098',sourceId:'180098',name:'熊博士口嚼糖',category:'food',image:'./assets/original/ui/icon-food.png',emoji:'🍬',price:40,originalPrice:50,localPrice:true,hunger:0,thirst:0,cleanliness:0,happiness:80,health:0,minStage:1,description:'心情+80。'},
  {id:'180115',sourceId:'180115',name:'健达奇趣蛋',category:'food',image:'./assets/original/ui/icon-food.png',emoji:'🍫',price:100,originalPrice:100,localPrice:false,hunger:40,thirst:0,cleanliness:0,happiness:60,health:0,minStage:0,description:'饱食+40，心情+60。'});
 // Keep the original ID/icon/animation and stock in existing players' backpacks.
@@ -90,7 +95,8 @@ export const COLOR_POTIONS = ([['red','红色'],['yellow','黄色'],['blue','蓝
   description:`变为${name}，保留阶段、物品和回忆。`,
 }));
 ITEMS.push(...COLOR_POTIONS);
-for(const item of ITEMS){item.price=carePrice(item);item.localPrice=item.originalPrice===0||item.price!==item.originalPrice;}
+for(const item of ITEMS){if(!item.reusable)item.price=carePrice(item);item.localPrice=item.originalPrice===0||item.price!==item.originalPrice;}
+export const SHOP_ITEMS=ITEMS.filter(item=>item.shopAvailable!==false);
 
 /** Accept a source numeric ID at API boundaries, return the stable save ID. */
 export function getItem(id: string | undefined): PetItem | undefined {

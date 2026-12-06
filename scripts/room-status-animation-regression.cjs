@@ -47,6 +47,7 @@ async function meal(browser, mobile = false) {
   try {
     await seed(page);
     await page.getByRole('button',{name:'打开背包',exact:true}).click();
+    await page.getByRole('tab',{name:'玩具',exact:true}).click();
     await page.locator('[data-item-id="180097"]').click();
     const gum = '[data-uploaded-id="180097"][data-loaded="true"]';
     const inRoom = room(page).locator(gum), inPortrait = portrait(page).locator(gum);

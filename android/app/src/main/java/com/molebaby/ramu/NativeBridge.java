@@ -40,6 +40,7 @@ public final class NativeBridge {
             case"endRoomResize":return true;
             case"minimize":case"close":case"hideToTray":host.background();return true;
             case"openManorSite":host.openUrl("https://www.61.com/");return true;
+            case"openDeepSeekApiKeys":host.openUrl("https://platform.deepseek.com/api_keys");return true;
             case"setMusicState":host.music(a);return true;
             case"notify":if(!host.activityVisible)Notifications.reminder(host.context,876,a.optString("title","拉姆"),a.optString("body"),Json.parse(host.store.prefs.getString("ramu-house-preferences-v2","{}")).optBoolean("reminderSound",true));return true;
             case"permissions":return host.permissions();

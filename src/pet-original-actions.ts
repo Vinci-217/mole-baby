@@ -1,4 +1,4 @@
-import {getItem} from './catalog';
+import {getItem,type PetItem} from './catalog';
 import actionIcons from '../public/assets/original/official/action-icons/index.json';
 import {getStage,type GameState} from './game';
 import {footballSpec,ramForm,type RamForm} from './original-actions';
@@ -65,7 +65,7 @@ export function originalItemClip(id:string|undefined,form:RamForm,variant=0):Off
 }
 const naturalNames:Record<string,string>={'0':'打个瞌睡','1':'眨眨眼','4':'吃口点心','5':'惊讶一下','7':'坐着歇歇','2':'做做作业','3':'敲敲节拍','6':'扫扫地','8':'发会儿呆','9':'颠颠足球','10':'摆摆图板','11':'看看显微镜','12':'拿起放大镜','13':'练习写字','14':'读读小书','15':'听课','16':'做几道题','17':'擦擦桌子','18':'想想心事','19':'量一量','20':'练习朗读'};
 const magicNames:Record<string,string>={mofaxingxing:'魔法星星',mofaxianzhiqiu:'魔法先知球',bibobibo:'bibo变变变',baibiansuixin:'百变随心',xingchenshouhu:'星辰守护',shikongganying:'时空感应',yishouzhetian:'一手遮天'};
-export interface OriginalChoice {id:string;name:string;clip:OfficialClip;image?:string;happiness?:number}
+export interface OriginalChoice {id:string;name:string;clip:OfficialClip;image?:string}
 /** Stage variants are one behaviour; classroom UI, certificates and icons are excluded. */
 export function naturalOriginalActions(form:RamForm):OriginalChoice[]{
  const seen=new Set<string>();
@@ -91,11 +91,10 @@ export function originalMagicActions(form:RamForm):OriginalChoice[]{
  const grouped=new Map<string,OfficialClip[]>();for(const clip of OFFICIAL_CLIPS.filter(clip=>clip.kind==='magic')){const key=sourceNumber(clip);if(magicNames[key])grouped.set(key,[...(grouped.get(key)??[]),clip]);}
  return [...grouped].flatMap(([key,clips])=>{const clip=clips.find(clip=>supportsOfficial(clip,form))??clips.find(clip=>playbackForm(clip,form));return clip?[{id:clip.id,name:magicNames[key],clip,image:originalActionIcon(clip)}]:[];});
 }
-const tools=PLAY_TOOLS;
-export function originalPlayTools(form:RamForm):OriginalChoice[]{
- return tools.flatMap(([source,name])=>{
+export function originalPlayTools(form:RamForm):(OriginalChoice & {sourceId:string;item:PetItem})[]{
+ return PLAY_TOOLS.flatMap(([source,name])=>{
   const clip=playToolClip(form,'uploaded-'+source),item=getItem(source);
-  return clip?[{id:clip.id,name,clip,image:item?.image,happiness:item?.category==='toy'?item.happiness:undefined}]:[];
+  return clip&&item?[{id:clip.id,name,clip,sourceId:source,item}]:[];
  });
 }
 export function originalSpecialActions(form:RamForm):OriginalChoice[]{
@@ -200,7 +199,7 @@ export function autonomousActionLine(action:string,pet?:GameState,sequence=0):st
  }
  const clip=/^(official-|ambient-)[a-f0-9]{16}$/.test(action)?originalActionClip(action):undefined;
  if(clip){
-  const number=sourceNumber(clip),tool=tools.find(([id])=>id===number);
+  const number=sourceNumber(clip),tool=PLAY_TOOLS.find(([id])=>id===number);
   if(tool)return number.startsWith('tuya')?pick(['这幅小涂鸦给你看。猜猜我接下来要涂什么色？','一笔、两笔，小涂鸦就有模样啦！']):pick([`${tool[1]}到我手边啦。看我这一下！`,`轮到我的${tool[1]}上场了，bibo！`]);
   if(clip.kind==='school'&&naturalLines[number]){
    if(number==='14'||number==='13')return studyActionLine(number==='14'?'read':'write',pet,sequence);

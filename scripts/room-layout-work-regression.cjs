@@ -238,6 +238,7 @@ async function roomWalking(browser) {
     await walkTo(.19);
     await openBackpack();
     const beforeCare=await position();
+    await backpack.getByRole('tab',{name:'玩具',exact:true}).click();
     await backpack.locator('[data-item-id="180097"]').click();
     await expect(backpack).toHaveCount(0);
     assert.equal((await saved(page)).inventory['180097'],1);

@@ -65,7 +65,7 @@
 @container(max-width:600px){.bookshop-heading h3{font-size:18px}.bookshop-heading>span{font-size:13px;padding:4px 8px}.bookshop-shelf{gap:9px;padding:4px 3px 8px}.bookshop-cover{min-height:56px;padding:5px 4px 5px 10px;gap:2px}.bookshop-cover>img{height:30px;width:27px}.bookshop-cover>span:last-child{font-size:13px}.open-shop-book{padding:7px;border-radius:12px;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr)}.open-shop-book:before{left:calc(60% - 4px);top:7px;bottom:7px}.book-left-page,.book-right-page{padding:11px 9px 8px}.book-products{gap:4px}.book-product{min-height:88px}.book-product>img{height:39px}.book-product>b{font-size:12px}.book-product>span{font-size:12px}.book-item-portrait{height:102px;width:102px}.book-item-portrait>img{height:84px;width:78px}.book-item-detail>h4{font-size:20px}.book-item-effects,.book-item-owned{font-size:13px}.book-buy{padding:6px 8px}.book-buy>b{font-size:13px}.book-buy>span{font-size:17px}}
 @container(max-width:430px){.bookshop-heading img{height:27px;width:27px}.bookshop-heading h3{font-size:17px}.bookshop-heading>span{font-size:12px}.bookshop-shelf{gap:8px}.bookshop-cover{flex-direction:column;gap:1px}.bookshop-cover>span:last-child{font-size:12px;max-width:none;line-height:17px}.bookshop-cover>img{height:27px;width:28px}}
 @media(prefers-reduced-motion:reduce){.open-shop-book{animation:none}.bookshop-cover,.book-product{transition:none}}
-.shop-book>.bookshop-shelf{display:flex;overflow-x:auto;justify-content:flex-start;gap:8px;padding-bottom:8px}.shop-book>.bookshop-shelf>.bookshop-cover{flex:0 0 108px;min-width:100px}.shop-book>.bookshop-shelf{scrollbar-width:thin}
+.shop-book>.bookshop-shelf{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;padding-bottom:8px}
 
 /* Keep thumbnail sizing independent of container-query support and orientation. */
 @media(max-width:600px),(max-height:500px) and (pointer:coarse){
@@ -78,7 +78,6 @@
  .book-buy{min-height:44px}
 }
 @media(max-width:600px){
- .shop-book>.bookshop-shelf>.bookshop-cover{flex-basis:92px;min-width:92px}
  .open-shop-book{grid-template-columns:minmax(0,1fr);padding:7px;border-radius:12px}
  .open-shop-book:before{display:none}
  .book-left-page,.book-right-page{padding:10px 9px 8px}

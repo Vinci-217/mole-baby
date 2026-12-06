@@ -16,7 +16,7 @@ export function careItemId(action:string,itemId?:string):string|undefined{
  const requested=source?.kind==='care'?source.path.split('/').at(-1)!.replace(/\.swf$/,''):motion?.itemId??(action.startsWith('original-use-')?action.slice(13):defaults[action]);
  if(!requested)return;
  const id=itemId??requested,item=getItem(id);
- return item&&item.category!=='toy'&&!item.changesColor?id:undefined;
+ return item&&!item.reusable&&!item.changesColor?id:undefined;
 }
 export function originalCareClip(form:RamForm,action:string,itemId?:string,variant=0){
  const id=careItemId(action,itemId),item=getItem(id);if(!item)return;

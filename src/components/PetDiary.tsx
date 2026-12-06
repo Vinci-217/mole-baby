@@ -1,8 +1,9 @@
 import {getDiary,type CompanionMemory} from '../companion-memory';
+import {chatDiaryMoments,readChatJournal} from '../ram-chat-memory';
 import './PetDiary.css';
 
 export default function PetDiary({memory}:{memory:CompanionMemory}){
- const days=getDiary(memory).slice().reverse();
+ const days=getDiary(memory,chatDiaryMoments(readChatJournal(Number(memory.petId)))).slice().reverse();
  const timers=memory.events.filter(e=>e.kind==='focus-timer'||e.kind==='reminder').slice().reverse();
  return <div className="diary-sections">
   <section className="pet-diary" aria-label="照料回忆"><details open>

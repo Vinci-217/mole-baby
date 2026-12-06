@@ -69,22 +69,22 @@ function nearbyWanderTarget(bounds,area,anchor=bounds,random=Math.random,scale=1
 
 module.exports = { scaledPetMetrics, PET_SIZE, PET_PADDING, fitPetBounds, cornerSide, cornerBounds, edgeOffset, canAnimateDesktop, nearbyWanderTarget };
 
-/** Keep the saved anchor while making room for a reply above and an input below. */
+let chatLayout;
+module.exports.chatLayoutReady = import('./desktop-chat-layout.mjs').then(layout => { chatLayout = layout; });
+
+/** Expand the transparent host around the controls and the unchanged pet. */
 function chatPanelBounds(base, area, scale) {
   const {size}=scaledPetMetrics(scale);
-  const margin=4;
-  const width=Math.min(Math.round(220*scale),area.width-2*margin);
-  const x=Math.round(Math.max(area.x+margin,Math.min(base.x+(size.width-width)/2,area.x+area.width-width-margin)));
-  // The row starts at 244 and is 32 CSS pixels high, under the toolbar at 239.
-  const below=Math.round(276*scale);
-  const displayY=Math.min(Math.max(base.y,area.y+margin),area.y+area.height-margin-below);
-  const y=Math.max(area.y+margin,displayY-Math.round(34*scale));
-  const bottom=displayY+below;
-  const hostX=Math.min(base.x,x),hostY=Math.min(displayY,y);
+  const boxes=chatLayout.desktopChatLayout({...base,...size},area,scale);
+  const {input,reply}=boxes;
+  const x=Math.floor(Math.min(base.x,input.x,reply.x));
+  const y=Math.floor(Math.min(base.y,input.y,reply.y));
+  const right=Math.ceil(Math.max(base.x+size.width,input.x+input.width,reply.x+reply.width));
+  const bottom=Math.ceil(Math.max(base.y+size.height,input.y+input.height,reply.y+reply.height));
   return {
-    bounds:{x:hostX,y:hostY,width:Math.max(base.x+size.width,x+width)-hostX,height:bottom-hostY},
+    bounds:{x,y,width:right-x,height:bottom-y},
     panelSide:'right',
-    geometry:{petX:base.x-hostX,petY:base.y-hostY,chatShiftY:displayY-base.y,panelX:x-hostX,panelY:y-hostY,panelWidth:width,panelHeight:bottom-y,scale:1},
+    geometry:{petX:base.x-x,petY:base.y-y,...chatLayout.chatPanelGeometry(boxes,{x,y}),scale:1},
   };
 }
 

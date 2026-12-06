@@ -354,23 +354,27 @@ export function care(state: GameState, action: Action, foodId?: string, now = Da
     const item = getItem(foodId);
     if (!item) return { state: current, message: action === 'wash' ? '从背包帮我挑一样清洁用品吧！用完了，还能去商店补一点哦。' : '打开背包，给我挑一样用品吧！', ok: false };
     // Old clients used feed/juice before the drink action existed.
-    const rightCategory = action === 'use' || (action === 'feed' && (item.category === 'food' || item.id === 'juice'))
-      || (action === 'drink' && item.category === 'drink') || (action === 'wash' && item.category === 'clean');
+    const category=item.careCategory??item.category;
+    const rightCategory = action === 'use' || (action === 'feed' && (category === 'food' || item.id === 'juice'))
+      || (action === 'drink' && category === 'drink') || (action === 'wash' && category === 'clean');
     if (!rightCategory) return { state: current, message: '这个要去背包里对应的照料分类用哦。', ok: false };
     if (getStage(current.growth) < item.minStage) return { state: current, message: `等我长到${STAGES[item.minStage].name}就能用${item.name}啦！先帮我收在背包里吧。`, ok: false };
-    if(item.category==='toy'){
+    if (!(current.inventory[item.id] > 0)) {
+      const message=item.shopAvailable===false?`背包里还没有${item.name}。`:item.reusable?`先到小屋商店买下${item.name}，就能一起玩啦！`:`${item.name}用完啦，去商店用摩尔豆补充一些吧。`;
+      return {state:current,message,ok:false};
+    }
+    if(item.reusable){
       if(current.activity||current.outing)return {state:current,ok:false,message:'等我忙完这件事，再来找你一起玩呀！'};
       return settlePlay(current, item.happiness, `和你一起玩${item.name}，真开心呀！`);
     }
-    if (!(current.inventory[item.id] > 0)) return { state: current, message: `${item.name}用完啦，去商店用摩尔豆补充一些吧。`, ok: false };
     if (item.changesColor) {
       if (current.color === item.changesColor) return {state:current,ok:false,message:'已经是这个颜色啦，药水先收好。'};
       return {state:{...current,color:item.changesColor,inventory:{...current.inventory,[item.id]:current.inventory[item.id]-1}},ok:true,message:`咕嘟～换成${petColorName(item.changesColor)}啦，还是陪着你的我。`};
     }
     if (!STATUS_FIELDS.some(([key]) => (item[key]??0) > 0 && stats[key] < 100)) {
-      const message = item.category === 'food' ? '肚子饱饱的，留着等会儿再吃吧。'
-        : item.category === 'drink' ? '已经喝饱啦，饮品先留在背包里。'
-          : item.category === 'clean' ? '已经洗得香喷喷啦，清洁用品先收好。' : '身体很健康，药水先留着吧。';
+      const message = item.id==='180097'?'现在心情已经很好啦，泡泡糖先留着吧。':category === 'food' ? '肚子饱饱的，留着等会儿再吃吧。'
+        : category === 'drink' ? '已经喝饱啦，饮品先留在背包里。'
+          : category === 'clean' ? '已经洗得香喷喷啦，清洁用品先收好。' : '身体很健康，药水先留着吧。';
       return { state: current, message, ok: false };
     }
     for (const [key] of STATUS_FIELDS) {
@@ -378,9 +382,9 @@ export function care(state: GameState, action: Action, foodId?: string, now = Da
     }
     return {
       state: { ...current, stats,...(restorative?{sleeping:false,sleepUntil:0,awakeUntil:now+WAKE_GRACE_MS}:{}), inventory: { ...current.inventory, [item.id]: current.inventory[item.id] - 1 } },
-      message: item.category === 'clean' ? `${item.name}的泡泡香香的，洗干净啦！`
-        : item.category === 'drink' ? `咕嘟咕嘟，${item.name}真解渴！`
-          : item.category === 'medicine' ? '喝过药水，身体舒服多啦。谢谢你照顾我！' : `啊呜！${item.name}真好吃，谢谢你。`,
+      message: category === 'clean' ? `${item.name}的泡泡香香的，洗干净啦！`
+        : category === 'drink' ? `咕嘟咕嘟，${item.name}真解渴！`
+          : category === 'medicine' ? '喝过药水，身体舒服多啦。谢谢你照顾我！' : `啊呜！${item.name}真好吃，谢谢你。`,
       ok: true,
     };
   }
@@ -402,12 +406,9 @@ export function buyItems(state: GameState, quantities: Readonly<Record<string, n
     const item = getItem(id);
     if (!item) return { state, message: '我在商店里还没找到这件用品呢。', ok: false };
     if (customPotionColor(item.id)) return { state, message: '这种药水要我们去拉姆换色游戏里自己调哦！', ok: false };
-    if (item.category === 'toy') {
-      if (source !== 'handbook' || (item.id !== '180004' && item.id !== '180023')) {
-        return { state, message: '去「一起玩耍」就能免费玩这个玩具啦！', ok: false };
-      }
-      if (inventory[item.id]) return { state, message: `${item.name}已经在背包里啦。`, ok: false };
-    }
+    if (item.shopAvailable===false)
+      return {state,message:source==='handbook'?'这件玩具无法通过手册购买。':'这件玩具没有在商店出售。',ok:false};
+    if (item.reusable&&inventory[item.id]) return {state,message:`${item.name}已经在背包里啦。`,ok:false};
     if (!Number.isSafeInteger(quantity) || quantity < 1) return { state, message: '我没数清想买几份，再选一次吧！', ok: false };
     const count = (inventory[item.id] ?? 0) + quantity;
     if (count > MAX_INVENTORY || (item.reusable && count > 1)) {

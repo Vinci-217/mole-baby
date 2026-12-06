@@ -65,8 +65,7 @@
 }
 .ram-chat-line.is-player p { background:var(--chat-leaf); border-radius:11px 4px 11px 11px; }
 .ram-chat-empty { margin:10px 2px; color:#655140; }
-.ram-chat-prompts,.ram-chat-proposal,.ram-chat-offer { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
-.ram-chat-proposal p { margin:0; align-self:center; flex:1 0 100%; overflow-wrap:anywhere; }
+.ram-chat-prompts,.ram-chat-offer { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
 .ram-chat-send { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; }
 .ram-chat-send input {
   min-width:0;
@@ -78,7 +77,7 @@
   color:var(--chat-ink);
   font:inherit;
 }
-.ram-chat-send button,.ram-chat-offer button:first-child,.ram-chat-proposal button:first-of-type {
+.ram-chat-send button,.ram-chat-offer button:first-child,.ram-chat-note-actions button[aria-pressed=true] {
   background:var(--chat-leaf);
   border-color:#aab98f;
 }
@@ -88,7 +87,7 @@
 .ram-chat-memories ul { list-style:none; padding:0; margin:6px 0 0; }
 .ram-chat-memories li { display:flex; gap:6px; align-items:center; justify-content:space-between; margin:3px 0; }
 .ram-chat-memories li span { min-width:0; overflow-wrap:anywhere; }
-.ram-chat-memories li button { flex-shrink:0; }
+.ram-chat-note-actions { display:flex; gap:4px; flex:none; }
 .ram-chat-connect{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .ram-chat-connect p{margin:0}
 .ram-chat-desktop-setting { justify-content:space-between; font-size:13px; }
@@ -101,7 +100,7 @@
   position:absolute;
   inset:auto 0 0;
   min-height:32px;
-  grid-template-columns:minmax(0,1fr) auto;
+  grid-template-columns:minmax(0,1fr) auto auto;
   align-items:center;
   gap:4px;
   padding:2px;
@@ -112,16 +111,22 @@
 }
 .ram-chat-desktop .ram-chat-send input { min-height:26px; padding:3px 6px; border:0; }
 .ram-chat-desktop .ram-chat-send:focus-within { border-color:#94a969; }
-.ram-chat-desktop .ram-chat-send input:focus-visible { outline-offset:-2px; }
+.ram-chat-desktop .ram-chat-send :is(input,button):focus-visible { outline-offset:-2px; }
 .ram-chat-desktop button:not(.settings-slide-switch) { min-height:27px; padding:2px 8px; white-space:nowrap; }
 .ram-chat-desktop .ram-chat-send button { display:grid; place-items:center; min-height:24px; width:24px; padding:0; border-radius:6px; }
+.ram-chat-desktop .ram-chat-send button[type="submit"] { background:var(--chat-leaf); border-color:#aab98f; }
+.ram-chat-desktop .ram-chat-send button[type="submit"]:hover:not(:disabled) { background:#cdddaf; }
+.ram-chat-desktop .ram-chat-send .ram-chat-close { background:transparent; border-color:transparent; }
+.ram-chat-desktop .ram-chat-send .ram-chat-close:hover { background:#f4ead6; }
 .desktop-chat-bubble {
   position:absolute;
-  inset:auto 0 calc(100% - var(--chat-bubble-bottom,97px));
+  left:var(--chat-bubble-x,0px);
+  bottom:calc(100% - var(--chat-bubble-bottom,0px));
+  width:var(--chat-bubble-width,100%);
   display:flex;
   flex-direction:column;
   gap:4px;
-  max-height:var(--chat-bubble-bottom,97px);
+  max-height:var(--chat-bubble-height,97px);
   padding:6px 8px;
   border:1px solid #b6ad98;
   border-radius:11px;
@@ -144,9 +149,21 @@
   background:#fffef8;
   pointer-events:none;
 }
+.desktop-chat-overlay[data-reply-side] .desktop-chat-bubble::after {
+  top:50%;
+  bottom:auto;
+}
+.desktop-chat-overlay[data-reply-side="left"] .desktop-chat-bubble::after {
+  left:auto;
+  right:-5px;
+  transform:translateY(-50%) rotate(-45deg);
+}
+.desktop-chat-overlay[data-reply-side="right"] .desktop-chat-bubble::after {
+  left:-5px;
+  transform:translateY(-50%) rotate(135deg);
+}
 .desktop-chat-bubble>p { margin:0; overflow:auto; overflow-wrap:anywhere; line-height:1.5; scrollbar-width:thin; }
 .desktop-chat-bubble>div { flex:none; justify-content:center; }
-.desktop-chat-bubble .ram-chat-proposal p{margin:0;line-height:1.35}
 @media(max-width:520px) {
   .ram-chat:not(.ram-chat-desktop) { gap:8px; }
   .ram-chat-identity { grid-template-columns:40px minmax(0,1fr) auto; gap:6px; padding:6px; }

@@ -27,6 +27,23 @@ async function size(locator) {
   return [width, height].map(Math.round);
 }
 
+async function checkBackpackGrid(pocket, emptySlots) {
+  const slots = pocket.locator('.pocket-slot');
+  await expect(slots).toHaveCount(16);
+  await expect(pocket.locator('.pocket-slot-blank')).toHaveCount(emptySlots);
+  const layout = await slots.evaluateAll(cells => cells.map(cell => {
+    const { width, height } = cell.getBoundingClientRect();
+    return { x: cell.offsetLeft, y: cell.offsetTop, width, height };
+  }));
+  assert.equal(new Set(layout.map(cell => cell.x)).size, 4);
+  assert.equal(new Set(layout.map(cell => cell.y)).size, 4);
+  for (const [index, cell] of layout.entries()) {
+    assert.equal(cell.x, layout[index % 4].x);
+    assert.equal(cell.y, layout[index - index % 4].y);
+    assert.ok(Math.abs(cell.width - cell.height) < 1, 'Every backpack slot is square');
+  }
+}
+
 async function checkPhone(browser, viewport, native) {
   const page = await browser.newPage({ viewport, isMobile: true, hasTouch: true });
   const label = `${native ? 'android' : 'web'}-${viewport.width}x${viewport.height}`;
@@ -64,7 +81,12 @@ async function checkPhone(browser, viewport, native) {
 
     await page.getByRole('button', { name: '关闭面板', exact: true }).tap();
     await open('打开背包');
-    const slot = page.locator('.pocket-slot').filter({ hasText: '熊熊饼干' });
+    const pocket = page.getByRole('region', { name: '拉姆用品背包', exact: true });
+    await checkBackpackGrid(pocket, 14);
+    await pocket.getByRole('tab', { name: '药水', exact: true }).tap();
+    await checkBackpackGrid(pocket, 16);
+    await pocket.getByRole('tab', { name: '食物', exact: true }).tap();
+    const slot = pocket.locator('.pocket-slot').filter({ hasText: '熊熊饼干' });
     const icon = slot.locator('img');
     await expect(slot).toHaveAttribute('data-count', '5');
     assert.deepEqual(await size(icon), [36, 36], `${label} backpack icon`);
@@ -76,7 +98,7 @@ async function checkPhone(browser, viewport, native) {
     await expect(slot).toHaveAttribute('data-count', '4');
     assert.deepEqual(await size(icon), [36, 36]);
     if (screenshots && native && viewport.width === 393) await page.screenshot({ path: path.join(screenshots, 'mobile-backpack.png') });
-    console.log(`PASS ${label}: two purchases, one use, stable thumbnails and viewport`);
+    console.log(`PASS ${label}: two purchases, one use, fixed 4×4 backpack with empty slots and stable thumbnails`);
   } finally {
     await page.close();
   }

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buyFood, buyItem, buyItems, care, changePetStage, closePetSession, evolvePet, EVOLUTIONS, COLORS, createPet, GAME_REWARD_COOLDOWN_MS, getItem, getNextStage, getPetCondition, getStage, GROWTH_MAX, GROWTH_STAGE_HOURS, ITEMS, parseSave, rewardGame, STAGES, tick, WAKE_GRACE_MS } from './game';
+import { SHOP_ITEMS } from './catalog';
 
 const NOW = 1_800_000_000_000;
 const HOUR = 3_600_000;
@@ -249,7 +250,7 @@ describe('save validation', () => {
 
 
 describe('original item catalogue', () => {
-  it('uses documented names, effects, free toys and shop prices and existing original art', () => {
+  it('uses documented names, effects and original art for shop supplies and toys', () => {
     const xml = readFileSync(new URL('../public/assets/original/items/petfood.xml', import.meta.url), 'utf8');
     const source = new Map([...xml.matchAll(/<Item\s+([^>]+)\/?\s*>/g)].map(match => {
       const attributes = Object.fromEntries([...match[1].matchAll(/(\w+)="([^"]*)"/g)].map(attr => [attr[1], attr[2]]));
@@ -260,7 +261,6 @@ describe('original item catalogue', () => {
     expect(new Set(ITEMS.map(item => item.category))).toEqual(new Set(['food', 'drink', 'clean', 'medicine', 'toy']));
     for (const item of ITEMS) {
       if(item.changesColor){expect(existsSync(new URL(`../public/${item.image.slice(2)}`,import.meta.url))).toBe(true);expect(item.localPrice).toBe(true);expect(item.originalPrice).toBe(0);expect(COLORS.some(c=>c.id===item.changesColor)).toBe(true);continue;}
-      if(item.category==='toy'){expect(item.price).toBe(0);expect(existsSync(new URL(`../public/${item.image.slice(2)}`,import.meta.url))).toBe(true);continue;}
       if(item.reusable||item.id==='180026'){expect(item.localPrice||item.originalPrice>0).toBe(true);expect(item.price).toBeGreaterThan(0);expect(existsSync(new URL(`../public/${item.image.slice(2)}`,import.meta.url))).toBe(true);continue;}
       if(item.id==='energy-drink'){expect(item.energy).toBe(100);expect(item.localPrice).toBe(true);expect(existsSync(new URL(`../public/${item.image.slice(2)}`,import.meta.url))).toBe(true);continue;}
       const original = source.get(item.sourceId)!;
@@ -282,7 +282,7 @@ describe('original item catalogue', () => {
   });
 
   it('charges each item price, adds exactly one and preserves unrelated inventory', () => {
-    for (const item of ITEMS.filter(item=>item.category!=='toy')) {
+    for (const item of SHOP_ITEMS) {
       const state = { ...fresh(), coins: 6000 };
       const result = buyItem(state, item.id);
       expect(result.ok).toBe(true);
@@ -305,12 +305,38 @@ describe('original item catalogue', () => {
     expect(state.inventory.berry).toBe(9996);
     expect(buyItems(state,{biscuit:2,berry:2,'180027':2})).toMatchObject({ok:false,state});
     expect(buyItems(state,{biscuit:1,berry:0,juice:1})).toMatchObject({ok:false,state});
-    expect(buyItems(state,{biscuit:1,'180004':1})).toMatchObject({ok:false,state});
+    expect(buyItems({...state,coins:79},{biscuit:1,'180004':1}).ok).toBe(false);
     expect(buyItems({...state,coins:total-1},{berry:3,biscuit:2,juice:1}).ok).toBe(false);
   });
 
+  it('charges the adapted shop prices for football and magic spring', () => {
+    const state = {...fresh(),coins:200};
+    expect(getItem('180004')).toMatchObject({price:80,originalPrice:800,localPrice:true});
+    expect(getItem('180023')).toMatchObject({price:120,originalPrice:1200,localPrice:true});
+    expect(buyItems(state,{'180004':1,'180023':1})).toMatchObject({
+      ok:true,state:{coins:0,inventory:{'180004':1,'180023':1}},
+    });
+  });
+
+  it('keeps drawing and teasing toys out of sales while preserving their ownership in existing saves', () => {
+    const state={...fresh(),growth:60,coins:2000};
+    for(const id of ['drawing-kit','tuya1','tuya2','tuya3','tuya4','180011','180012','180013']){
+      const item=getItem(id)!;
+      expect(SHOP_ITEMS).not.toContain(item);
+      expect(buyItems(state,{biscuit:1,[id]:1})).toMatchObject({ok:false,state});
+      expect(buyItems(state,{[id]:1},'handbook')).toMatchObject({ok:false,state});
+      expect(care(state,'use',id,NOW)).toMatchObject({ok:false,state});
+      const saved=parseSave(JSON.stringify({...state,inventory:{[id]:1}}),NOW)!;
+      expect(saved.inventory[item.id]).toBe(1);
+      expect(care(saved,'use',id,NOW)).toMatchObject({ok:true,state:{inventory:{[item.id]:1},stats:{happiness:saved.stats.happiness+item.happiness}}});
+    }
+    expect(care(state,'use','180004',NOW)).toMatchObject({ok:false,state});
+    const purchased=buyItem(state,'180004').state;
+    expect(care(purchased,'use','180004',NOW)).toMatchObject({ok:true,state:{inventory:{'180004':1}}});
+  });
+
   it('applies the listed item effects and consumes exactly one item', () => {
-    for (const item of ITEMS.filter(item=>item.category!=='toy'&&!item.changesColor)) {
+    for (const item of ITEMS.filter(item=>!item.reusable&&!item.changesColor)) {
       const state = { ...fresh(), growth: GROWTH_MAX, stats: { hunger: 10, thirst: 10, cleanliness: 10, happiness: 10, health: 10, energy: 80 } };
       state.inventory[item.id] = 2;
       const result = care(state, 'use', item.id, NOW);

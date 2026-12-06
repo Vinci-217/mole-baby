@@ -3,6 +3,7 @@ import type {OfficialClip} from './official-clips';
 import {RoomRamPaintSurface} from './room-ram-surface';
 
 export interface DrawingBounds{x:number;y:number;width:number;height:number}
+export interface PortraitFrameFit{frame:DrawingBounds;largest:{width:number;height:number}}
 /** Care/skill timelines travel much farther than a resting costume. More
  * drawing space never changes the logical body width or its screen anchor. */
 export const officialViewportScale=(clip:Pick<OfficialClip,'kind'|'viewportScale'>)=>Number.isFinite(clip.viewportScale)?Math.max(3.2,Math.min(24,clip.viewportScale!)):['care','magic','skill','transform'].includes(clip.kind)?8:3.2;
@@ -37,18 +38,18 @@ function desktopDrawingArea(layout:HTMLElement):DrawingBounds{
 
 /** Keep the ordinary anchor whenever the art fits there. Oversized room
  * effects get one uniform scale so the whole composition remains visible. */
-export function fitRoomDrawing(bounds:DrawingBounds,anchor:{x:number;y:number},area:{width:number;height:number}){
+export function fitRoomDrawing(bounds:DrawingBounds,anchor:{x:number;y:number},area:{width:number;height:number},largest:{width:number;height:number}=bounds){
  const margin=Math.min(4,area.width/4,area.height/4);
- const scale=Math.min(1,(area.width-2*margin)/bounds.width,(area.height-2*margin)/bounds.height);
+ const scale=Math.min(1,(area.width-2*margin)/Math.max(bounds.width,largest.width),(area.height-2*margin)/Math.max(bounds.height,largest.height));
  const x=Math.max(margin-bounds.x*scale,Math.min(anchor.x,area.width-margin-(bounds.x+bounds.width)*scale));
  const y=Math.max(margin-bounds.y*scale,Math.min(anchor.y,area.height-margin-(bounds.y+bounds.height)*scale));
  return {x,y,scale};
 }
 
 /** Fit the painted part of a surface, leaving its ordinary anchor alone if it fits. */
-export function fitDrawingSurface(surface:DrawingBounds,paint:DrawingBounds,area:DrawingBounds){
+export function fitDrawingSurface(surface:DrawingBounds,paint:DrawingBounds,area:DrawingBounds,largest?:{width:number;height:number}){
  const x=paint.x-surface.x,y=paint.y-surface.y;
- const target=fitRoomDrawing({x,y,width:paint.width,height:paint.height},{x:surface.x-area.x,y:surface.y-area.y},area);
+ const target=fitRoomDrawing({x,y,width:paint.width,height:paint.height},{x:surface.x-area.x,y:surface.y-area.y},area,largest);
  return {x:target.x+area.x-surface.x,y:target.y+area.y-surface.y,scale:target.scale};
 }
 
@@ -65,7 +66,7 @@ export function useNativeDrawingBounds(room?:RefObject<HTMLElement|null>){
 
 /** Reserve space using the unmodified source coordinates, then fit the drawing
  * into the available viewport. A SWF reports the artwork inside its padding. */
-export function useDrawingSurface(ref:RefObject<HTMLElement|null>,sourceKey:string,sourceContent?:DrawingBounds|null,fitDesktop=true){
+export function useDrawingSurface(ref:RefObject<HTMLElement|null>,sourceKey:string,sourceContent?:DrawingBounds|null,fitDesktop=true,portraitFit?:RefObject<PortraitFrameFit|undefined>){
  const token=useId(),content=useRef(sourceContent),refresh=useRef(noFit),firstPaintReady=useRef(readyToPaint);
  const roomSurface=useContext(RoomRamPaintSurface);
  content.current=sourceContent;
@@ -101,7 +102,10 @@ export function useDrawingSurface(ref:RefObject<HTMLElement|null>,sourceKey:stri
    if(!portrait&&(!layout||layout.classList.contains('is-edge-docked')))return true;
    const area=portrait?.getBoundingClientRect()??desktopDrawingArea(layout!);
    if(!area.width||!area.height)return false;
-   const fit=fitDrawingSurface(surface,paint,area);
+   const pose=portrait?portraitFit?.current:undefined;
+   const fit=pose?fitDrawingSurface(surface,{
+    x:left+pose.frame.x*width,y:top+pose.frame.y*height,width:pose.frame.width*width,height:pose.frame.height*height,
+   },area,{width:pose.largest.width*width,height:pose.largest.height*height}):fitDrawingSurface(surface,paint,area);
    if(fit.x||fit.y)node.style.translate=`${fit.x*node.offsetWidth/width}px ${fit.y*node.offsetHeight/height}px`;
    if(fit.scale<1){
     node.style.transformOrigin='0 0';
@@ -128,7 +132,7 @@ export function useDrawingSurface(ref:RefObject<HTMLElement|null>,sourceKey:stri
   if(layout){observer.observe(document.documentElement);placement?.observe(layout,{attributes:true,attributeFilter:['style','class','data-pet-paint-area']});}
   measure(false);schedule();
   return()=>{cancelAnimationFrame(frame);observer.disconnect();placement?.disconnect();if(layout||portrait)clearFit();publish(null);refresh.current=noFit;firstPaintReady.current=readyToPaint;};
- },[ref,sourceKey,token,fitDesktop,roomSurface]);
+ },[ref,sourceKey,token,fitDesktop,roomSurface,portraitFit]);
  useLayoutEffect(()=>refresh.current(),[sourceContent]);
  return firstPaintReady;
 }

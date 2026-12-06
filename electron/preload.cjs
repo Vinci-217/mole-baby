@@ -119,6 +119,7 @@ contextBridge.exposeInMainWorld('desktop', Object.freeze({
   endRoomResize:()=>ipcRenderer.invoke('desktop:end-room-resize'),
   adjustRoomSize:(dx,dy)=>ipcRenderer.invoke('desktop:adjust-room-size',dx,dy),
   openManorSite:()=>ipcRenderer.invoke('desktop:open-manor-site'),
+  openDeepSeekApiKeys:()=>ipcRenderer.invoke('desktop:open-deepseek-api-keys'),
   setEdgeHiding: (enabled) => {
     if (typeof enabled !== 'boolean') return Promise.reject(new TypeError('Edge hiding must be a boolean'));
     return ipcRenderer.invoke('desktop:set-edge-hiding', enabled);

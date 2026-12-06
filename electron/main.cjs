@@ -98,6 +98,7 @@ let companionPanel = false;
 let panelSide = 'right';
 let panelLayout = 'compact';
 let panelGeometry = null;
+let panelPetAnchor = null;
 // Compatibility IPC name: this controls autonomous motion only, never manual dragging.
 let petCanMove = true;
 let mousePassthrough = false;
@@ -510,14 +511,28 @@ function changePetDetailsOnHover(enabled){
 }
 function currentPetBounds(){
  if(petMode&&petEffectBounds&&petEffectAnchor)return {...PET_SIZE,...petEffectAnchor};
+ if(petMode&&companionPanel&&panelPetAnchor)return {...PET_SIZE,...panelPetAnchor};
  if(petMode&&petArtworkBounds&&petArtworkAnchor&&!companionPanel)return {...PET_SIZE,...petArtworkAnchor};
- const b=mainWindow.getBounds();return {...PET_SIZE,x:b.x+(companionPanel&&panelGeometry?panelGeometry.petX:petOffset.x),y:b.y+(companionPanel&&panelGeometry?panelGeometry.petY:petOffset.y)};
+ const b=mainWindow.getBounds();return {...PET_SIZE,x:b.x+petOffset.x,y:b.y+petOffset.y};
+}
+function alignCompanionPanel(actual){
+ if(!panelPetAnchor||!panelGeometry)return false;
+ const petX=panelPetAnchor.x-actual.x,petY=panelPetAnchor.y-actual.y;
+ const dx=petX-panelGeometry.petX,dy=petY-panelGeometry.petY;
+ if(!dx&&!dy)return false;
+ panelGeometry={...panelGeometry,petX,petY,panelX:panelGeometry.panelX+dx,panelY:panelGeometry.panelY+dy};
+ return true;
 }
 /** Old Windows can deliver its final placement after setBounds returns. Keep
- * the effect's screen anchor independent of those asynchronous WM messages. */
-function syncEffectAnchor(){
- const anchor=petEffectBounds?petEffectAnchor:petArtworkBounds&&!companionPanel?petArtworkAnchor:null;
- if(changingMode||!petMode||!anchor||!mainWindow||mainWindow.isDestroyed())return;
+ * the pet and its controls anchored when the window manager settles. */
+function syncPetWindowAnchor(){
+ if(changingMode||!petMode||!mainWindow||mainWindow.isDestroyed())return;
+ if(companionPanel){
+  if(alignCompanionPanel(mainWindow.getBounds()))publishState();
+  return;
+ }
+ const anchor=petEffectBounds?petEffectAnchor:petArtworkBounds?petArtworkAnchor:null;
+ if(!anchor)return;
  const actual=mainWindow.getBounds(),next={x:anchor.x-actual.x,y:anchor.y-actual.y};
  if(next.x===petOffset.x&&next.y===petOffset.y)return;
  petOffset=next;publishState();
@@ -557,12 +572,13 @@ function changePetArtworkBounds(bounds){
 }
 function companionBounds(base){
  const result=compactPanelBounds(base,screen.getDisplayMatching(base).workArea,panelLayout),old=result.bounds;
- const art=artworkWindowBounds({...base,y:base.y+(result.geometry.chatShiftY??0)});
+ const art=artworkWindowBounds(base);
  const x=Math.min(old.x,art.x),y=Math.min(old.y,art.y);
  result.bounds={x,y,width:Math.max(old.x+old.width,art.x+art.width)-x,height:Math.max(old.y+old.height,art.y+art.height)-y};
  for(const key of ['petX','panelX'])result.geometry[key]+=old.x-x;
  for(const key of ['petY','panelY'])result.geometry[key]+=old.y-y;
- panelSide=result.panelSide;panelGeometry=result.geometry;return result.bounds;
+ panelSide=result.panelSide;panelGeometry=result.geometry;panelPetAnchor={x:base.x,y:base.y};
+ return result.bounds;
 }
 function changeCompanionPanel(open, layout = 'compact') {
   if (typeof open !== 'boolean') throw new TypeError('Companion panel visibility must be a boolean');
@@ -574,14 +590,14 @@ function changeCompanionPanel(open, layout = 'compact') {
   const base = currentPetBounds();
   panelLayout = nextLayout;
   const target = open ? companionBounds(base) : artworkWindowBounds(clampBounds(base, PET_SIZE));
-  if (!open) panelGeometry = null;
+  if (!open) { panelGeometry = null; panelPetAnchor = null; }
   changingMode = true;
   companionPanel = open;
   if(!open&&petArtworkBounds)petArtworkAnchor={x:base.x,y:base.y};
   if(process.platform==='win32')applyMinimum(target,petMode);
   mainWindow.setBounds(target);
   const actual=mainWindow.getBounds();
-  if(open&&panelGeometry){panelGeometry={...panelGeometry,petX:base.x-actual.x,petY:base.y-actual.y,panelX:panelGeometry.panelX+target.x-actual.x,panelY:panelGeometry.panelY+target.y-actual.y};}
+  if(open){alignCompanionPanel(actual);}
   else petOffset={x:base.x-actual.x,y:base.y-actual.y};
   changingMode = false;
   rememberBounds();
@@ -776,6 +792,7 @@ function changePetMode(enabled) {
   panelSide = 'right';
   panelLayout = 'compact';
   panelGeometry = null;
+  panelPetAnchor = null;
   if (enabled) {
     // A renderer may have explicitly cleared a previous costume/effect while
     // the native window was still in room mode. Keep that reset authoritative
@@ -1038,6 +1055,7 @@ function registerIPC() {
   handle('desktop:end-room-resize',()=>roomResizer.end());
   handle('desktop:adjust-room-size',(dx,dy)=>roomResizer.adjust(dx,dy));
   handle('desktop:open-manor-site',()=>shell.openExternal(require('./external-sites.json').manor));
+  handle('desktop:open-deepseek-api-keys',()=>shell.openExternal(require('./external-sites.json').deepSeekApiKeys));
   handle('desktop:set-companion-panel', changeCompanionPanel);
   handle('desktop:set-pet-can-move', changePetCanMove);
   handle('desktop:set-pet-appearance',form=>{if(typeof form!=='string'||!Object.hasOwn(require('./edge-visibility.json').forms,form))throw new TypeError('Unknown pet appearance');petAppearance=form;publishState();return getDesktopState()});
@@ -1069,6 +1087,7 @@ function createWindow() {
   panelSide = 'right';
   panelLayout = 'compact';
   panelGeometry = null;
+  panelPetAnchor = null;
   petCanMove = true;
   mousePassthrough = false;
   interacting = false;
@@ -1123,8 +1142,8 @@ function createWindow() {
   window.setMenu(null);
   window.on('show',()=>publishState());
   window.on('hide',()=>publishState());
-  window.on('move',()=>{syncEffectAnchor();scheduleSave()});
-  window.on('resize',()=>{syncEffectAnchor();scheduleSave()});
+  window.on('move',()=>{syncPetWindowAnchor();scheduleSave()});
+  window.on('resize',()=>{syncPetWindowAnchor();scheduleSave()});
   window.on('blur',()=>{roomResizer.end();stopPetResizeDrag()});
   window.on('hide',()=>{roomResizer.end();if(petResizing)finishPetResize(false)});
   window.on('enter-full-screen',()=>roomResizer.end());
@@ -1175,7 +1194,8 @@ if (!app.requestSingleInstanceLock()) {
   app.on('second-instance', () => {
     showWindow(process.platform === 'win32' ? 'current' : 'desktop');
   });
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
+    await geometry.chatLayoutReady;
     startupRecovery=createStartupRecovery({directory:stableUserDataPath,
       details:{version:applicationMetadata.version,edition:windowsEdition?.edition??process.platform,platform:process.platform,arch:process.arch,os:require('node:os').release(),electron:process.versions.electron,node:process.versions.node,chrome:process.versions.chrome},
       showMessageBox:options=>dialog.showMessageBox(options),openPath:file=>shell.openPath(file),isQuitting:()=>quitting,
@@ -1233,6 +1253,7 @@ if (!app.requestSingleInstanceLock()) {
       changingMode = true;
       applyMinimum(bounds, petMode);
       mainWindow.setBounds(bounds);
+      if(petMode&&companionPanel)alignCompanionPanel(mainWindow.getBounds());
       if(petMode&&petArtworkBounds&&!companionPanel&&!petEffectBounds){
         petArtworkAnchor={x:base.x,y:base.y};const actual=mainWindow.getBounds();petOffset={x:base.x-actual.x,y:base.y-actual.y};
       }

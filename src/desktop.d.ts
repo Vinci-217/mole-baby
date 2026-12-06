@@ -30,7 +30,8 @@ declare global {
     companionPanel: boolean;
     panelSide: 'left' | 'right';
     panelLayout?: 'compact' | 'classic' | 'profile' | 'chat';
-    panelGeometry?: {petX:number;petY:number;chatShiftY?:number;panelX:number;panelY:number;panelWidth:number;panelHeight:number;scale:number}|null;
+    panelGeometry?: {petX:number;petY:number;panelX:number;panelY:number;panelWidth:number;panelHeight:number;scale:number;
+      chatReplyX?:number;chatReplyBottom?:number;chatReplyWidth?:number;chatReplyHeight?:number}|null;
     edgeSide: 'left' | 'right' | 'top' | 'bottom' | null;
     edgePose: 'visible' | 'tucking' | 'hidden' | 'peek';
     edgeOffset?: { x: number; y: number };
@@ -100,6 +101,7 @@ declare global {
       endRoomResize:()=>Promise<void>;
       adjustRoomSize:(dx:number,dy:number)=>Promise<boolean>;
       openManorSite:()=>Promise<void>;
+      openDeepSeekApiKeys?:()=>Promise<void>;
       setCompanionPanel: (open: boolean, layout?: 'compact' | 'classic' | 'profile' | 'chat') => Promise<DesktopState>;
       setPetStatus:(status:{name:string;stage:number;sleeping:boolean;stats:Record<string,number>;activity?:'course'|'restaurant'|'outing'}|null)=>Promise<void>;
       setPetEffectBounds:(bounds:{x:number;y:number;width:number;height:number}|null)=>Promise<DesktopState>;

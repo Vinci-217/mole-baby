@@ -72,9 +72,9 @@ export function recordCare(memory: CompanionMemory, action: string, detail?: str
 }
 
 /** Summaries are derived from surviving records, so forgetting leaves no hidden summary. */
-export function getDiary(memory: CompanionMemory): DiaryDay[] {
+export function getDiary(memory: CompanionMemory, chatMoments: {at:number;text:string}[] = []): DiaryDay[] {
   const days = new Map<string, { moments: string[]; count: number }>();
-  const entries = [...memory.events.map(e => ({ at: e.at, text: e.detail })), ...memory.facts.filter(f => f.kind === 'story').map(f => ({ at: f.at, text: `你说：${f.value}` }))].sort((a, b) => a.at - b.at);
+  const entries = [...memory.events.map(e => ({ at: e.at, text: e.detail })), ...memory.facts.filter(f => f.kind === 'story').map(f => ({ at: f.at, text: `你说：${f.value}` })), ...chatMoments].sort((a, b) => a.at - b.at);
   for (const entry of entries) {
     const key = dayKey(entry.at), day = days.get(key) ?? { moments: [], count: 0 };
     day.count++;

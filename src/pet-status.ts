@@ -4,6 +4,7 @@ export const STATUS_FIELDS: readonly [keyof PetStats,string][] = [
  ['hunger','饱食'],['thirst','水分'],['cleanliness','清洁'],
  ['happiness','心情'],['health','健康'],['energy','精力'],
 ];
+export const statusPoints=(value:number)=>Math.floor(value);
 // The simulation and help text share these values so rules cannot drift.
 export const NEED_RATES = {
  awake: {hunger:2.5,thirst:3,happiness:1.5,cleanliness:1.75,energy:2},
@@ -28,10 +29,11 @@ export const PLAY_REQUIREMENTS:readonly NeedRequirement[]=[
 ];
 export function unmetNeedReason(stats:PetStats,requirements:readonly NeedRequirement[]):string|null{
  for(const {key,minimum,exclusive} of requirements){
+  const points=statusPoints(stats[key]);
   if(exclusive?stats[key]>minimum:stats[key]>=minimum)continue;
   const label=STATUS_FIELDS.find(([field])=>field===key)![1];
   const remedy=key==='energy'?'让我眯一会儿吧':key==='hunger'?'可以给我喂食吗，肚子咕噜咕噜啦':key==='thirst'?'陪我喝水吧，我口渴啦':key==='cleanliness'?'帮我洗香香吧':'先帮我照料一下身体吧';
-  return `我的${label}当前有 ${Math.floor(stats[key]*10)/10} 点哦，${exclusive?'要超过':'要攒到'} ${minimum} 点才能开始呢。${remedy}！`;
+  return `我的${label}当前有 ${points} 点哦，${exclusive?'要超过':'要攒到'} ${minimum} 点才能开始呢。${remedy}！`;
  }
  return null;
 }
