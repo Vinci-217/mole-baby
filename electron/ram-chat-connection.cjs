@@ -49,19 +49,18 @@ function createRamChatConnection({directory,safeStorage,platform=process.platfor
   cancelAll();settings=null;
   return info();
  }
- async function complete(id,messages){
+ async function complete(id,messages,jsonReply=true){
   const api=await load(),configured=settings;
   if(typeof id!=='string'||id.length>80||pending.has(id)||pending.size>=2)throw new Error('请等拉姆回完这句。');
-  const packet=api.makeChatApiRequest(configured,messages);
   const controller=new AbortController();
   pending.set(id,controller);
   const timeout=setTimeout(()=>controller.abort(),api.CHAT_API_TIMEOUT_MS);
   try{
-   const json=await request(configured.apiUrl,packet,controller.signal,api);
-   return api.getCompletionText(json);
+   return await api.completeChatApi(configured,messages,(url,packet)=>request(url,packet,controller.signal,api),
+    {jsonReply,signal:controller.signal});
   }finally{clearTimeout(timeout);pending.delete(id);}
  }
- async function test(){const api=await transport;await complete(randomUUID(),api.CHAT_TEST_MESSAGES);return true;}
+ async function test(){const api=await transport;await complete(randomUUID(),api.CHAT_TEST_MESSAGES,false);return true;}
  return {info,save,clear,complete,cancel,test,cancelAll};
 }
 

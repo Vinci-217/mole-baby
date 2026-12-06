@@ -1,7 +1,7 @@
 import {
- apiStatusMessage,CHAT_API_TIMEOUT_MS,CHAT_TEST_MESSAGES,chatConnectionInfo,getCompletionText,makeChatApiRequest,
+ apiStatusMessage,CHAT_API_TIMEOUT_MS,CHAT_TEST_MESSAGES,chatConnectionInfo,completeChatApi,
  MAX_CHAT_RESPONSE_BYTES,normalizeChatSettings,
- type ChatApiConnection,type ChatApiDraft,type ChatApiMessage,type ChatApiSettings,
+ type ChatApiConnection,type ChatApiDraft,type ChatApiMessage,type ChatApiRequest,type ChatApiSettings,
 } from '../electron/ram-chat-transport.mjs';
 
 export type {ChatApiConnection,ChatApiDraft} from '../electron/ram-chat-transport.mjs';
@@ -37,17 +37,10 @@ export async function clearChatConnection(){
  localStorage.removeItem(settingsKey);browserSettings=null;
  return chatConnectionInfo();
 }
-async function browserCompletion(messages:ChatApiMessage[],signal?:AbortSignal){
- const settings=getBrowserSettings();
- const packet=makeChatApiRequest(settings,messages);
- const controller=new AbortController(),abort=()=>controller.abort();
- if(signal?.aborted)abort();
- else signal?.addEventListener('abort',abort,{once:true});
- const timeout=window.setTimeout(abort,CHAT_API_TIMEOUT_MS);
- try{
+async function requestBrowserChat(url:string,packet:ChatApiRequest,signal:AbortSignal){
   let response:Response;
-  try{response=await fetch(settings!.apiUrl,{...packet,method:'POST',credentials:'omit',redirect:'error',signal:controller.signal});}
-  catch{throw new Error(controller.signal.aborted?'聊天请求已取消或超时。':'连不上聊天 API，请检查地址、网络及服务商的跨域支持。');}
+  try{response=await fetch(url,{...packet,method:'POST',credentials:'omit',redirect:'error',signal});}
+  catch{throw new Error(signal.aborted?'聊天请求已取消或超时。':'连不上聊天 API，请检查地址、网络及服务商的跨域支持。');}
   if(!response.ok)throw new Error(apiStatusMessage(response.status));
   const reader=response.body?.getReader();
   if(!reader)throw new Error('聊天 API 没有返回可用的数据。');
@@ -62,10 +55,18 @@ async function browserCompletion(messages:ChatApiMessage[],signal?:AbortSignal){
     body+=decoder.decode(part.value,{stream:true});
    }
   }finally{void reader.cancel().catch(()=>{});reader.releaseLock();}
-  let data:unknown;
-  try{data=JSON.parse(body+decoder.decode());}
+  try{return JSON.parse(body+decoder.decode()) as unknown;}
   catch{throw new Error('聊天 API 返回的格式不正确。');}
-  return getCompletionText(data);
+}
+async function browserCompletion(messages:ChatApiMessage[],signal?:AbortSignal,jsonReply=true){
+ const settings=getBrowserSettings();
+ const controller=new AbortController(),abort=()=>controller.abort();
+ if(signal?.aborted)abort();
+ else signal?.addEventListener('abort',abort,{once:true});
+ const timeout=window.setTimeout(abort,CHAT_API_TIMEOUT_MS);
+ try{
+  return await completeChatApi(settings,messages,(url,packet)=>requestBrowserChat(url,packet,controller.signal),
+   {jsonReply,signal:controller.signal});
  }finally{clearTimeout(timeout);signal?.removeEventListener('abort',abort);}
 }
 export async function requestChatCompletion(messages:ChatApiMessage[],signal:AbortSignal){
@@ -79,7 +80,7 @@ export async function requestChatCompletion(messages:ChatApiMessage[],signal:Abo
  finally{signal.removeEventListener('abort',cancel);}
 }
 export function testChatConnection():Promise<boolean>{
- return window.desktop?.ramChat?.testConnection()??browserCompletion(CHAT_TEST_MESSAGES).then(()=>true);
+ return window.desktop?.ramChat?.testConnection()??browserCompletion(CHAT_TEST_MESSAGES,undefined,false).then(()=>true);
 }
 
 export function chatConnectionError(cause:unknown){

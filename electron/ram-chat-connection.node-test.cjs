@@ -47,3 +47,35 @@ test('storage without an OS key vault keeps keys only for the current app run',a
  await assert.rejects(app.save({...draft,apiUrl:'http://example.test:8080'}),/HTTPS/);
  assert.equal((await app.save({...draft,apiUrl:'http://127.0.0.1:8080/v1',apiKey:''})).ready,true);
 });
+
+test('DeepSeek uses JSON reply mode on the saved endpoint and retries incomplete replies once',async t=>{
+ const calls=[];
+ const results=[
+  {finish_reason:'stop',message:{content:'bibo～',reasoning_content:'不要把推理过程作为回复'}},
+  {finish_reason:'stop',message:{content:'{"text":"bibo～","reaction":"mood-content"}'}},
+  {finish_reason:'length',message:{content:'{"text":"bibo'}},
+  {finish_reason:'stop',message:{content:'   '}},
+  {finish_reason:'stop',message:{content:'连接成功'}},
+ ];
+ const {main}=fixture(t,{request:async (url,packet)=>{
+  calls.push({url,body:JSON.parse(packet.body)});
+  return {choices:[results.shift()]};
+ }});
+ const app=main();
+ const apiUrl='https://api.deepseek.com/v1/chat/completions';
+ await app.save({...draft,apiUrl,model:'deepseek-flash'});
+ const restored=main();
+ assert.equal((await restored.info()).hasKey,true);
+ const conversation=[{role:'system',content:'输出 JSON，例如 {"text":"bibo～"}'},...messages];
+ assert.equal(await restored.complete('first',conversation),'{"text":"bibo～","reaction":"mood-content"}');
+ assert.equal(calls.length,2);
+ assert.equal(calls[0].url,apiUrl);
+ assert.deepEqual(calls[0].body,{model:'deepseek-flash',messages:conversation,stream:false,
+  thinking:{type:'disabled'},response_format:{type:'json_object'},max_tokens:512});
+ assert.match(calls[1].body.messages[0].content,/保证 JSON 完整/);
+ await assert.rejects(restored.complete('incomplete',conversation),/DeepSeek 没有返回完整/);
+ assert.equal(calls.length,4);
+ assert.equal(await restored.test(),true);
+ assert.equal(calls[4].body.response_format,undefined);
+ assert.deepEqual(calls[4].body.thinking,{type:'disabled'});
+});
