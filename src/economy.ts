@@ -6,11 +6,9 @@ export const JOB_BEANS_PER_SECOND=1;
 export interface RewardRound {id:string;activeMs:number}
 export interface GamePrize {kind:'item'|'outfit'|'furniture';id:string;name:string;image:string;amount:1}
 export interface GameRewards {firstDay?:string;rounds:string[]}
-export function carePrice(item:{id:string;category:string;changesColor?:unknown;hunger:number;thirst:number;cleanliness:number;happiness:number;health:number;energy?:number}):number{
- if(item.category==='toy')return 0;
+export function carePrice(item:{id:string;changesColor?:unknown;hunger:number;thirst:number;cleanliness:number;happiness:number;health:number;energy?:number}):number{
  if(item.id==='180006')return CROSS_PRICE;
  if(item.changesColor)return 80;
- if(item.id==='ram-bath')return FURNITURE_PRICE;
  // Preserve the shop price when the rescue potions restore different needs.
  if(['180050','180051','180052'].includes(item.id))return 25;
  const restored=item.hunger+item.thirst+item.cleanliness+item.happiness+item.health+(item.energy??0);

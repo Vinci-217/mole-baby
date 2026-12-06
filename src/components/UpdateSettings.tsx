@@ -1,7 +1,7 @@
 import{useEffect,useState}from'react'
 import SettingsSwitch from './SettingsSwitch'
 import './UpdateSettings.css'
-const megabytes=(bytes:number)=>`${(bytes/1000000).toFixed(1)} MB`
+const megabytes=(bytes:number)=>`${Math.round(bytes/1000000)} MB`
 export default function UpdateSettings(){
  const[state,setState]=useState<UpdateState|null>(null),[failure,setFailure]=useState(false)
  useEffect(()=>{const api=window.desktop?.updates;if(!api)return;let active=true,received=false;const off=api.onStateChanged(next=>{received=true;if(active)setState(next)});void api.getState().then(next=>{if(active&&!received)setState(next)}).catch(()=>{});return()=>{active=false;off()}},[])

@@ -7,6 +7,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 async function launch(legacyName, customProfile = false, platform = 'win32', options={}) {
+  await require('./desktop-geometry.cjs').chatLayoutReady;
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'mole-native-'));
   if (legacyName) fs.mkdirSync(path.join(profile, legacyName, 'Local Storage'), { recursive: true });
   const handles = new Map(); const listeners = new Map(); const windows = [];
@@ -71,7 +72,7 @@ async function launch(legacyName, customProfile = false, platform = 'win32', opt
     show() { if (!this.visible) { this.visible = true; this.emit('show'); } }
     hide() { if (this.visible) { this.visible = false; this.emit('hide'); } }
     showInactive() { this.show(); }
-    focus() {}
+    focus() { stats.focuses = (stats.focuses ?? 0) + 1; }
     minimize() { this.minimized=true; this.emit('minimize'); }
     restore() { this.minimized=false; this.emit('restore'); }
   }
@@ -362,11 +363,13 @@ test('Windows transparent windows exit fullscreen before returning to pet even w
  assert.equal(run.invoke('desktop:get-state').roomFullscreen,false);assert.equal(run.window.isVisible(),false);
 });
 
-test('official manor link uses only its fixed HTTPS destination and trusted renderer',async t=>{
+test('official manor and API key links use fixed HTTPS destinations and trusted renderer',async t=>{
  const run=await launch();t.after(()=>run.cleanup());
- await run.invoke('desktop:open-manor-site');await run.invoke('desktop:open-manor-site','https://untrusted.invalid');
- assert.deepEqual(run.stats.openedExternal,['https://mole.61.com/','https://mole.61.com/']);
- assert.throws(()=>run.handles.get('desktop:open-manor-site')({sender:{},senderFrame:{}}),/Untrusted/);
+ for(const [channel,destination] of [['desktop:open-manor-site','https://mole.61.com/'],['desktop:open-deepseek-api-keys','https://platform.deepseek.com/api_keys']]){
+  await run.invoke(channel,'https://untrusted.invalid');
+  assert.equal(run.stats.openedExternal.at(-1),destination);
+  assert.throws(()=>run.handles.get(channel)({sender:{},senderFrame:{}}),/Untrusted/);
+ }
 });
 
 test('startup waits for the correctly painted mode, and keeps the old profile through rename', async t => {
@@ -469,6 +472,40 @@ test('compact pet close and minimize hide to tray and can restore', async t => {
   assert.equal(run.window.isVisible(), false, 'abandonment updates must not reopen a hidden adoption window');
   run.tray.emit('double-click');
   assert.equal(run.window.getBounds().width, 1180, 'an unadopted pet restores the full adoption form');
+});
+
+test('Windows shortcut reopens a minimized room in place while the app is running', async t => {
+  const run = await launch(undefined, false, 'win32'); t.after(() => run.cleanup());
+  run.send('desktop:ready-to-show', true);
+  const roomBounds = run.window.getBounds();
+  run.window.minimize();
+
+  run.app.emit('second-instance');
+
+  assert.equal(run.window.isMinimized(), false);
+  assert.equal(run.window.isVisible(), true);
+  assert.equal(run.stats.focuses, 1);
+  assert.equal(run.invoke('desktop:get-state').petMode, false);
+  assert.deepEqual(run.window.getBounds(), roomBounds);
+});
+
+test('Windows shortcut leaves a fullscreen room alone and reveals a hidden desktop pet', async t => {
+  const run = await launch(undefined, false, 'win32'); t.after(() => run.cleanup());
+  run.send('desktop:ready-to-show', true);
+  await run.invoke('desktop:set-room-fullscreen', true);
+
+  run.app.emit('second-instance');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(run.invoke('desktop:get-state').roomFullscreen, true);
+  assert.equal(run.invoke('desktop:get-state').petMode, false);
+
+  await run.invoke('desktop:set-room-fullscreen', false);
+  run.invoke('desktop:set-pet-mode', true);
+  run.send('desktop:hide-to-tray');
+  assert.equal(run.window.isVisible(), false);
+  run.app.emit('second-instance');
+  assert.equal(run.window.isVisible(), true);
+  assert.equal(run.invoke('desktop:get-state').petMode, true);
 });
 
 test('renderer close has no quit authority; only tray exit quits and destroys the tray', async t => {
@@ -659,6 +696,61 @@ test('Windows movement never accumulates the outward-rounded native size after a
 test('opening and closing a small pocket repeatedly preserves every pet placement',async t=>{
  const run=await launch();t.after(()=>run.cleanup());run.invoke('desktop:set-pet-mode',true);run.send('desktop:ready-to-show',true);
  for(const point of [{x:1754,y:792},{x:730,y:300},{x:-30,y:-71}]){run.window.setBounds({...point,width:160,height:240});for(let i=0;i<20;i++){const state=run.invoke('desktop:set-companion-panel',true),g=state.panelGeometry,b=run.window.getBounds();assert.equal(b.x+g.petX,point.x);assert.equal(b.y+g.petY,point.y);assert.equal(g.panelHeight,216);run.invoke('desktop:set-companion-panel',false);assert.deepEqual(run.window.getBounds(),{...point,width:160,height:240});}}
+});
+test('desktop chat preserves the painted pet and puts controls beside it when it reaches a screen edge',async t=>{
+ const run=await launch();t.after(()=>run.cleanup());
+ run.invoke('desktop:set-pet-mode',true);run.send('desktop:ready-to-show',true);
+ const area=run.display.workArea;
+ for(const [placement,point] of Object.entries({
+  middle:{x:730,y:300},
+  top:{x:-30,y:-71},
+  bottom:{x:area.width-130,y:area.height-179},
+ })){
+  const base={...point,width:160,height:240};
+  run.window.setBounds(base);
+  const chat=run.invoke('desktop:set-companion-panel',true,'chat');
+  const {panelX,panelY,panelWidth,panelHeight,petX,petY,chatReplyX,chatReplyBottom,chatReplyWidth,chatReplyHeight}=chat.panelGeometry;
+  const host=run.window.getBounds();
+  const input={x:host.x+panelX,y:host.y+panelY,width:panelWidth,height:panelHeight};
+  const bubble={x:input.x+chatReplyX,y:input.y+chatReplyBottom-chatReplyHeight,width:chatReplyWidth,height:chatReplyHeight};
+  assert.equal(chat.panelLayout,'chat');
+  assert.equal(input.width,220);
+  assert.equal(input.height,32);
+  assert.deepEqual([host.x+petX,host.y+petY],[point.x,point.y]);
+  if(placement==='bottom')assert.ok(input.x+input.width<point.x,'the input moves beside the pet at the bottom');
+  else assert.equal(input.y+input.height/2,point.y+209,'the input is centered in the original status area');
+  if(placement==='top')assert.ok(bubble.x>point.x+base.width,'the reply moves beside the pet at the top');
+  else assert.equal(bubble.y+bubble.height,point.y+63,'the reply clears the head');
+  for(const box of [input,bubble]){
+   assert.ok(box.x>=area.x&&box.x+box.width<=area.x+area.width);
+   assert.ok(box.y>=area.y&&box.y+box.height<=area.y+area.height);
+  }
+  const pocket=run.invoke('desktop:set-companion-panel',true,'compact');
+  const compact=run.window.getBounds();
+  assert.equal(pocket.panelGeometry.panelHeight,216);
+  assert.deepEqual([compact.x+pocket.panelGeometry.petX,compact.y+pocket.panelGeometry.petY],[point.x,point.y]);
+  run.invoke('desktop:set-companion-panel',false);
+  assert.deepEqual(run.window.getBounds(),base);
+  run.invoke('desktop:set-companion-panel',true,'chat');
+  run.invoke('desktop:set-companion-panel',false);
+  assert.deepEqual(run.window.getBounds(),base);
+ }
+});
+test('a delayed native window move keeps the chat and the pet at their original screen coordinates',async t=>{
+ const run=await launch(undefined,false,'win32',{delayedMove:true});t.after(()=>run.cleanup());
+ run.invoke('desktop:set-pet-mode',true);run.send('desktop:ready-to-show',true);
+ const base=run.window.getBounds();
+ const screenPlacement=()=>{
+  const {x,y}=run.window.getBounds(),{panelGeometry}=run.invoke('desktop:get-state');
+  return {pet:{x:x+panelGeometry.petX,y:y+panelGeometry.petY},input:{x:x+panelGeometry.panelX,y:y+panelGeometry.panelY}};
+ };
+ run.invoke('desktop:set-companion-panel',true,'chat');
+ const immediate=screenPlacement();
+ assert.deepEqual(immediate.pet,{x:base.x,y:base.y});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(screenPlacement(),immediate);
+ run.invoke('desktop:set-companion-panel',false);
+ assert.deepEqual(run.window.getBounds(),base);
 });
 test('native cursor dragging has no cumulative downward drift, even with clamped Windows frames',async t=>{
  t.mock.timers.enable({apis:['setTimeout','setInterval','Date'],now:1_800_000_000_000});

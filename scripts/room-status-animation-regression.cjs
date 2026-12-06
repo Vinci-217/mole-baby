@@ -47,6 +47,7 @@ async function meal(browser, mobile = false) {
   try {
     await seed(page);
     await page.getByRole('button',{name:'打开背包',exact:true}).click();
+    await page.getByRole('tab',{name:'玩具',exact:true}).click();
     await page.locator('[data-item-id="180097"]').click();
     const gum = '[data-uploaded-id="180097"][data-loaded="true"]';
     const inRoom = room(page).locator(gum), inPortrait = portrait(page).locator(gum);
@@ -183,10 +184,14 @@ async function furniture(browser) {
       verified.push({id,embedded,sourcePixelsChanged:true});
     }
     const beforeMirror=await position();
+    const walker=page.locator('.room-walker');
+    const initialScale=Number(await walker.getAttribute('data-pet-scale'));
     await button(160424).click();
-    await expect(page.locator('.scene-bubble')).toContainText('镜子里也有一只拉姆');
+    await expect(page.locator('.room-mirror-smoke')).toBeVisible();
+    await expect.poll(async()=>Number(await walker.getAttribute('data-pet-scale'))).toBeGreaterThan(initialScale);
     assert.deepEqual(await position(),beforeMirror);
-    return {verified,mirrorReaction:true,ownedFurnitureIntact:(await saved(page)).room.placed.length===pieces.length};
+    await expect.poll(position).not.toEqual(beforeMirror);
+    return {verified,mirrorTransformation:true,ownedFurnitureIntact:(await saved(page)).room.placed.length===pieces.length};
   } finally { await page.context().close(); }
 }
 

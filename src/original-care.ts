@@ -7,7 +7,7 @@ const defaults:Record<string,string>={feed:'biscuit',eat:'biscuit',drink:'juice'
 // Some archive entries retain only an icon or omit the middle-form movie.
 // Borrow the closest complete original timeline of the SAME form only when
 // the exact food source is missing. Save and consumed item IDs stay intact.
-const sharedFoodSources:Record<string,string>={'180067':'180020','180068':'180021','180071':'180070','180073':'180002','180115':'180017'};
+const sharedFoodSources:Record<string,string>={'180067':'180020','180068':'180021','180071':'180070','180072':'180025','180073':'180002','180098':'180017','180115':'180017'};
 /** Resolve the consumed item independently of a costume's cosmetic form.
  * A stale item ID must never turn a drag, pet or idle pose into another meal. */
 export function careItemId(action:string,itemId?:string):string|undefined{
@@ -16,7 +16,7 @@ export function careItemId(action:string,itemId?:string):string|undefined{
  const requested=source?.kind==='care'?source.path.split('/').at(-1)!.replace(/\.swf$/,''):motion?.itemId??(action.startsWith('original-use-')?action.slice(13):defaults[action]);
  if(!requested)return;
  const id=itemId??requested,item=getItem(id);
- return item&&item.category!=='toy'&&!item.changesColor?id:undefined;
+ return item&&!item.reusable&&!item.changesColor?id:undefined;
 }
 export function originalCareClip(form:RamForm,action:string,itemId?:string,variant=0){
  const id=careItemId(action,itemId),item=getItem(id);if(!item)return;

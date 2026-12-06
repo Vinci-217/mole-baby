@@ -1,4 +1,4 @@
-import {getItem} from './catalog';
+import {getItem,type PetItem} from './catalog';
 import actionIcons from '../public/assets/original/official/action-icons/index.json';
 import {getStage,type GameState} from './game';
 import {footballSpec,ramForm,type RamForm} from './original-actions';
@@ -91,9 +91,11 @@ export function originalMagicActions(form:RamForm):OriginalChoice[]{
  const grouped=new Map<string,OfficialClip[]>();for(const clip of OFFICIAL_CLIPS.filter(clip=>clip.kind==='magic')){const key=sourceNumber(clip);if(magicNames[key])grouped.set(key,[...(grouped.get(key)??[]),clip]);}
  return [...grouped].flatMap(([key,clips])=>{const clip=clips.find(clip=>supportsOfficial(clip,form))??clips.find(clip=>playbackForm(clip,form));return clip?[{id:clip.id,name:magicNames[key],clip,image:originalActionIcon(clip)}]:[];});
 }
-const tools=PLAY_TOOLS;
-export function originalPlayTools(form:RamForm):OriginalChoice[]{
- return tools.flatMap(([source,name])=>{const clip=playToolClip(form,'uploaded-'+source),item=getItem(source);return clip?[{id:clip.id,name,clip,image:item?.image}]:[];});
+export function originalPlayTools(form:RamForm):(OriginalChoice & {sourceId:string;item:PetItem})[]{
+ return PLAY_TOOLS.flatMap(([source,name])=>{
+  const clip=playToolClip(form,'uploaded-'+source),item=getItem(source);
+  return clip&&item?[{id:clip.id,name,clip,sourceId:source,item}]:[];
+ });
 }
 export function originalSpecialActions(form:RamForm):OriginalChoice[]{
  const seen=new Set<string>();return OFFICIAL_CLIPS.filter(clip=>['transform','skill'].includes(clip.kind)&&clip.animated&&playableOriginal(clip)&&playbackForm(clip,form)).flatMap(clip=>{
@@ -197,7 +199,7 @@ export function autonomousActionLine(action:string,pet?:GameState,sequence=0):st
  }
  const clip=/^(official-|ambient-)[a-f0-9]{16}$/.test(action)?originalActionClip(action):undefined;
  if(clip){
-  const number=sourceNumber(clip),tool=tools.find(([id])=>id===number);
+  const number=sourceNumber(clip),tool=PLAY_TOOLS.find(([id])=>id===number);
   if(tool)return number.startsWith('tuya')?pick(['这幅小涂鸦给你看。猜猜我接下来要涂什么色？','一笔、两笔，小涂鸦就有模样啦！']):pick([`${tool[1]}到我手边啦。看我这一下！`,`轮到我的${tool[1]}上场了，bibo！`]);
   if(clip.kind==='school'&&naturalLines[number]){
    if(number==='14'||number==='13')return studyActionLine(number==='14'?'read':'write',pet,sequence);

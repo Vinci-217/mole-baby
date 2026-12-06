@@ -186,14 +186,14 @@ export function RoomFurnishingLayer({pet,form,edit=false,bookShelfAvailable=true
    const bottom=clamp(p.y/100*roomSize.height,height+4,roomSize.height-4),top=bottom-height;
    const geometry={left:center,top:bottom,width,height};
    const toolsSize=matchMedia('(pointer: coarse)').matches?30:24,gap=3;
-   const right=center+width/2+12,above=top-toolsSize-12;
+   const pieceLeft=center-width/2,pieceRight=center+width/2;
    const header=roomSize.header+6,dock=roomSize.dock-6;
-   const row=above>=header&&above+toolsSize<=dock||right+toolsSize>roomSize.width-6;
-   const toolsWidth=row?toolsSize*4+gap*3:toolsSize;
-   const toolsHeight=row?toolsSize:toolsSize*4+gap*3;
-   const toolsLeft=clamp(row?center+width/2-toolsWidth:right,6,roomSize.width-toolsWidth-6);
-   const toolsTop=clamp(row?above:top,header,Math.max(header,dock-toolsHeight));
-   const toolsPosition={left:toolsLeft-(center-width/2),top:toolsTop-top,'--furniture-tool-size':`${toolsSize}px`,'--furniture-tool-columns':row?4:1} as CSSProperties;
+   const topWidth=onDuplicate&&onRemove?toolsSize*2+gap:toolsSize;
+   const sideHeight=toolsSize*2+gap;
+   const topTools={left:clamp(pieceRight-topWidth,6,roomSize.width-topWidth-6)-pieceLeft,
+    top:clamp(top-toolsSize-12,header,Math.max(header,dock-toolsSize))-top};
+   const sideTools={left:clamp(pieceRight+12,6,roomSize.width-toolsSize-6)-pieceLeft,
+    top:clamp(top+(height-sideHeight)/2,header,Math.max(header,dock-sideHeight))-top};
    return <Fragment key={placementKey(p)}><div className={`room-piece ${selectedPiece?'is-selected':''}`} style={{...geometry,zIndex:furnitureLayer(p),...(p.id===READING_SHELF_ID?{'--spine-font-size':`${width/36}px`}:{})} as CSSProperties}>
     <button className="room-placed-item" data-furniture={p.id} data-room-interactive={!edit&&interactive?'true':undefined} data-instance={placementKey(p)} data-surface={f.surface}
      data-ram-furniture={interaction?'true':undefined} data-furniture-effect={effect?'true':undefined} aria-label={label}
@@ -216,14 +216,16 @@ export function RoomFurnishingLayer({pet,form,edit=false,bookShelfAvailable=true
    </div>
    {selectedPiece&&<div className="room-piece-controls" style={geometry}>
     {(['nw','ne','sw','se'] as const).map(corner=><button type="button" key={corner} className={`furniture-handle handle-${corner}`} aria-label={`缩放${f.name} ${corner}`} onPointerDown={e=>{e.stopPropagation();start(e,p,e.currentTarget.parentElement!.getBoundingClientRect(),'resize',corner)}}/>)}
-    {!moving&&<div className="furniture-quick-actions" role="group" aria-label={`${f.name}的摆放操作`} style={toolsPosition}>
-     {onLayer&&<>
+    {!moving&&<div className="furniture-quick-actions" role="group" aria-label={`${f.name}的摆放操作`} style={{'--furniture-tool-size':`${toolsSize}px`} as CSSProperties}>
+     {onLayer&&<div className="furniture-piece-actions layer-actions" style={sideTools}>
       <button type="button" aria-label="上移一层" title="上移一层" disabled={selectedLayer>=stack.length-1} onClick={()=>onLayer(placementKey(p),1)}><ArrowUp aria-hidden="true"/></button>
       <button type="button" aria-label="下移一层" title="下移一层" disabled={selectedLayer<=0} onClick={()=>onLayer(placementKey(p),-1)}><ArrowDown aria-hidden="true"/></button>
-     </>}
-     {onDuplicate&&<button type="button" aria-label="复制一件" title="复制一件" disabled={(pet.room?.placed.length??0)>=MAX_PLACED_FURNITURE||p.id===READING_SHELF_ID&&!bookShelfAvailable}
-      onClick={event=>{const key=onDuplicate(placementKey(p));if(key){if(event.detail===0)focusCopy.current=key;setSelected(key);}}}><Copy aria-hidden="true"/></button>}
-     {onRemove&&<button type="button" aria-label="收回仓库" title="收回仓库" onClick={()=>{setSelected(null);onRemove(placementKey(p));}}><X aria-hidden="true"/></button>}
+     </div>}
+     {(onDuplicate||onRemove)&&<div className="furniture-piece-actions" style={topTools}>
+      {onDuplicate&&<button type="button" aria-label="复制一件" title="复制一件" disabled={(pet.room?.placed.length??0)>=MAX_PLACED_FURNITURE||p.id===READING_SHELF_ID&&!bookShelfAvailable}
+       onClick={event=>{const key=onDuplicate(placementKey(p));if(key){if(event.detail===0)focusCopy.current=key;setSelected(key);}}}><Copy aria-hidden="true"/></button>}
+      {onRemove&&<button type="button" className="furniture-remove" aria-label="收回仓库" title="收回仓库" onClick={()=>{setSelected(null);onRemove(placementKey(p));}}><X aria-hidden="true"/></button>}
+     </div>}
     </div>}
    </div>}
    </Fragment>;

@@ -38,10 +38,10 @@ export function costumeAction(action:string,form:RamForm,itemId?:string):Costume
  const careRequest=clip?.kind==='care'||Object.hasOwn(careDefaults,action)||Boolean(getItemMotionByAction(action))||action.startsWith('original-use-')||action==='drink-custom-color';
  const activeItem=careRequest?itemId:undefined;
  const source=clip?.path.split('/').at(-1)?.replace(/\.swf$/,'')??(action.startsWith('uploaded-')?action.slice(9):undefined);
- const toy=source&&Object.hasOwn(toys,source)?source:activeItem&&getItem(activeItem)?.category==='toy'?getItem(activeItem)!.sourceId:undefined;
+ const toy=source&&Object.hasOwn(toys,source)?source:activeItem&&getItem(activeItem)?.reusable?getItem(activeItem)!.sourceId:undefined;
  if(toy)return toy==='180004'?{action:'play',kind:'social',duration:SOCIAL_DURATIONS.play}:{...base,kind:'toy',toy,duration:toys[toy]??4400};
  const id=activeItem??(clip?.kind==='care'?source:undefined)??careDefaults[action];
- const motion=id?getItem(id)?.category==='toy'?undefined:getItemMotion(id):getItemMotionByAction(action);
+ const motion=id?getItem(id)?.reusable?undefined:getItemMotion(id):getItemMotionByAction(action);
  if(motion?.itemId)return {...base,kind:'care',duration:motion.duration,motion};
  if(action==='play-alone')return {action:'play',kind:'social',duration:SOCIAL_DURATIONS.play};
  if(action==='read-alone')return {action:'focus',kind:'social',duration:8000};

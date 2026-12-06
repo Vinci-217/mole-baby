@@ -14,7 +14,10 @@ describe('stage-matched original play timelines',()=>{
    const rows=originalPlayTools(form);expect(rows).toHaveLength(11);
    for(const[source]of PLAY_TOOLS){
     const native=playToolClip(form,'uploaded-'+source)!;expect(native.level).toBe(level);
-    expect(rows.find(row=>row.clip.path.endsWith('/'+source+'.swf'))?.id).toBe(native.id);
+    const row=rows.find(row=>row.sourceId===source)!;
+    expect(row.clip).toBe(native);
+    if(row.item.reusable)expect(playToolClip(form,'use',row.sourceId)).toBe(native);
+    expect(uploadedMotion(form,'use',row.sourceId)).toBe(uploadedMotion(form,'official-'+row.id));
     const stale=playToolClip('junior','uploaded-'+source)!;
     for(const action of ['uploaded-'+source,'official-'+stale.id,'ambient-'+stale.id]){
      expect(playToolClip(form,action)?.id).toBe(native.id);

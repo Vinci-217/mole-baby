@@ -29,7 +29,7 @@ describe('clear need requirements',()=>{
   expect(activityBlockReason(p,'restaurant')).toBeNull();
   expect(activityBlockReason(p,'course','language')).toContain('30');
   expect(activityBlockReason({...p,stats:{...p.stats,energy:22.9}},'restaurant')).toContain('23');
-  expect(playBlockReason(p)).toContain('29.9');expect(mayPlay(p)).toBe(false);
+  expect(playBlockReason(p)).toContain('29 点');expect(mayPlay(p)).toBe(false);
  });
 });
 describe('quick, continuous sleep',()=>{

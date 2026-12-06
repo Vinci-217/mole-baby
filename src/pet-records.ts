@@ -1,4 +1,5 @@
 import type {GameState,PetStats} from './game';
+import {statusPoints} from './pet-status';
 export interface PetNote {id:string;text:string;done:boolean;createdAt:number;reply?:string}
 export interface StatChange {at:number;reason:string;delta:Partial<PetStats>}
 const fields=['hunger','thirst','cleanliness','happiness','health','energy'] as const;
@@ -15,7 +16,12 @@ export function normalizeStatHistory(value:unknown):StatChange[]{
  return value.slice(-40).flatMap(row=>{
   if(!row||!Number.isSafeInteger(row.at)||row.at<0||typeof row.reason!=='string'||!row.delta||typeof row.delta!=='object')return [];
   const delta:Partial<PetStats>={};
-  for(const key of fields)if(typeof row.delta[key]==='number'&&Number.isFinite(row.delta[key])&&Math.abs(row.delta[key])<=100&&row.delta[key]!==0)delta[key]=row.delta[key];
+  for(const key of fields){
+   const value=row.delta[key];
+   if(typeof value!=='number'||!Number.isFinite(value)||Math.abs(value)>100)continue;
+   const points=Math.sign(value)*Math.round(Math.abs(value));
+   if(points)delta[key]=points;
+  }
   return Object.keys(delta).length?[{at:row.at,reason:row.reason.slice(0,100),delta}]:[];
  });
 }
@@ -26,12 +32,14 @@ export function recordStatChange(before:GameState,after:GameState,reason:string,
  if(reason==='自然消耗与休息'&&before.activity?.kind==='restaurant'&&before.activity.continuous&&after.coins>before.coins)reason='餐厅打工收入与日常消耗';
  if(reason==='自然消耗与休息'&&before.activity&&!after.activity&&after.lastTick>=before.activity.endsAt)reason=before.activity.kind==='restaurant'?'餐厅工作完成与日常消耗':'课程完成与日常消耗';
  const delta:Partial<PetStats>={};
- for(const key of fields){const d=Math.round((after.stats[key]-before.stats[key])*1000)/1000;if(d)delta[key]=d;}
+ for(const key of fields){const d=statusPoints(after.stats[key])-statusPoints(before.stats[key]);if(d)delta[key]=d;}
  if(!Object.keys(delta).length)return after;
  const history=[...(after.statHistory??before.statHistory??[])],last=history.at(-1);
- if(['自然消耗与休息','餐厅打工收入与日常消耗'].includes(reason)&&last?.reason===reason&&at-last.at<15*60000){
-  const combined:Partial<PetStats>={};for(const key of fields){const d=Math.round(((last.delta[key]??0)+(delta[key]??0))*1000)/1000;if(d)combined[key]=d;}
-  history[history.length-1]={at,reason,delta:combined};
+ // A run of sub-point ticks can span more than 15 minutes without a visible
+ // change. Use the previous tick as well as the timestamp of the last entry.
+ if(['自然消耗与休息','餐厅打工收入与日常消耗'].includes(reason)&&last?.reason===reason&&at-Math.max(last.at,before.lastTick)<15*60000){
+  const combined:Partial<PetStats>={};for(const key of fields){const d=(last.delta[key]??0)+(delta[key]??0);if(d)combined[key]=d;}
+  if(Object.keys(combined).length)history[history.length-1]={at,reason,delta:combined};else history.pop();
  }else history.push({at,reason:reason.slice(0,100),delta});
  return {...after,statHistory:history.slice(-40)};
 }

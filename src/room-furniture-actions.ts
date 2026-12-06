@@ -22,12 +22,13 @@ export interface RoomFurniturePlayback {
 }
 
 const motions: Record<string, RoomFurnitureAction> = index;
-const mirrorRemark = {label: '照照魔法镜', line: '咦，镜子里也有一只拉姆！bibo~ 它也在看我呢！'};
+export const ROOM_MAGIC_MIRROR = 'original-160424';
+const mirrorRemark = {label: '使用拉姆魔法镜'};
 
 export function roomFurnitureAction(id:string):RoomFurnitureAction|undefined {
   return Object.hasOwn(motions,id)?motions[id]:undefined;
 }
-export const roomFurnitureRemark = (id: string) => id === 'original-160424' ? mirrorRemark : undefined;
+export const roomFurnitureRemark = (id: string) => id === ROOM_MAGIC_MIRROR ? mirrorRemark : undefined;
 export const isRamFurniture = (id: string) => roomFurnitureAction(id)?.includesPet === true || roomFurnitureRemark(id) !== undefined;
 export function isFurnitureEffect(id: string) {
   return roomFurnitureAction(id)?.includesPet === false;

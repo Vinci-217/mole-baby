@@ -1,5 +1,6 @@
 import {petColorName} from './pet-color';
 import { getItem, type GameState } from './game'
+import {statusPoints} from './pet-status'
 export interface CareGain { key:string; label:string; amount?:number; image:string }
 export interface CareFeedbackData { id:number; petId:number; gains:CareGain[] }
 const NEEDS = [
@@ -11,7 +12,7 @@ export function careGains(before:GameState,after:GameState,itemId:string):CareGa
   if(!item||before.createdAt!==after.createdAt)return []
   if(item.changesColor)return before.color===after.color?[]:[{key:'color',label:`变为${petColorName(after.color)}`,image:item.image}]
   return NEEDS.flatMap(([key,label,icon])=>{
-    const amount=Math.round(after.stats[key])-Math.round(before.stats[key])
+    const amount=statusPoints(after.stats[key])-statusPoints(before.stats[key])
     return (item[key]??0)>0&&amount>0?[{key,label,amount,image:`./assets/original/ui/${icon}.png`}]:[]
   })
 }
@@ -19,7 +20,7 @@ export function careGains(before:GameState,after:GameState,itemId:string):CareGa
 /** A completed game's receipt follows the real capped save changes. */
 export function gameGains(before:GameState,after:GameState):CareGain[] {
  if(before.createdAt!==after.createdAt)return []
- const coins=after.coins-before.coins,happiness=Math.round((after.stats.happiness-before.stats.happiness)*10)/10
+ const coins=after.coins-before.coins,happiness=statusPoints(after.stats.happiness)-statusPoints(before.stats.happiness)
  return [...(coins>0?[{key:'coins',label:'摩尔豆',amount:coins,image:'./assets/original/ui/icon-medal.png'}]:[]),...(happiness>0?[{key:'happiness',label:'心情',amount:happiness,image:'./assets/original/ui/icon-happy.png'}]:[])]
 }
 

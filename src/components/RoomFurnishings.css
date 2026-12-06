@@ -40,12 +40,17 @@
 .is-editing .room-piece:not(.is-selected) .room-placed-item:hover { outline: 1px dashed #a4713eaa; outline-offset: 2px; }
 .furniture-quick-actions {
   position: absolute;
-  display: grid;
-  grid-template-columns: repeat(var(--furniture-tool-columns), var(--furniture-tool-size));
-  gap: 3px;
+  inset: 0;
   z-index: 3;
+  pointer-events: none;
+}
+.furniture-piece-actions {
+  position: absolute;
+  display: flex;
+  gap: 3px;
   pointer-events: auto;
 }
+.furniture-piece-actions.layer-actions { flex-direction: column; }
 .furniture-quick-actions button {
   display: flex;
   align-items: center;
@@ -62,7 +67,7 @@
   box-shadow: 0 2px 5px #39210d24;
 }
 .furniture-quick-actions button:hover:not(:disabled) { background: #f2e4cb; }
-.furniture-quick-actions button:last-child:hover { color: #8e3f31; }
+.furniture-quick-actions .furniture-remove:hover { color: #8e3f31; }
 .furniture-quick-actions button:disabled { opacity: .5; }
 .furniture-quick-actions svg { width: 12px; height: 12px; }
 

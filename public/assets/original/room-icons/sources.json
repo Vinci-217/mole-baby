@@ -40,6 +40,12 @@
       "adaptation": "Direct raster export of original UI. Semantic use as desktop room navigation."
     }
   ],
+  "brandLogo": {
+    "file": "mole-world-logo.jpg",
+    "source": "https://n.sinaimg.cn/translate/733/w800h733/20191202/b6ad-ikcacer3320185.jpg",
+    "sha256": "3efba31e7dda694f3612d385817d4f16804de4e740ba2db0bbc59652774663fa",
+    "adaptation": "Classic Mole's World logo displayed at button size. Original downloaded image bytes preserved."
+  },
   "houseIcons": [
     {
       "file": "decorate.png",

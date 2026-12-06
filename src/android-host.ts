@@ -80,6 +80,7 @@ export function installAndroidHost(){
     preparePetDrag:()=>rpc('preparePetDrag'),dragPetToCursor:()=>rpc('dragPetToCursor'),startPetDrag:offset=>rpc('startPetDrag',offset??{}),endPetDrag:()=>rpc('endPetDrag'),
     setMouseThrough:enabled=>rpc('setMouseThrough',{enabled}),toggleAlwaysOnTop:()=>rpc('toggleAlwaysOnTop'),setMousePassthrough:ignore=>send('setMousePassthrough',{ignore}),
     setPetMode:enabled=>rpc('setPetMode',{enabled}),setRoomFullscreen:enabled=>rpc('setRoomFullscreen',{enabled}),startRoomResize:edge=>rpc('startRoomResize',{edge}),endRoomResize:()=>rpc('endRoomResize'),adjustRoomSize:(dx,dy)=>rpc('adjustRoomSize',{dx,dy}),openManorSite:()=>rpc('openManorSite'),
+    openDeepSeekApiKeys:()=>rpc('openDeepSeekApiKeys'),
     setCompanionPanel:(open,layout)=>rpc('setCompanionPanel',{open,layout}),setPetStatus:status=>rpc('setPetStatus',{status}),setPetEffectBounds:bounds=>rpc('setPetEffectBounds',{bounds}),setPetAppearance:form=>rpc('setPetAppearance',{form}),setPetCanMove:enabled=>rpc('setPetCanMove',{enabled}),
     setEdgeHiding:enabled=>rpc('setEdgeHiding',{enabled}),revealPet:()=>rpc('revealPet'),setEdgeHovered:hovered=>rpc('setEdgeHovered',{hovered}),setInteracting:enabled=>rpc('setInteracting',{enabled}),movePet:(dx,dy)=>rpc('movePet',{dx,dy}),wander:enabled=>rpc('wander',{enabled}),
     onStateChanged:callback=>{const off=on('state',v=>callback(v as unknown as DesktopState));callback(state);return off;},onPetModeChanged:callback=>on('state',v=>callback(v.petMode===true)),notify:(title,body)=>send('notify',{title,body}),

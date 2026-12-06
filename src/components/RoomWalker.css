@@ -8,6 +8,7 @@
 .classic-app .room-pet-position>.scene-pet{left:0;bottom:0;width:var(--room-pet-width,150px);height:calc(var(--room-pet-height,163px) + 20px);transform:translateX(-50%);pointer-events:none}
 .classic-app .room-pet-position .scene-character{width:var(--room-pet-width,150px);height:var(--room-pet-height,163px);pointer-events:auto}
 .room-ram-stage{display:contents}
+.room-mirror-smoke{position:absolute;left:50%;bottom:0;width:170%;max-width:none;transform:translateX(-50%);z-index:8;pointer-events:none;filter:brightness(0) invert(1)}
 .room-pet-position .scene-pet-name{top:calc(100% - var(--room-pet-foot-offset) + 8px);bottom:auto;line-height:1.3}
 .room-pet-position .scene-pet:has(.ram-official,.ram-uploaded,.ram-reading) .scene-pet-name{top:calc(100% + var(--room-performance-caption, 18px))}
 .room-pet-position .scene-pet-name small{margin-top:2px}

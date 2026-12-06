@@ -16,7 +16,7 @@
 | 宠物店地图 21 | 拉姆滑滑梯 | `lahm1` | 滑滑梯，216 帧 |
 | 宠物店地图 21 | 拉姆滚轮 | `playlahmMC.lahm2` | 跑滚轮，188 帧 |
 
-八件小屋家具的点击入口都是 `newEditHouseView.changeStatus`。它读取原件的 `mc2.needPet`，切换到第二状态，再按自家拉姆的颜色给 `pet.petBody` 着色。魔法镜由 `GoodsLogic` 调用随行拉姆的 `lamu_say`。本项目保留这次对白互动，预览中的台词按小屋角色的口吻改写。[客户端主模块](https://mole.61.com/dll/ClientAppDLL.swf) · [原物品配置](https://mole.61.com/dll/ClientConfigDLL.swf)
+八件小屋家具的点击入口都是 `newEditHouseView.changeStatus`。它读取原件的 `mc2.needPet`，切换到第二状态，再按自家拉姆的颜色给 `pet.petBody` 着色。魔法镜由 `GoodsLogic` 调用随行拉姆的 `lamu_say`。当前预览在原魔法镜入口增加烟雾、放大和缩小的小屋玩法。烟雾复用项目已有的 16 帧资源。拉姆放大和变身后散步属于本次适配。[客户端主模块](https://mole.61.com/dll/ClientAppDLL.swf) · [原物品配置](https://mole.61.com/dll/ClientConfigDLL.swf)
 
 宠物店的 `PlayShopPet` 启动原文件内的身体、帽子与设施时间轴。表中帧数按应用取帧范围计，10 段动画均为 24 fps。小屋中的尺寸、摆放角度和点击范围是项目适配。地图 141 带有同一组滑梯和滚轮角色轨迹，轮子的身体轨迹相同，滑梯仅有两个关键帧的倾斜参数精度不同。该文件缺少地图 21 供 `PlayShopPet` 使用的两枚点击入口，归为同组原片的另一版本。[地图 21 原文件](https://mole.61.com/resource/map/21.swf) · [地图 141 存档原件](https://github.com/Miigon/RecMoleRes/blob/7a6d6b3c7037a85afb28ad6abd4d7f4adfddb5ff/root/resource/map/141.swf)
 
@@ -45,6 +45,6 @@
 
 ## 原版木浴盆
 
-`lamubone.swf` 的 `wash` 带有木浴盆原图形 205 和拉姆、浴盆、泡沫分层。初级、中级、高级和经典超拉分别使用 Sprite 316、1112、1632、1906，对应 191、205、206、212 个可见帧，保持 24 fps。导出包括浴盆淡入、洗澡和浴盆淡出，小屋根据首帧的身体宽度和脚线登记坐标。道具归到「背包 → 清洁」，可重复使用，从旧预览档的家具所有权迁移一次。神力及三系的同款原片未确认，使用现有清洁动作回退。[原客户端角色 SWF](https://raw.githubusercontent.com/Miigon/RecMoleRes/7a6d6b3c7037a85afb28ad6abd4d7f4adfddb5ff/root/resource/NPC/lamubone.swf)
+`lamubone.swf` 的 `wash` 使用木浴盆原图形 205 作为临时道具。初级、中级、高级和经典超拉分别使用 Sprite 316、1112、1632、1906。浴盆淡入、洗澡、浴盆淡出的原片导出保存在本地素材库 `research/room-furniture-bath-2026-12-02/care-frames/`。[原客户端角色 SWF](https://raw.githubusercontent.com/Miigon/RecMoleRes/7a6d6b3c7037a85afb28ad6abd4d7f4adfddb5ff/root/resource/NPC/lamubone.swf)
 
 原小屋摆件「拉姆泡沫浴缸」`160371` 和「拉姆恒温浴缸」`160508` 仍播放各自的泡沫动效。检查了两件家具及相关温泉摆件的点击层，未找到让自家拉姆入浴的入口，也未确认独立的澡堂地图。[台版官方物品公告](https://www.61.com.tw/molemain/news/page/MzYjXyMyI18jMzYwNg__)

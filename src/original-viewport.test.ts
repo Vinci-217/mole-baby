@@ -40,6 +40,17 @@ describe('original drawing surfaces',()=>{
   expect(top).toBeCloseTo(60);
   expect(top+paint.height*fit.scale).toBeCloseTo(182);
  });
+ it('keeps the same portrait scale as a pose moves inside a tall transparent source',()=>{
+  const surface={x:0,y:-100,width:128,height:340},portrait={x:0,y:0,width:120,height:130};
+  const largest={width:98,height:119};
+  const raised={x:20,y:-80,width:95,height:103},landed={x:20,y:75,width:88,height:110};
+  const first=fitDrawingSurface(surface,raised,portrait,largest);
+  const last=fitDrawingSurface(surface,landed,portrait,largest);
+  expect(first.scale).toBe(1);
+  expect(last.scale).toBe(1);
+  expect(raised.y+first.y).toBe(4);
+  expect(landed.y+last.y+landed.height).toBe(126);
+ });
  it('uses the live window origin after a panel closes at fractional zoom',()=>{
   const native={workArea:{x:0,y:0,width:1200,height:850},scale:.81};
   const visible=visibleDesktopDrawingArea(native,{x:1094,y:705,width:160,height:239});

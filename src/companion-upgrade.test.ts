@@ -45,6 +45,15 @@ describe('recovery items and status receipts',()=>{
   expect(p.statHistory?.length).toBe(2);expect(p.statHistory?.[1].delta.hunger).toBeLessThan(0);
   const restored=parseSave(JSON.stringify(p),p.lastTick)!;expect(restored.statHistory).toEqual(p.statHistory);
  });
+ it('keeps integer history across fractional accrual and restores old fractional records',()=>{
+  const pet=createPet('小叶','red',NOW);
+  const before={...pet,stats:{...pet.stats,hunger:42.7}};
+  const after={...before,stats:{...before.stats,hunger:41.9}};
+  const next=recordStatChange(before,after,'自然消耗与休息',NOW);
+  expect(next.statHistory?.at(-1)?.delta.hunger).toBe(-1);
+  const old={...pet,statHistory:[{at:NOW,reason:'旧记录',delta:{hunger:-2.5,happiness:.2}}]};
+  expect(parseSave(JSON.stringify(old),NOW)?.statHistory?.[0].delta).toEqual({hunger:-3});
+ });
  it('separates earned work rewards from natural decay in status reasons',()=>{
   const pet={...createPet('小叶','blue',NOW),growth:60},working=beginActivity(pet,'restaurant',undefined,NOW).state;
   const done=tick(working,working.activity!.endsAt),recorded=recordStatChange(working,done,'自然消耗与休息',done.lastTick);

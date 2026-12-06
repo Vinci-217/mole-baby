@@ -31,11 +31,13 @@ async function verifyOriginalRoom(page,desktop){
   const tools=page.getByRole('navigation',{name:'小屋工具',exact:true});
   const decor=tools.getByRole('button',{name:'布置小屋',exact:true});
   const petSize=tools.getByRole('button',{name:'调整小屋拉姆大小',exact:true});
-  const site=tools.getByRole('button',{name:'进入摩尔庄园',exact:true});
-  const [decorBox,sizeBox,siteBox]=await Promise.all([decor.boundingBox(),petSize.boundingBox(),site.boundingBox()]);
-  assert.ok(decorBox&&sizeBox&&siteBox,'The right-side room tools must be visible');
-  assert.ok(Math.abs(decorBox.x-sizeBox.x)<=1&&Math.abs(sizeBox.x-siteBox.x)<=1,'The room tools must share one column');
-  assert.ok(decorBox.y<sizeBox.y&&sizeBox.y<siteBox.y,'The room tools should stack as decorate, resize and manor');
+  const site=page.locator('.scene-top-actions').getByRole('button',{name:'进入摩尔庄园',exact:true});
+  const fullscreen=page.getByRole('button',{name:'全屏查看小屋',exact:true});
+  const [decorBox,sizeBox,siteBox,fullscreenBox]=await Promise.all([decor.boundingBox(),petSize.boundingBox(),site.boundingBox(),fullscreen.boundingBox()]);
+  assert.ok(decorBox&&sizeBox&&siteBox&&fullscreenBox,'All room controls must be visible');
+  assert.ok(Math.abs(decorBox.x-sizeBox.x)<=1&&decorBox.y<sizeBox.y,'Decorate and resize remain together in the side tools');
+  assert.ok(siteBox.x+siteBox.width<=fullscreenBox.x&&Math.abs(siteBox.y-fullscreenBox.y)<=1,'The manor logo sits beside the fullscreen control in the header');
+  await expect(site.locator('img')).toHaveAttribute('src',/mole-world-logo\.jpg$/);
   if(desktop){
    await desktop.evaluate(({shell})=>{globalThis.__originalOpenExternal=shell.openExternal;globalThis.__manorLinks=[];shell.openExternal=async url=>globalThis.__manorLinks.push(url)});restoreExternal=true;
    await site.click();await expect.poll(()=>desktop.evaluate(()=>globalThis.__manorLinks)).toEqual(['https://mole.61.com/']);

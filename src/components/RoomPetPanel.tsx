@@ -5,6 +5,7 @@ import type {GameState} from '../game';
 import {getCompanionMood} from '../companion-memory';
 import type {CompanionMemory} from '../companion-memory';
 import {StatusRules,StatusHistory} from './PetStatus';
+import {STATUS_FIELDS,statusPoints} from '../pet-status';
 import './RoomPetPanel.css';
 
 interface Props {
@@ -45,8 +46,10 @@ export default function RoomPetPanel({pet,memory,portraitRef,onRename,onWake,onM
     </div>
     <div role="status" className="room-pet-mood-reply">{reply}</div>
     <div className="room-pet-stats">
-      {([['hunger','饱食'],['thirst','水分'],['cleanliness','清洁'],['happiness','心情'],['health','健康'],['energy','精力']] as const)
-        .map(([key,label])=><label key={key}><span>{label}</span><progress max={100} value={pet.stats[key]}/><b>{Math.round(pet.stats[key])}</b></label>)}
+      {STATUS_FIELDS.map(([key,label])=>{
+        const points=statusPoints(pet.stats[key]);
+        return <label key={key}><span>{label}</span><progress max={100} value={points}/><b>{points}</b></label>;
+      })}
     </div>
     <div className="room-status-help">
       <button className="game-button small" aria-label="状态值变化规则" aria-pressed={rules} onClick={()=>setRules(v=>!v)}>状态值变化规则 ?</button>

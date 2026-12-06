@@ -37,14 +37,14 @@ it('only exposes the handbook products on their original pages and can put each 
   ['180002','180001','180008'],['180003','180005','180009','180024'],
   ['180004','180023','180097','180115'],[],
  ]);
- const pet=createPet('小芽','blue',now);
+ const pet={...createPet('小芽','blue',now),coins:6000};
  for(const {itemId} of pages.flat()){
   const item=getItem(itemId)!;
   const result=buyItems(pet,{[itemId]:1},'handbook');
   expect(result).toMatchObject({ok:true,state:{coins:pet.coins-item.price,inventory:{[item.id]:1}}});
   if(item.reusable){
    expect(buyItems(result.state,{[itemId]:1},'handbook')).toMatchObject({ok:false,state:result.state});
-   expect(buyItems(pet,{[itemId]:1})).toMatchObject({ok:false,state:pet});
+   expect(buyItems(result.state,{[itemId]:1})).toMatchObject({ok:false,state:result.state});
   }
  }
 });

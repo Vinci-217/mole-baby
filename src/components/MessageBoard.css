@@ -23,7 +23,6 @@
 .message-board-original .card-done{position:absolute;left:127px;top:172px;width:58px;height:16px;background:#f2e6c9;border:0;padding:0;color:#b45416;font:10px/16px 'Microsoft YaHei',sans-serif;cursor:pointer;translate:none}
 .message-board-empty{position:absolute;left:39px;top:40px;width:180px;font-size:12px;color:#8f765c;line-height:1.8}
 .message-board-footer{position:absolute;left:302px;top:483px;width:174px;height:27px;display:flex;align-items:center;justify-content:space-evenly;color:#4b341d;font-size:12px}
-.message-board-save-note{margin:5px 0 0;padding:5px 10px;background:#fff5dfed;border-radius:7px;font-size:11px;color:#725133;text-align:center}
 .message-board-mobile-bar{display:none}
 .board-compose-overlay{position:absolute;inset:0;z-index:3;display:grid;place-items:center;background:#3925125c;padding:12px}
 .board-compose{position:relative;width:min(504px,100%);aspect-ratio:1009/518;background:#f0e3ca;padding:0;box-sizing:border-box;border-radius:5px}
@@ -38,7 +37,7 @@
 .board-compose-error{position:absolute;left:7%;top:100%;width:85%;margin:6px 0;padding:7px 9px;border:1px solid #bd7953;border-radius:5px;background:#fff3de;color:#9e3c25;font-size:12px;line-height:1.5}
 .board-inline-error{padding:7px 10px;background:#fff3de;color:#9e3c25;font-size:12px}
 .board-remove{background:#fff3d8;padding:20px;border:3px solid #956431;border-radius:12px}.board-remove p{margin-bottom:14px}.board-remove button{margin:0 6px;border:1px solid #b67d3c;border-radius:5px;background:#fff2d5;padding:3px 13px;color:#a84c17;font-size:12px}
-@media(max-width:700px){.message-board-overlay{padding:7px}.message-board-window{max-height:calc(var(--app-height,100vh) - 14px)}.message-board-mobile-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 9px;background:#ffedc9;border:1px solid #b67a36;border-radius:9px 9px 0 0;font-size:11px}.message-board-mobile-bar button{width:28px;height:28px;min-height:28px;background:#d2a361;color:#6e431e;border:0;border-radius:50%;font-size:22px;padding:0;line-height:28px}.message-board-scroll{max-height:calc(var(--app-height,100vh) - 95px)}.message-board-original>.board-close{visibility:hidden}.message-board-save-note{font-size:10px}.board-compose textarea{font-size:13px;line-height:1.5}}
+@media(max-width:700px){.message-board-overlay{padding:7px}.message-board-window{max-height:calc(var(--app-height,100vh) - 14px)}.message-board-mobile-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 9px;background:#ffedc9;border:1px solid #b67a36;border-radius:9px 9px 0 0;font-size:11px}.message-board-mobile-bar button{width:28px;height:28px;min-height:28px;background:#d2a361;color:#6e431e;border:0;border-radius:50%;font-size:22px;padding:0;line-height:28px}.message-board-scroll{max-height:calc(var(--app-height,100vh) - 95px)}.message-board-original>.board-close{visibility:hidden}.board-compose textarea{font-size:13px;line-height:1.5}}
 .message-card-art{position:absolute;inset:0;width:241px;height:192px;pointer-events:none}
 .message-board-original .message-card:not(.has-reply) .message-card-content{height:129px}
 .message-board-original>.message-board-empty{left:160px;top:210px;width:450px;margin:0;text-align:center;color:#79502a;font-size:15px}

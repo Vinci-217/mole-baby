@@ -9,11 +9,11 @@ import argparse,json,hashlib,math
 import numpy as np
 from PIL import Image
 
-p=argparse.ArgumentParser();p.add_argument('--work',type=Path,required=True);p.add_argument('--repo',type=Path,default=Path(__file__).resolve().parents[2]);p.add_argument('--forms');a=p.parse_args()
+p=argparse.ArgumentParser();p.add_argument('--work',type=Path,required=True);p.add_argument('--repo',type=Path,default=Path(__file__).resolve().parents[2]);p.add_argument('--forms');p.add_argument('--action',choices=('joy','grumpy'));a=p.parse_args()
 out=a.repo/'public/assets/original/emotions';out.mkdir(parents=True,exist_ok=True)
 ids={'junior':936,'middle':1532,'senior':1777,'super':940,'water':538,'wood':1029,'fire':898}
 runtime={'fps':24,'columns':8,'cell':[192,208],'forms':{}}
-if a.forms:
+if a.forms or a.action:
  runtime=json.loads((out/'runtime.json').read_text())
 def coverage(n,probe):
  x=np.asarray(n);d=x[:,:,:3].astype(float)-np.asarray(probe)[:,:,:3].astype(float)
@@ -25,8 +25,9 @@ for form,sid in ids.items():
  ordinary=form in ['junior','middle','senior'];specs=json.loads((a.work/('clips.json' if ordinary else form+'-clips.json')).read_text());specs=specs[form] if ordinary else specs
  nd=next((a.work/('frames' if ordinary else form+'-frames')).glob(f'DefineSprite_{sid}_*'));pd=next((a.work/('ordinary-probe-frames' if ordinary else form+'-probe-frames')).glob(f'DefineSprite_{sid}_*'))
  target=np.array(Image.open(a.repo/f'public/assets/classic/{form}-mask.png').convert('RGBA'))[:208,:192];ty,tx=np.where((target[:,:,:3].sum(2)>90)&(target[:,:,3]>100));target_width=tx.max()-tx.min()+1;target_x=(tx.min()+tx.max()+1)/2;target_bottom=ty.max()+1
- runtime['forms'][form]={}
+ runtime['forms'].setdefault(form,{})
  for action,label in [('joy','happy'),('grumpy','angry')]:
+  if a.action and a.action!=action:continue
   spec=specs[label];frames=list(range(spec['start'],spec['start']+spec['count']))
   if action=='grumpy':
    opening=frames[:min(8 if form=='junior' else 12,spec['count']-1)];frames=opening+[opening[-1]]*(10 if form=='junior' else 4)+opening[-2::-1]
@@ -58,6 +59,17 @@ for form,sid in ids.items():
    atlas.save(out/f'{form}-{action}-{kind}.png',optimize=True)
   runtime['forms'][form][action]={'sourceSprite':sid,'sourceAction':label,'sourceClip':spec['child'],'sourceFrames':source_frames,'frameCount':len(frame_map),'frameMap':frame_map,'rows':rows,'reducedFrame':frame_map[min(len(frame_map)-1,12)],'viewport':[left,top,width,height]}
   print(form,action,len(frame_map),flush=True)
+for form,actions in runtime['forms'].items():
+ for action,clip in actions.items():
+  _,_,width,height=clip.get('viewport',[0,0,*runtime['cell']])
+  columns=runtime['columns']
+  with Image.open(out/f'{form}-{action}-neutral.png') as atlas:
+   alpha=atlas.convert('RGBA').getchannel('A')
+   clip['paintFrames']=[]
+   for pose in range(max(clip['frameMap'])+1):
+    x,y=pose%columns*width,pose//columns*height
+    box=alpha.crop((x,y,x+width,y+height)).getbbox()
+    clip['paintFrames'].append([box[0],box[1],box[2]-box[0],box[3]-box[1]] if box else None)
 (out/'runtime.json').write_text(json.dumps(runtime,separators=(',',':'))+'\n')
 (out/'checksums.json').write_text(json.dumps({p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in out.glob('*.png')},indent=2)+'\n')
-(out/'source.json').write_text(json.dumps({'sourceFiles':json.loads((a.repo/'public/assets/original/football/source.json').read_text())['sourceFiles'],'adaptation':'Original happy source frames; short original angry opening followed in reverse for a finite mild frown, excluding the junior screaming section. Common compact body registration; no new face drawing.'},indent=2)+'\n')
+(out/'source.json').write_text(json.dumps({'sourceFiles':json.loads((a.repo/'public/assets/original/football/source.json').read_text())['sourceFiles'],'adaptation':'Original happy source frames. Short original angry opening followed in reverse for a finite mild frown, excluding the junior screaming section. The padded viewport retains the full registered pose. Per-pose painted bounds set the portrait framing.'},indent=2)+'\n')

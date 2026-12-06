@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import type { CSSProperties } from 'react';
-import { buyItems, getItem, getStage, ITEMS, MAX_INVENTORY } from '../game';
+import { buyItems, getItem, getStage, MAX_INVENTORY } from '../game';
 import type { GameState, ItemCategory, PetItem } from '../game';
+import { SHOP_ITEMS } from '../catalog';
 import { itemEffectLine } from './CarePocket';
 import './ShopBook.css';
 
@@ -11,6 +12,7 @@ const books: { id: ItemCategory; title: string; short: string; color: string; ic
   { id: 'drink', title: '咕嘟饮品', short: '饮品', color: '#67b3c4', icon: '180002' },
   { id: 'clean', title: '香香手册', short: '清洁', color: '#93b454', icon: '180003' },
   { id: 'medicine', title: '健康宝典', short: '药水', color: '#cf88a5', icon: '180005' },
+  { id: 'toy', title: '玩具', short: '玩具', color: '#a591c3', icon: '180004' },
 ];
 
 export interface ShopBookProps {
@@ -28,7 +30,7 @@ export default function ShopBook({pet, onBuy, initialCategory = 'food'}: ShopBoo
   const [batch, setBatch] = useState(false);
   const [order, setOrder] = useState<{ quantities: Record<string, number>; message: string }>({quantities:{},message:''});
   const book = books.find(value => value.id === category)!;
-  const items = ITEMS.filter(item => item.category === category);
+  const items = SHOP_ITEMS.filter(item => item.category === category);
   const pages = Math.max(1, Math.ceil(items.length / BOOK_PAGE_SIZE));
   const visible = items.slice(page * BOOK_PAGE_SIZE, (page + 1) * BOOK_PAGE_SIZE);
   const selected = visible.find(item => item.id === selectedId) ?? visible[0];

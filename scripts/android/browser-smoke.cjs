@@ -23,10 +23,15 @@ async function swipeDock(page){
  const dock=page.locator('.room-dock');
  if(!await dock.evaluate(n=>n.scrollWidth>n.clientWidth+1))return;
  const bounds=await dock.boundingBox();
- await swipeHorizontally(page,bounds.x+bounds.width-20,bounds.y+bounds.height/2,40-bounds.width);
- await expect.poll(()=>dock.evaluate(n=>n.scrollLeft)).toBeGreaterThan(0);
  const settings=dock.getByRole('button',{name:'陪伴设置',exact:true});
- await expect.poll(()=>settings.evaluate(n=>{const r=n.getBoundingClientRect(),p=n.parentElement.getBoundingClientRect();return r.left>=p.left&&r.right<=p.right})).toBe(true);
+ const onScreen=()=>settings.evaluate(n=>{const r=n.getBoundingClientRect(),p=n.parentElement.getBoundingClientRect();return r.left>=p.left&&r.right<=p.right});
+ // The whole row can be wider than one usable finger swipe on small phones.
+ for(let swipe=0;swipe<3&&!await onScreen();swipe++){
+  const previous=await dock.evaluate(node=>node.scrollLeft);
+  await swipeHorizontally(page,bounds.x+bounds.width-20,bounds.y+bounds.height/2,40-bounds.width);
+  await expect.poll(()=>dock.evaluate(node=>node.scrollLeft)).toBeGreaterThan(previous);
+ }
+ await expect.poll(onScreen).toBe(true);
  await settings.tap();await expect(page.getByRole('region',{name:'安卓陪伴设置',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'关闭面板',exact:true}).tap();
 }
@@ -80,7 +85,15 @@ async function scenario(viewport,label){
  }
  await page.screenshot({path:path.join(output,`${label}-house.png`)});await fitLandscapeSpeech(page,label);await swipeDock(page);
  await panel(page,'进入商店');await expect(page.locator('.book-product')).toHaveCount(9);const selected=await page.locator('.book-item-detail').getAttribute('data-selected-item');const prior=await save(page);await page.locator('.book-buy').click();await expect.poll(async()=>(await save(page)).inventory[selected]).toBe((prior.inventory[selected]||0)+1);await fit(page);await artwork(page);await page.screenshot({path:path.join(output,`${label}-shop.png`)});
- await panel(page,'打开背包');await expect(page.locator('.pocket-slot')).toHaveCount(16);const slot=page.locator('.pocket-slot[data-item-id]').first(),id=await slot.getAttribute('data-item-id'),before=await save(page);await slot.click();await expect.poll(async()=>(await save(page)).inventory[id]).toBe(before.inventory[id]-1);assert.equal(await page.locator('.pocket-slot').first().evaluate(e=>Math.abs(e.getBoundingClientRect().width-e.getBoundingClientRect().height)<1),true);await fit(page);
+ await panel(page,'打开背包');
+ const slot=page.locator(`.pocket-slot[data-item-id="${selected}"]`),before=await save(page);
+ await expect(slot).toHaveAttribute('data-count',String(before.inventory[selected]));
+ await expect(page.locator('.pocket-slot-blank')).toHaveCount(0);
+ const icon=await slot.locator('img').boundingBox();
+ assert.equal(icon.width,icon.height,'Room inventory thumbnails must stay square');
+ await slot.tap();
+ await expect.poll(async()=>(await save(page)).inventory[selected]).toBe(before.inventory[selected]-1);
+ await fit(page);
  await panel(page,'陪伴设置');await expect(page.getByRole('region',{name:'安卓陪伴设置',exact:true})).toBeVisible();await page.getByRole('button',{name:'设置悬浮窗权限',exact:true}).click();await expect.poll(async()=>page.evaluate(()=>window.__androidTest.permissions.overlay)).toBe(true);
  const wifi=page.getByRole('switch',{name:'Wi-Fi 下自动下载更新',exact:true});
  await expect(wifi).toHaveAttribute('aria-checked','false');

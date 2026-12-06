@@ -53,7 +53,7 @@ describe('every costume retains its rig throughout ordinary interactions',()=>{
   }
   for(const [, ,form] of forms){
    for(const action of actions){const plan=costumeAction(action,form);assert(plan.kind);assert(plan.duration===null||Number.isFinite(plan.duration)&&plan.duration>0);}
-   for(const item of ITEMS){const plan=costumeAction('use',form,item.id);assert.equal(plan.kind,item.category==='toy'?item.sourceId==='180004'?'social':'toy':'care',item.id);}
+   for(const item of ITEMS){const plan=costumeAction('use',form,item.id);assert.equal(plan.kind,item.reusable?item.sourceId==='180004'?'social':'toy':'care',item.id);}
   }
  },30000);
  it('keeps growth, colour, possessions and earned memories independent of adapted gestures',()=>{

@@ -69,10 +69,31 @@ function nearbyWanderTarget(bounds,area,anchor=bounds,random=Math.random,scale=1
 
 module.exports = { scaledPetMetrics, PET_SIZE, PET_PADDING, fitPetBounds, cornerSide, cornerBounds, edgeOffset, canAnimateDesktop, nearbyWanderTarget };
 
-/** A 216px pocket follows the pet without changing its physical anchor. */
-function compactPanelBounds(base, area,scale=1) {
+let chatLayout;
+module.exports.chatLayoutReady = import('./desktop-chat-layout.mjs').then(layout => { chatLayout = layout; });
+
+/** Expand the transparent host around the controls and the unchanged pet. */
+function chatPanelBounds(base, area, scale) {
+  const {size}=scaledPetMetrics(scale);
+  const boxes=chatLayout.desktopChatLayout({...base,...size},area,scale);
+  const {input,reply}=boxes;
+  const x=Math.floor(Math.min(base.x,input.x,reply.x));
+  const y=Math.floor(Math.min(base.y,input.y,reply.y));
+  const right=Math.ceil(Math.max(base.x+size.width,input.x+input.width,reply.x+reply.width));
+  const bottom=Math.ceil(Math.max(base.y+size.height,input.y+input.height,reply.y+reply.height));
+  return {
+    bounds:{x,y,width:right-x,height:bottom-y},
+    panelSide:'right',
+    geometry:{petX:base.x-x,petY:base.y-y,...chatLayout.chatPanelGeometry(boxes,{x,y}),scale:1},
+  };
+}
+
+/** A pocket follows the pet without changing its physical anchor. */
+function compactPanelBounds(base, area,scale=1,layout='compact') {
+  if(layout==='chat')return chatPanelBounds(base,area,scale);
   const {size:PET_SIZE,padding:PET_PADDING}=scaledPetMetrics(scale);
-  const width=Math.round(212*scale),height=Math.round(216*scale),gap=20*scale,margin=4;
+  const gap=20*scale,margin=4;
+  const width=Math.round(212*scale),height=Math.round(216*scale);
   const right=base.x+PET_PADDING.left+100*scale+gap,left=base.x+PET_PADDING.left-width-gap;
   const side=right+width<=area.x+area.width-margin?'right':'left';
   const x=Math.round(Math.max(area.x+margin,Math.min(side==='right'?right:left,area.x+area.width-width-margin)));

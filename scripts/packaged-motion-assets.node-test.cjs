@@ -3,7 +3,10 @@ const{verifyMotionResources}=require('./packaged-motion-assets.cjs');
 async function fixture(t,unpacked){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'mole-motion-package-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));const app=path.join(root,'app'),archive=path.join(root,'app.asar');
  for(const group of ['uploaded-actions','daily-frames']){const folder=path.join(app,'dist/assets/original',group,'sample');fs.mkdirSync(folder,{recursive:true});fs.writeFileSync(path.join(folder,'mask.webp'),Buffer.from('verified original texture '+group))}
- fs.writeFileSync(path.join(app,'package.json'),'{"name":"mole-baby"}');await asar.createPackageWithOptions(app,archive,unpacked?{unpack:'**/assets/original/{uploaded-actions,daily-frames}/**/*'}:{});return{app,archive};
+ fs.writeFileSync(path.join(app,'package.json'),'{"name":"mole-baby"}');
+ const options=unpacked?{unpackDir:'dist/assets/original/{uploaded-actions,daily-frames}'}:{};
+ await asar.createPackageWithOptions(app,archive,options);
+ return{app,archive};
 }
 test('split motion payload keeps the complete ASAR namespace and validates its external texture bytes',async t=>{
  const f=await fixture(t,true),result=await verifyMotionResources(f.archive,path.join(f.app,'dist'));assert.equal(result.files,2);assert.ok(result.bytes>0);

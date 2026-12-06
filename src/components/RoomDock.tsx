@@ -1,4 +1,4 @@
-type Destination='restaurant'|'status'|'food'|'shop'|'games'|'school'|'growth'|'memories'|'wardrobe'|'settings';
+type Destination='restaurant'|'status'|'food'|'shop'|'games'|'school'|'growth'|'chat'|'memories'|'wardrobe'|'settings';
 const destinations:{id:Destination;label:string;name:string;image:string}[]=[
  {id:'status',label:'状态',name:'我的拉姆',image:'ui/status-health'},
  {id:'food',label:'背包',name:'打开背包',image:'ui/toolbar-bag-normal'},
@@ -7,6 +7,7 @@ const destinations:{id:Destination;label:string;name:string;image:string}[]=[
  {id:'restaurant',label:'餐厅',name:'进入拉姆餐厅',image:'restaurant/dock'},
  {id:'school',label:'学院',name:'进入拉姆学院',image:'room-icons/school'},
  {id:'growth',label:'成长',name:'成长手册',image:'ui/sprout'},
+ {id:'chat',label:'聊天',name:'和拉姆聊天',image:'ui/toolbar-talk-normal'},
  {id:'memories',label:'回忆',name:'照料回忆',image:'ui/icon-book-large'},
  {id:'wardrobe',label:'衣橱',name:'拉姆小衣橱',image:'wardrobe/party-cap'},
  {id:'settings',label:'设置',name:'陪伴设置',image:'room-icons/settings'},

@@ -1,43 +1,203 @@
-name: Transfer verified macOS room test package
+name: Apple silicon shared item review
 on:
   push:
     branches: [preview/build-mac-test]
 permissions:
-  actions: read
+  contents: read
+concurrency:
+  group: mole-baby-shared-item-mac-preview
+  cancel-in-progress: false
 jobs:
-  transfer:
+  arm64:
     if: github.repository == 'Vinci-217/mole-baby' && github.ref == 'refs/heads/preview/build-mac-test'
-    runs-on: ubuntu-latest
-    timeout-minutes: 9
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      ELECTRON_DEV: '0'
+      MOLE_ANIMATION_PREVIEW: '1'
+      MOLE_MAC_DISTRIBUTION: local
+      MOLE_BABY_DISABLE_UPDATES: '1'
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      VITE_WEB_APP: '0'
+      MOLE_REVIEW_SOURCE: '9221ecf98ae6766fa8e12c477d0a3267bd06d753'
     steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          name: mole-baby-mac-arm64-room-test-encrypted
-          path: source
-          run-id: '47020665788'
-          github-token: ${{ github.token }}
-      - name: Split the existing authenticated ciphertext into two archives
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Use the verified, unchanged library for on-demand books
+        shell: bash
         run: |
           set -euo pipefail
-          test -s source/manifest.json
-          mkdir part-0 part-1
-          split -b 400m -d -a 1 source/mole-baby-mac-arm64.dmg.enc ciphertext-
-          test -s ciphertext-0 && test -s ciphertext-1 && test ! -e ciphertext-2
-          cmp source/mole-baby-mac-arm64.dmg.enc <(cat ciphertext-0 ciphertext-1)
-          mv ciphertext-0 part-0/
-          mv ciphertext-1 part-1/
-          cp source/manifest.json part-0/
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+          index="$RUNNER_TEMP/canonical-book-packs.json"
+          curl --fail --silent --show-error --location --retry 3 'https://github.com/Vinci-217/mole-baby/releases/download/assets-556b9fad26cace258fa46191/book-packs.json' -o "$index"
+          printf '%s  %s\n' 92e58de679baa6e5cf080cf1bfcbf4aebaadba202679108b913d24d97a88a2af "$index" | shasum -a 256 -c
+          python3 scripts/split-resource-packs.py dist "$RUNNER_TEMP/mole-book-packs" --light-renderer dist-preview --book-index "$index"
+          mv dist "$RUNNER_TEMP/mole-dist-full"
+          mv dist-preview dist
+          node scripts/verify-offline-assets.cjs dist
+      - name: Make and mount the preview DMG
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --no-install electron-builder --config electron-builder.mac.cjs --mac dmg --arm64 --publish never
+          node scripts/verify-mac-package.cjs arm64 --bundle-only
+      - name: Verify shared item use in the packaged macOS application
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const { _electron, expect } = require('@playwright/test');
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const {reloadWithStorage} = require('./scripts/smoke-storage.cjs');
+          const {openActions, enterHome, roomTab, toDesktop} = require('./scripts/smoke-helpers.cjs');
+          
+          async function playMenu(page) {
+            await (await openActions(page)).getByRole('button', {name:'玩耍', exact:true}).click();
+            const menu=page.getByRole('region', {name:'原版互动与自然动作', exact:true});
+            await menu.getByRole('tab', {name:'道具', exact:true}).click();
+            return menu;
+          }
+          
+          const save=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('ramu-house-save-v1')));
+          async function useFootball(page, avatar, button) {
+            const before=await save(page);
+            await button.click();
+            const canvas=avatar.locator('canvas[data-sheet="football"][data-loaded="true"]');
+            await expect(canvas).toBeVisible({timeout:25000});
+            const shape=await canvas.evaluate(node=>[node.dataset.form, node.width, node.height]);
+            await expect(canvas).toHaveCount(0, {timeout:35000});
+            await expect.poll(async()=>Math.round((await save(page)).stats.happiness-before.stats.happiness)).toBe(15);
+            const after=await save(page);
+            assert.equal(after.inventory['180004'],1);
+            assert.equal(Math.round(before.stats.hunger-after.stats.hunger),1);
+            assert.equal(Math.round(before.stats.energy-after.stats.energy),1);
+            return shape;
+          }
+          
+          (async()=>{
+            assert.equal(process.arch,'arm64');
+            const executable=path.resolve('release/mac-arm64/拉姆.app/Contents/MacOS/拉姆');
+            const profile=fs.mkdtempSync(path.join(process.env.RUNNER_TEMP,'mole-mac-qa-'));
+            const app=await _electron.launch({executablePath:executable,args:['--user-data-dir='+profile]});
+            try {
+              const page=await app.firstWindow();
+              page.setDefaultTimeout(25000);
+              const errors=[];
+              page.on('pageerror',error=>errors.push(error.message));
+              await page.waitForFunction(()=>typeof window.desktop?.getState==='function');
+              const now=Date.now();
+              await reloadWithStorage(page,{
+                'ramu-house-save-v1':JSON.stringify({
+                  version:1,name:'试玩拉姆',color:'blue',createdAt:now-5000,lastTick:now,
+                  growth:60,coins:2000,inventory:{'180011':1,'drawing-kit':1},
+                  stats:{hunger:90,thirst:90,cleanliness:45,happiness:48,health:100,energy:90},
+                  sleeping:false,completedGames:0,lastRewardAt:0,
+                }),
+                'ramu-house-preferences-v2':JSON.stringify({
+                  sound:false,gameSound:false,lively:false,presence:false,outings:false,roomWander:false,reminders:false,
+                }),
+              });
+              await page.locator('[data-testid="desktop-character"], .scene-character').first().waitFor({state:'attached'});
+              if(await page.locator('.scene-character').isVisible())await toDesktop(page);
+              let menu=await playMenu(page);
+              await expect(menu.getByRole('button',{name:'播放足球',exact:true})).toBeDisabled();
+              await expect(menu.getByRole('button',{name:'播放涂鸦二',exact:true})).toBeEnabled();
+              await page.getByRole('button',{name:'关闭小窗',exact:true}).click();
+              await enterHome(page);
+              await roomTab(page,'商店');
+              const shop=page.getByRole('region',{name:'拉姆用品商店',exact:true});
+              await shop.getByRole('button',{name:'翻开玩具商品书',exact:true}).click();
+              assert.deepEqual(await shop.locator('.book-product[data-item-id]').evaluateAll(nodes=>nodes.map(node=>node.dataset.itemId)),
+                ['180004','180023','180026','180097']);
+              await shop.getByRole('button',{name:'购买运动足球',exact:true}).click();
+              await expect.poll(async()=>(await save(page)).coins).toBe(1920);
+              await page.locator('.paper-tabs').getByRole('button',{name:'背包',exact:true}).click();
+              const bag=page.getByRole('region',{name:'拉姆用品背包',exact:true});
+              await bag.getByRole('tab',{name:'玩具',exact:true}).click();
+              const room=await useFootball(page,page.locator('.scene-character'),bag.locator('[data-item-id="180004"]'));
+              await toDesktop(page);
+              menu=await playMenu(page);
+              const desktop=await useFootball(page,page.getByTestId('desktop-character'),menu.getByRole('button',{name:'播放足球',exact:true}));
+              assert.deepEqual(desktop,room);
+              assert.deepEqual(errors,[]);
+              console.log('PASS: native Apple silicon app, purchase gating, old inventory, identical room and desktop football animation and settlement');
+            } finally {
+              await app.close();
+            }
+          })().catch(error=>{ console.error(error); process.exitCode=1; });
+          NODE
+      - name: Encrypt the verified DMG for Room delivery
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/mole-preview-key.pem" <<'PEM'
+          -----BEGIN PUBLIC KEY-----
+          MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAulPfPpna0K/m+9+Swn9R
+          /7FQzRYCDDvhrDtX/QgVmFq+NDVig0ZviHgpkWfXbmbezDc8ndRkCr6EHN6sI89w
+          yg+FKNROAkFPHH/4NO0zUSrx3UP9W/bIhlTkrGpKFZdflT104irq4VnDKB0mRRDE
+          8ucMt8Ta6coUCXV/ycx1lGn7RuE3lCSU6Epe/gMtgfkZgKa5f1ZcVYur2PONRDL4
+          rWHnusjK1ELFL6rX6r+8F3CGcXznAlVi/CCp3EScBBjkoM3alRpK6lheK1pvmUWW
+          b6cFzgzBzMWlCEPi6eBmiTP5UI0YIFZWYGR4fHw//PPqxY4kEd97GwJQjy4qOfLN
+          tXHfERYxVbqfFHfQmfQi6uVmx/hf9W2g1MTfgnEnPXdokIQIx1u5OSWFcp1tLT0/
+          xgPKn0GU21w0tyvaaXzom6LyqfsTFY5yGVkJCZt92+bZIlTSMX0fqcadRoFdB4gT
+          kNMiXnlXDapvGjTmrYl65mwW9IG/uNacM+MH14Hd8dNTAgMBAAE=
+          -----END PUBLIC KEY-----
+          PEM
+          mkdir -p preview-delivery
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const crypto = require('node:crypto');
+          const { pipeline } = require('node:stream/promises');
+          (async () => {
+            const { version } = require('./package.json');
+            const filename = 'mole-baby-' + version + '-mac-arm64.dmg';
+            const key = crypto.randomBytes(32), nonce = crypto.randomBytes(12);
+            const pem = fs.readFileSync(path.join(process.env.RUNNER_TEMP,'mole-preview-key.pem'));
+            const wrappedKey = crypto.publicEncrypt({key:pem,oaepHash:'sha256'},key);
+            const cipher = crypto.createCipheriv('aes-256-gcm',key,nonce);
+            const input = path.join('release', filename);
+            await pipeline(fs.createReadStream(input),cipher,fs.createWriteStream('preview-delivery/mole-baby-mac-arm64.dmg.enc'));
+            const checksum = fs.readFileSync('release/SHA256SUMS-mac-arm64.txt','utf8').trim().split(/\s/)[0];
+            fs.writeFileSync('preview-delivery/manifest.json',JSON.stringify({filename, sha256:checksum,
+              bytes:fs.statSync(input).size, wrappedKey:wrappedKey.toString('base64'), nonce:nonce.toString('base64'),
+              tag:cipher.getAuthTag().toString('base64'), source:process.env.GITHUB_SHA, reviewSource:process.env.MOLE_REVIEW_SOURCE},null,2));
+          })().catch(error => { console.error(error); process.exitCode=1; });
+          NODE
+          split -b 350m -a 1 preview-delivery/mole-baby-mac-arm64.dmg.enc preview-delivery/ciphertext-
+      - name: Upload encrypted trial package part 1
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: mole-baby-mac-arm64-encrypted-part-0
-          path: part-0/
+          name: mole-baby-shared-items-mac-arm64-1
+          path: |
+            preview-delivery/ciphertext-a
+            preview-delivery/manifest.json
           compression-level: 0
-          retention-days: 3
           if-no-files-found: error
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+          retention-days: 3
+      - name: Upload encrypted trial package part 2
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: mole-baby-mac-arm64-encrypted-part-1
-          path: part-1/
+          name: mole-baby-shared-items-mac-arm64-2
+          path: |
+            preview-delivery/ciphertext-b
           compression-level: 0
-          retention-days: 3
           if-no-files-found: error
+          retention-days: 3
+      - name: Upload encrypted trial package part 3
+        if: ${{ hashFiles('preview-delivery/ciphertext-c') != '' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mole-baby-shared-items-mac-arm64-3
+          path: |
+            preview-delivery/ciphertext-c
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 3

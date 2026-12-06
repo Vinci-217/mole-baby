@@ -58,7 +58,15 @@ final class RamuHost {
         WebViewAssetLoader loader=new WebViewAssetLoader.Builder().addPathHandler("/",this::asset).build();
         web.addJavascriptInterface(new NativeBridge(this),"MoleAndroid");
         web.setWebViewClient(new WebViewClient(){
-            @Override public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest request){WebResourceResponse book=book(request);if(book!=null)return book;WebResourceResponse media=media(request);if(media!=null)return media;WebResourceResponse response=loader.shouldInterceptRequest(request.getUrl());return response!=null?response:blocked();}
+            @Override public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest request){
+                WebResourceResponse book=book(request);if(book!=null)return book;
+                WebResourceResponse media=media(request);if(media!=null)return media;
+                WebResourceResponse response=loader.shouldInterceptRequest(request.getUrl());
+                if(response!=null)return response;
+                if(RamChatEndpoint.allows(store.prefs.getString(RamChatEndpoint.SETTINGS_KEY,"{}"),
+                        request.getUrl().toString(),request.getMethod(),request.isForMainFrame()))return null;
+                return blocked();
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request){String value=request.getUrl().toString();if(value.startsWith(ORIGIN)&&!request.isForMainFrame())return false;if(request.hasGesture()&&request.isForMainFrame()&&value.startsWith("https://"))openUrl(value);return true;}
             @Override public void onPageFinished(WebView view,String url){if(!url.equals(ORIGIN+"index.html"))return;loaded=true;event("state",controller.state());event("permissions",permissions());if(controller.petMode)controller.attach();else if(activity!=null)activity.attachWeb();main.postDelayed(()->{io.execute(resources::prune);if(updates.enabled())updates.check();},8000);}
             @Override public boolean onRenderProcessGone(WebView view,RenderProcessGoneDetail detail){controller.detach();detachWeb();view.destroy();web=null;loaded=false;store.flush();if(activity!=null){activity.showFailure("系统回收了画面，存档仍然保留。点击重新打开。");}return true;}

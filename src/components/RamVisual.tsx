@@ -29,7 +29,7 @@ import { edgePeekTilt } from '../edge-motion'
 import {isDragForm,dragSpec,dragRegistration,sampleDragPose} from '../drag-poses'
 import {bodyFrameRegistration} from '../frame-registration'
 import {ramForm,sleepPose,affectionFrame,footballSpec,footballPose,footballDuration,slumberEmitter,type RamForm} from '../original-actions'
-import {emotionSpec,emotionPose,emotionDuration,emotionViewport,isEmotionClip} from '../mood-motion'
+import {emotionSpec,emotionPose,emotionDuration,emotionViewport,emotionPortraitFrames,isEmotionClip} from '../mood-motion'
 import {isPastime,pastimeBody,PASTIME_LABELS} from '../pet-pastimes'
 import LifeCue from './LifeCue'
 import dizzySource from '../../public/assets/original/dizzy/source.json'
@@ -48,7 +48,7 @@ import CareAction,{paintCareAction} from './CareAction';
 import {effectiveRamAction} from '../ram-action';
 import {DecodedAssetCache} from '../decoded-asset-cache';
 import {loadAnimationImage} from '../animation-image';
-import {useDrawingSurface} from '../original-viewport';
+import {useDrawingSurface,type PortraitFrameFit} from '../original-viewport';
 import {isPlaybackVisible,onPlaybackVisibilityChange} from '../playback-visibility';
 
 type Form = RamForm
@@ -310,9 +310,12 @@ function FootballFrames({form,color,actionId,sound,startedAt,performanceClock,pl
 }
 function EmotionFrames({form,color,action,actionId,performanceClock,onError,onActionEnd}:{form:Form;color:PetColor;action:string;actionId?:number|string;performanceClock:RefObject<{began:number|undefined}>;onError:()=>void;onActionEnd?:()=>void}) {
   const ref=useRef<HTMLCanvasElement>(null),endRef=useRef(onActionEnd),errorRef=useRef(onError);endRef.current=onActionEnd;errorRef.current=onError
-  const [left,top,width,height]=emotionViewport(form,action==='mood-joy'?'joy':'grumpy');
+  const emotion=action==='mood-joy'?'joy':'grumpy';
+  const [left,top,width,height]=emotionViewport(form,emotion);
+  const portraitFrames=useMemo(()=>emotionPortraitFrames(form,emotion),[form,emotion]);
+  const portraitFit=useRef<PortraitFrameFit|undefined>(undefined);
   usePaintReadiness(ref,`${form}:${color}:${action}:${actionId??0}`)
-  const firstPaintReady=useDrawingSurface(ref,`${form}:${action}:${actionId??0}`)
+  const firstPaintReady=useDrawingSurface(ref,`${form}:${action}:${actionId??0}`,undefined,true,portraitFit)
   useEffect(()=>{
     let cancelled=false,request=0,ended=false,source:HTMLCanvasElement|null=null,previous=-1,elapsed=0,last:number|undefined
     const canvas=ref.current,context=canvas?.getContext('2d'),media=window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -322,7 +325,13 @@ function EmotionFrames({form,color,action,actionId,performanceClock,onError,onAc
       if(previous<0&&!firstPaintReady.current()){request=requestAnimationFrame(paint);return}
       if(last!==undefined)elapsed+=Math.min(now-last,1000/24);last=now
       const pose=emotionPose(form,action,elapsed,media.matches&&!playsInReducedMotion(action))
-      if(previous!==pose.frame){context.clearRect(0,0,width,height);context.drawImage(source,pose.frame%8*width,Math.floor(pose.frame/8)*height,width,height,0,0,width,height);previous=pose.frame}
+      if(previous!==pose.frame){
+        portraitFit.current=portraitFrames?.[pose.frame];
+        if(portraitFit.current&&canvas.closest('.room-pet-portrait'))firstPaintReady.current();
+        context.clearRect(0,0,width,height);
+        context.drawImage(source,pose.frame%8*width,Math.floor(pose.frame/8)*height,width,height,0,0,width,height);
+        previous=pose.frame;
+      }
 
       canvas.dataset.loaded='true';canvas.dataset.loadedColor=color;canvas.dataset.frame=String(pose.frame);canvas.dataset.sourceFrame=String(pose.sourceFrame)
       if(pose.finished&&!ended){ended=true;endRef.current?.()}
@@ -333,7 +342,7 @@ function EmotionFrames({form,color,action,actionId,performanceClock,onError,onAc
     const stopWatching=onPlaybackVisibilityChange(resume)
     media.addEventListener('change',resume);canvas.addEventListener('ram-wardrobe-change',resume)
     return()=>{cancelled=true;cancelAnimationFrame(request);stopWatching();media.removeEventListener('change',resume);canvas.removeEventListener('ram-wardrobe-change',resume)}
-  },[form,color,action,actionId,performanceClock,width,height,firstPaintReady])
+  },[form,color,action,actionId,performanceClock,width,height,firstPaintReady,portraitFrames])
   return <canvas ref={ref} className="ram-classic-frame ram-emotion-frame" width={width} height={height}
     style={{position:'absolute',left:`${left/CELL_WIDTH*100}%`,top:`${top/CELL_HEIGHT*100}%`,width:`${width/CELL_WIDTH*100}%`,height:`${height/CELL_HEIGHT*100}%`}}
     data-sheet={action} data-form={form} data-color={color} data-duration={emotionDuration(action,form)} aria-hidden="true"/>
@@ -515,7 +524,7 @@ function ClassicSuperFrames({color,action,actionId,onActionEnd,onError}:{color:P
 }
 
 export default function RamVisual({ rawDaily: _rawDaily=false, color, companionId=0, stage:actualStage, evolution:actualEvolution, action:requestedAction = 'idle', sleeping = false, sleepIntro=false, peeking = false, peekSide = 'right', edgeEntry, fromColor, sound = false, gameSound=sound, soundVolume=.45, className = '', actionId, itemId, gaze, dragTilt = 0, dragging = false, shaking = false, paused=false, onActionPainted, onActionEnd, studyFallback }: RamProps&{studyFallback?:ReactNode}) {
-  // The free-toy menu and the quick football button share the complete,
+  // Backpack and desktop football share the complete,
   // form-specific source timeline (including the divine/elemental forms).
   const action=effectiveRamAction({action:requestedAction,stage:actualStage,sleeping,dragging,shaking});
   const playInReducedMotion=playsInReducedMotion(action)||(action==='play'&&playsInReducedMotion(requestedAction));
@@ -610,7 +619,7 @@ export default function RamVisual({ rawDaily: _rawDaily=false, color, companionI
     <FrameClipPlayer key={eventKey} spec={daily} form={stage===0?'seed':form} color={color} sound={sound} paused={paused} loop={action==='focus'} action={daily.id} playInReducedMotion={playInReducedMotion} onEnd={onActionEnd} fallback={<RamVisual color={color} companionId={companionId} stage={stage} evolution={evolution} action="still" sound={false}/>}/>
   </span>
   if(uploaded)return <span className="ram-sprite ram-classic ram-uploaded" role="img" aria-label={`${petColorName(color)}拉姆 · ${UPLOADED_TOYS.find(t=>t.id===uploaded.id)?.name??itemMotion?.label??'原版动作'}`} data-stage={stage} data-evolution={evolution} data-action={activeAction} data-color={color} data-sleeping="false" data-art-style="classic" data-uploaded-action={uploaded.id}>
-    <FrameClipPlayer key={eventKey} spec={uploaded} form={form} color={color} fromColor={fromColor} itemMotion={itemMotion} sound={sound} paused={paused} playInReducedMotion={playInReducedMotion} onFirstPaint={onActionPainted} onEnd={onActionEnd} fallback={<RamVisual color={fromColor??color} companionId={companionId} stage={stage} evolution={evolution} action="still" sound={false}/>}/>
+    <FrameClipPlayer key={eventKey} spec={uploaded} form={form} color={color} fromColor={fromColor} itemMotion={itemMotion} sound={sound} paused={paused} playInReducedMotion={playInReducedMotion} onEnd={onActionEnd} fallback={<RamVisual color={fromColor??color} companionId={companionId} stage={stage} evolution={evolution} action="still" sound={false}/>}/>
   </span>
   if(magicAction)return <MagicPerformance key={eventKey} startedAt={clock.current.startedAt} form={stage===0?'seed':form} elementId={elementId} onEnd={onActionEnd}><RamVisual color={color} companionId={companionId} stage={stage} evolution={evolution} action="still" sound={false}/></MagicPerformance>
   return <span className={`ram-sprite ram-classic action-${activeAction} ${lifeAction?`life-${lifeAction}`:''} ${itemMotion?'is-gentle-eating':''} ${stage === 0 ? 'ram-seed' : stage <= 2 ? 'ram-grounded' : ''} ${resting ? 'is-sleeping' : ''} ${stage >= 3 && activeAction !== 'still' && !dragging && !usesSourceFlight ? 'is-flying' : ''} ${peeking ? 'is-peeking' : ''} ${edgeEntry ? 'is-edge-entering' : ''} ${dragging ? 'is-dragging' : ''} ${shaking ? 'is-shaking' : ''} ${className}`}
