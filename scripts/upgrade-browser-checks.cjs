@@ -10,7 +10,8 @@ function fixture({corrupt=false,seed=false}={}){
  const state={petMode:false,alwaysOnTop:true,wandering:false,companionPanel:false,panelSide:'right',edgeHiding:false,edgeSide:null,edgePose:'visible',windowVisible:true},listeners=new Set(),modes=new Set();
  window.__upgradeNative={state,music:null,tracks:[]};
  const NativeAudio=window.Audio;window.Audio=function(...args){const element=new NativeAudio(...args);window.__upgradeNative.tracks.push(element);return element;};window.Audio.prototype=NativeAudio.prototype;
- window.desktop=new Proxy({isElectron:false,platform:'darwin',messageBoard:undefined,bookDownloads:undefined,prepareBookPages:undefined,getState:async()=>({...state}),updates:{onPrepare:()=>()=>{},onStateChanged:()=>()=>{},getState:async()=>null,setBusy(){}},
+ // Optional bridge objects must be absent explicitly, so the proxy does not invent an IPC method for them.
+ window.desktop=new Proxy({isElectron:false,platform:'darwin',messageBoard:undefined,bookDownloads:undefined,prepareBookPages:undefined,ramChat:undefined,getState:async()=>({...state}),updates:{onPrepare:()=>()=>{},onStateChanged:()=>()=>{},getState:async()=>null,setBusy(){}},
  onStateChanged:callback=>{listeners.add(callback);queueMicrotask(()=>callback({...state}));return()=>listeners.delete(callback)},onPetModeChanged:callback=>{modes.add(callback);return()=>modes.delete(callback)},setMusicState:async value=>{window.__upgradeNative.music=value},
  setPetMode:async enabled=>{state.petMode=enabled;for(const callback of listeners)callback({...state});for(const callback of modes)callback(enabled);return enabled},
  },{get(object,key){if(key in object)return object[key];if(String(key).startsWith('on'))return()=>()=>{};return()=>Promise.resolve(true)}});
