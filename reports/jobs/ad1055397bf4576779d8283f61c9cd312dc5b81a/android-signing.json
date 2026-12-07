@@ -1,0 +1,9 @@
+{
+  "sourceSha": "ad1055397bf4576779d8283f61c9cd312dc5b81a",
+  "platform": "android",
+  "status": "success",
+  "runUrl": "https://github.com/Vinci-217/mole-baby/actions/runs/47816599205",
+  "log": "{\"fixedSigningConfigured\":true}",
+  "recordedAt": "2026-12-07T12:13:11.766Z",
+  "phase": "signing"
+}
