@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buyFood, buyItem, buyItems, care, changePetStage, closePetSession, evolvePet, EVOLUTIONS, COLORS, createPet, GAME_REWARD_COOLDOWN_MS, getItem, getNextStage, getPetCondition, getStage, GROWTH_MAX, GROWTH_STAGE_HOURS, ITEMS, parseSave, rewardGame, STAGES, tick, WAKE_GRACE_MS } from './game';
-import { SHOP_ITEMS } from './catalog';
+import { inventoryItems, SHOP_ITEMS } from './catalog';
 
 const NOW = 1_800_000_000_000;
 const HOUR = 3_600_000;
@@ -318,14 +318,14 @@ describe('original item catalogue', () => {
     });
   });
 
-  it('keeps drawing and teasing toys out of sales while preserving their ownership in existing saves', () => {
+  it('makes drawing and teasing available without ownership and preserves old inventory', () => {
     const state={...fresh(),growth:60,coins:2000};
     for(const id of ['drawing-kit','tuya1','tuya2','tuya3','tuya4','180011','180012','180013']){
       const item=getItem(id)!;
       expect(SHOP_ITEMS).not.toContain(item);
       expect(buyItems(state,{biscuit:1,[id]:1})).toMatchObject({ok:false,state});
       expect(buyItems(state,{[id]:1},'handbook')).toMatchObject({ok:false,state});
-      expect(care(state,'use',id,NOW)).toMatchObject({ok:false,state});
+      expect(care(state,'use',id,NOW)).toMatchObject({ok:true,state:{inventory:state.inventory,stats:{happiness:state.stats.happiness+item.happiness}}});
       const saved=parseSave(JSON.stringify({...state,inventory:{[id]:1}}),NOW)!;
       expect(saved.inventory[item.id]).toBe(1);
       expect(care(saved,'use',id,NOW)).toMatchObject({ok:true,state:{inventory:{[item.id]:1},stats:{happiness:saved.stats.happiness+item.happiness}}});
@@ -333,6 +333,39 @@ describe('original item catalogue', () => {
     expect(care(state,'use','180004',NOW)).toMatchObject({ok:false,state});
     const purchased=buyItem(state,'180004').state;
     expect(care(purchased,'use','180004',NOW)).toMatchObject({ok:true,state:{inventory:{'180004':1}}});
+  });
+
+  it('requires a one-time purchase for exactly four toys and never consumes their old or new stock', () => {
+    const state={...fresh(),growth:60,coins:2000,stats:{...fresh().stats,cleanliness:30,happiness:20}};
+    expect(SHOP_ITEMS.filter(item=>item.category==='toy').map(item=>item.id).sort()).toEqual(['180004','180023','180026','180097']);
+    for(const id of ['180004','180023','180026','180097']){
+      expect(care(state,'use',id,NOW)).toMatchObject({ok:false,state,message:expect.stringContaining('小屋商店')});
+      const purchased=buyItem(state,id).state;
+      let current=purchased;
+      for(let uses=0;uses<3;uses++){
+        const played=care(current,'use',id,NOW);
+        expect(played.ok).toBe(true);
+        expect(played.state.inventory[id]).toBe(1);
+        current=played.state;
+      }
+      expect(current.coins).toBe(state.coins-getItem(id)!.price);
+      expect(buyItem(current,id)).toMatchObject({ok:false,state:current});
+      const old=parseSave(JSON.stringify({...state,inventory:{[id]:3}}),NOW)!;
+      expect(care(old,'use',id,NOW)).toMatchObject({ok:true,state:{inventory:{[id]:3}}});
+    }
+    const brush=buyItem(state,'180026').state;
+    expect(care(brush,'wash','180026',NOW).state.stats.cleanliness).toBe(70);
+    const gum=buyItem(state,'180097').state;
+    expect(care(gum,'feed','180097',NOW).state.stats.happiness).toBe(100);
+    expect(care(state,'play',undefined,NOW)).toMatchObject({ok:false,state});
+  });
+
+  it('hides free teasing and drawing entries from old backpacks while retaining every purchased toy',()=>{
+    const inventory={'180004':1,'180023':2,'180026':1,'180097':3,'180011':8,'180012':4,'180013':2,'drawing-kit':7};
+    const toys=inventoryItems(inventory).filter(item=>item.category==='toy'&&inventory[item.id as keyof typeof inventory]>0);
+    expect(toys.map(item=>item.id).sort()).toEqual(['180004','180023','180026','180097']);
+    expect(inventory['drawing-kit']).toBe(7);
+    for(const source of ['180011','180012','180013','tuya1','tuya2','tuya3','tuya4'])expect(care({...fresh(),growth:60,inventory},'use',source,NOW).ok).toBe(true);
   });
 
   it('applies the listed item effects and consumes exactly one item', () => {

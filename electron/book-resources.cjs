@@ -221,8 +221,9 @@ function createBookResources({ manifest, directory, request, mirrors = {}, onSta
   return { prepare, prepareCached, readPage, getStatus, downloadAll, pauseAll };
 }
 
-function requestBookPack(net,url,{headers,signal}){
-  if(typeof net.fetch==='function')return net.fetch(url,{headers,signal});
+function requestBookPack(net,url,{headers={},signal,...settings}){
+  url=String(url);
+  if(typeof net.fetch==='function')return net.fetch(url,{...settings,headers,signal});
   return new Promise((resolve,reject)=>{
     const request=net.request({url,redirect:'follow'});
     let stream;
@@ -235,12 +236,13 @@ function requestBookPack(net,url,{headers,signal}){
     if(signal.aborted){abort();return;}
     signal.addEventListener('abort',abort,{once:true});
     const cleanup=()=>signal.removeEventListener('abort',abort);
+    if(settings.cache==='no-store')request.setHeader('Cache-Control','no-cache');
     for(const [name,value] of Object.entries(headers))request.setHeader(name,value);
     request.once('error',error=>{cleanup();reject(error)});
     request.once('response',reply=>{
       stream=reply;
       reply.once('close',cleanup);reply.once('end',cleanup);
-      resolve({status:reply.statusCode,headers:{get:name=>reply.headers[name]?.[0]??null},stream:reply,cancel:()=>request.abort()});
+      resolve({status:reply.statusCode,ok:reply.statusCode>=200&&reply.statusCode<300,headers:{get:name=>{const value=reply.headers[name.toLowerCase()];return Array.isArray(value)?value[0]:value??null}},body:reply,stream:reply,cancel:()=>request.abort()});
     });
     request.end();
   });

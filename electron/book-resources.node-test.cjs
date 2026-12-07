@@ -142,3 +142,19 @@ test('the Electron 22 transport accepts a verified resumed stream', async t => {
   assert.equal(headers.Range,'bytes=12-');
   assert.deepEqual((await service.readPage(page['1'])).data,pageData);
 });
+
+test('the Electron 22 shared update transport exposes a fetch-compatible body and bypasses stale redirects', async () => {
+  const source=Readable.from([data]);source.statusCode=206;
+  source.headers={'content-range':`bytes 0-${data.length-1}/${data.length}`};
+  const req=new EventEmitter(),headers={};
+  req.setHeader=(name,value)=>{headers[name]=value};
+  req.end=()=>queueMicrotask(()=>req.emit('response',source));req.abort=()=>source.destroy();
+  const reply=await requestBookPack({request:options=>{assert.equal(options.url,'https://example.test/release.exe');return req}},new URL('https://example.test/release.exe'),{
+    signal:new AbortController().signal,cache:'no-store',headers:{Range:`bytes=0-${data.length-1}`},
+  });
+  assert.equal(reply.ok,true);assert.equal(reply.status,206);
+  assert.equal(reply.headers.get('Content-Range'),source.headers['content-range']);
+  assert.equal(headers['Cache-Control'],'no-cache');
+  const chunks=[];for await(const chunk of reply.body)chunks.push(chunk);
+  assert.deepEqual(Buffer.concat(chunks),data);
+});

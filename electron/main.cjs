@@ -959,7 +959,7 @@ function startUpdates(){
   disabled:!app.isPackaged||applicationMetadata.animationPreview===true||process.env.MOLE_BABY_DISABLE_UPDATES==='1',
   installed:process.platform==='win32'&&fs.existsSync(path.join(path.dirname(process.execPath),windowsEdition.uninstallerName)),
   macSigned:applicationMetadata.macUpdateSigned===true,
-  fetch:(url,options)=>net.fetch(url,options),openPath:file=>shell.openPath(file),
+  fetch:(url,options)=>requestBookPack(net,url,options),openPath:file=>shell.openPath(file),
   engineFactory:()=>{const engine=require('electron-updater').autoUpdater;engine.setFeedURL(require('./update-source.cjs').productionUpdateSource(windowsEdition?.edition==='legacy'?windowsEdition.channel:undefined));return engine},
   prepareInstall:prepareUpdateInstall,isBusy:()=>messageBoard.isOpen()||petResizing||updateRendererBusy||!hasPet||!petMode||companionPanel||dragging||interacting,
   onChange:state=>{if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send('updates:state',state);refreshTrayMenu()},

@@ -33,7 +33,7 @@ describe('stage-aware spontaneous original gestures', () => {
   it('varies every stage without successive repeats, walks, user props or indefinite actions', () => {
     const stages = ([0, 1, 2, 3, 4] as Stage[]).map(stage => sequence(stage))
     for (const [stage,entries] of stages.entries()) {
-      expect(new Set(entries.map(entry => entry.action))).toEqual(new Set(IDLE_ACTIONS.filter(action=>!['mood-dozy','mood-grumpy','spell'].includes(action))))
+      expect(new Set(entries.map(entry => entry.action))).toEqual(new Set(IDLE_ACTIONS.filter(action=>!['mood-dozy','mood-grumpy','spell','play-alone'].includes(action))))
       for (const entry of entries) {
         expect(entry.duration).toBe(getRamActionDuration(entry.action,ramForm(stage as Stage,stage===4?'super':undefined)))
         expect(entry.duration).toBeGreaterThan(0)
@@ -43,6 +43,12 @@ describe('stage-aware spontaneous original gestures', () => {
     }
     expect(new Set(stages.map(entries => entries.map(entry => entry.action).join(','))).size).toBe(5)
     expect(sequence(2)).toEqual(stages[2])
+  })
+
+  it('only schedules football when the toy has been bought',()=>{
+    const pet=petAt(1);
+    expect(idleCandidates(pet).some(entry=>entry.action==='play-alone')).toBe(false);
+    expect(idleCandidates({...pet,inventory:{...pet.inventory,'180004':1}}).some(entry=>entry.action==='play-alone')).toBe(true);
   })
 
   it('uses calmer preferences for low happiness, low energy or actual recent concern', () => {

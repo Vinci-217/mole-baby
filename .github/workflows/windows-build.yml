@@ -316,7 +316,7 @@ jobs:
           - arch: x64
             runner: macos-15-intel
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       ELECTRON_DEV: '0'
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
@@ -588,7 +588,7 @@ jobs:
     if: always() && (startsWith(github.ref, 'refs/heads/release/v') || startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/preview/proportion-polish' || github.ref == 'refs/heads/preview/companion-workflow')
     needs: [build, legacy, mac, android, release]
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
       contents: write
     steps:

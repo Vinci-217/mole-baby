@@ -359,19 +359,19 @@ export function care(state: GameState, action: Action, foodId?: string, now = Da
       || (action === 'drink' && category === 'drink') || (action === 'wash' && category === 'clean');
     if (!rightCategory) return { state: current, message: '这个要去背包里对应的照料分类用哦。', ok: false };
     if (getStage(current.growth) < item.minStage) return { state: current, message: `等我长到${STAGES[item.minStage].name}就能用${item.name}啦！先帮我收在背包里吧。`, ok: false };
-    if (!(current.inventory[item.id] > 0)) {
+    if (!item.freeToUse && !(current.inventory[item.id] > 0)) {
       const message=item.shopAvailable===false?`背包里还没有${item.name}。`:item.reusable?`先到小屋商店买下${item.name}，就能一起玩啦！`:`${item.name}用完啦，去商店用摩尔豆补充一些吧。`;
       return {state:current,message,ok:false};
     }
     if(item.reusable){
       if(current.activity||current.outing)return {state:current,ok:false,message:'等我忙完这件事，再来找你一起玩呀！'};
-      return settlePlay(current, item.happiness, `和你一起玩${item.name}，真开心呀！`);
+      if(!item.careCategory)return settlePlay(current, item.happiness, `和你一起玩${item.name}，真开心呀！`);
     }
     if (item.changesColor) {
       if (current.color === item.changesColor) return {state:current,ok:false,message:'已经是这个颜色啦，药水先收好。'};
       return {state:{...current,color:item.changesColor,inventory:{...current.inventory,[item.id]:current.inventory[item.id]-1}},ok:true,message:`咕嘟～换成${petColorName(item.changesColor)}啦，还是陪着你的我。`};
     }
-    if (!STATUS_FIELDS.some(([key]) => (item[key]??0) > 0 && stats[key] < 100)) {
+    if (!item.reusable && !STATUS_FIELDS.some(([key]) => (item[key]??0) > 0 && stats[key] < 100)) {
       const message = item.id==='180097'?'现在心情已经很好啦，泡泡糖先留着吧。':category === 'food' ? '肚子饱饱的，留着等会儿再吃吧。'
         : category === 'drink' ? '已经喝饱啦，饮品先留在背包里。'
           : category === 'clean' ? '已经洗得香喷喷啦，清洁用品先收好。' : '身体很健康，药水先留着吧。';
@@ -381,7 +381,7 @@ export function care(state: GameState, action: Action, foodId?: string, now = Da
       stats[key] = clamp(stats[key] + (item[key] ?? 0));
     }
     return {
-      state: { ...current, stats,...(restorative?{sleeping:false,sleepUntil:0,awakeUntil:now+WAKE_GRACE_MS}:{}), inventory: { ...current.inventory, [item.id]: current.inventory[item.id] - 1 } },
+      state: { ...current, stats,...(restorative?{sleeping:false,sleepUntil:0,awakeUntil:now+WAKE_GRACE_MS}:{}), inventory: item.reusable?current.inventory:{ ...current.inventory, [item.id]: current.inventory[item.id] - 1 } },
       message: category === 'clean' ? `${item.name}的泡泡香香的，洗干净啦！`
         : category === 'drink' ? `咕嘟咕嘟，${item.name}真解渴！`
           : category === 'medicine' ? '喝过药水，身体舒服多啦。谢谢你照顾我！' : `啊呜！${item.name}真好吃，谢谢你。`,
@@ -393,6 +393,7 @@ export function care(state: GameState, action: Action, foodId?: string, now = Da
     stats.happiness = clamp(stats.happiness + 6);
     return { state: { ...current, stats }, message: 'bibobibo～最喜欢你摸摸我啦！', ok: true };
   }
+  if(!(current.inventory['180004']>0))return {state:current,ok:false,message:'先到小屋商店买下运动足球，就能一起玩啦！'};
   return settlePlay(current, 16, '小球来啦，和你一起玩一会儿真开心。');
 }
 

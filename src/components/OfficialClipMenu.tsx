@@ -28,11 +28,11 @@ export default function OfficialClipMenu({pet,busy,onUseItem,onElementSkill,onMa
     {ELEMENT_SKILLS.map(skill=><button type="button" key={skill.id} disabled={blocked||!learnedElementSkill(pet,skill.id)} onPointerEnter={warmMagic} onFocus={warmMagic} onClick={()=>onElementSkill(skill.id)} aria-label={`播放${skill.name}`} title={learnedElementSkill(pet,skill.id)?skill.name:'完成对应三系课程后使用'}><img src={`./assets/original/element-skills/icons/${skill.type}.png`} alt="" draggable={false}/><span>{skill.name}</span></button>)}
     <button type="button" disabled={blocked||!learned(pet,'magic')} onPointerEnter={warmMagic} onFocus={warmMagic} onClick={onMagic} aria-label="播放变盒子" title={learned(pet,'magic')?'变盒子':'完成魔法课程后使用'}><img src="./assets/generated/magic-box/box/01.png" alt="" draggable={false}/><span>变盒子</span></button>
    </>:rows.map(({id,name,item,sourceId})=>{
-    const owned=pet.inventory[item.id]>0;
-    const effect=item.reusable?`心情 +${item.happiness}，精力和饱食各消耗 1 点`:itemEffectLine(item);
-    const description=owned?effect:item.shopAvailable===false?'背包里还没有这件道具':'先到小屋商店购买';
-    const warm=()=>{if(owned&&!blocked)warmTool(sourceId);};
-    return <button type="button" key={id} disabled={blocked||!owned} onPointerEnter={warm} onFocus={warm} onPointerDown={warm} onClick={()=>onUseItem(sourceId)} aria-label={`播放${name}`} aria-description={description} title={description}><img src={item.image} alt="" draggable={false}/><span>{name}</span></button>;
+    const available=item.freeToUse||pet.inventory[item.id]>0;
+    const effect=item.reusable&&!item.careCategory?`心情 +${item.happiness}，精力和饱食各消耗 1 点`:itemEffectLine(item);
+    const description=available?effect:'先到小屋商店购买，购买一次后可反复使用';
+    const warm=()=>{if(available&&!blocked)warmTool(sourceId);};
+    return <button type="button" key={id} disabled={blocked} onPointerEnter={warm} onFocus={warm} onPointerDown={warm} onClick={()=>onUseItem(sourceId)} aria-label={`播放${name}`} aria-description={description} title={description}><img src={item.image} alt="" draggable={false}/><span>{name}</span></button>;
    })}
   </div>
  </section>;

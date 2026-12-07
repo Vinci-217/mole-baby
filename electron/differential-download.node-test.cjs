@@ -4,11 +4,11 @@ const{parseBlockMap}=require('./differential-download.cjs');
 const{createUpdates}=require('./updates.cjs');
 const{createUpdateServer,mappedFetch}=require('../scripts/incremental-test-server.cjs');
 const hash=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
-async function fixture(t,{baseline=true,corruptBase=false,corruptIndex=false,unrelated=false,prepareInstall}={}){
+async function fixture(t,{baseline=true,corruptBase=false,corruptIndex=false,unrelated=false,largeInsertion=false,prepareInstall}={}){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'mole-delta-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
  const cache=path.join(dir,'cache');fs.mkdirSync(cache);
  const oldName='mole-baby-1.0.0-mac-arm64.dmg',name='mole-baby-1.0.1-mac-arm64.dmg';
- const before=crypto.randomBytes(4*1024*1024),after=unrelated?crypto.randomBytes(before.length):Buffer.concat([before.subarray(0,100000),Buffer.from('A real insertion changes offsets'),before.subarray(100000)]);
+ const before=crypto.randomBytes(4*1024*1024),after=unrelated?crypto.randomBytes(before.length):Buffer.concat([before.subarray(0,100000),largeInsertion?crypto.randomBytes(10*1024*1024):Buffer.from('A real insertion changes offsets'),before.subarray(100000)]);
  const oldFile=path.join(dir,oldName),file=path.join(dir,name);fs.writeFileSync(oldFile,before);fs.writeFileSync(file,after);
  for(const f of[oldFile,file])await buildBlockMap(f,'gzip',f+'.blockmap');
  const map=fs.readFileSync(file+'.blockmap'),oldMap=fs.readFileSync(oldFile+'.blockmap');
@@ -53,6 +53,51 @@ test('server without Range support falls back to a complete verified package',as
  const f=await fixture(t);f.server.behavior.range='unsupported';await f.updates.check();assert.equal(await f.updates.download(true),true);
  assert.equal(f.updates.getState().downloadMode,'full');assert.equal(f.updates.getState().fallbackReason,'range-unsupported');
  assert.deepEqual(fs.readFileSync(path.join(f.cache,f.name)),f.after);assert.ok(f.server.requests.some(r=>r.path.endsWith('.dmg')&&!r.range));
+});
+test('a temporary range failure retries the difference instead of starting a full Mac download',async t=>{
+ const f=await fixture(t);let failures=0;
+ f.server.behavior.onRequest=({req,send})=>{if(req.headers.range&&failures++===0){send(503,{},Buffer.from('Temporarily unavailable'));return true}};
+ await f.updates.check();assert.equal(await f.updates.download(true),true);
+ assert.equal(f.updates.getState().downloadMode,'differential');
+ assert.ok(f.server.requests.filter(r=>r.path.endsWith('.dmg')).every(r=>r.range));
+ assert.deepEqual(fs.readFileSync(path.join(f.cache,f.name)),f.after);
+});
+test('an interrupted Mac range resumes exactly after the bytes already verified by its range header',async t=>{
+ const f=await fixture(t);let interrupted;
+ f.server.behavior.onRequest=({req,record,file,start,end,headers,send})=>{
+  if(!req.headers.range||interrupted)return;
+  const bytes=fs.readFileSync(file).subarray(start,start+Math.floor((end-start+1)/2));
+  interrupted={start,end,bytes:bytes.length};
+  send(206,{...headers,'Content-Length':bytes.length},bytes);return true;
+ };
+ await f.updates.check();assert.equal(await f.updates.download(true),true);
+ const requests=f.server.requests.filter(r=>r.path.endsWith('.dmg'));
+ assert.equal(requests[1].range,`bytes=${interrupted.start+interrupted.bytes}-${interrupted.end}`);
+ assert.equal(f.updates.getState().downloadMode,'differential');
+ assert.deepEqual(fs.readFileSync(path.join(f.cache,f.name)),f.after);
+});
+test('persistent range errors stop with a retryable difference and never spend a full package',async t=>{
+ const f=await fixture(t);
+ f.server.behavior.onRequest=({req,send})=>{if(req.headers.range){send(503,{},Buffer.from('Offline'));return true}};
+ await f.updates.check();assert.equal(await f.updates.download(true),false);
+ assert.equal(f.updates.getState().status,'available');assert.equal(f.updates.getState().downloadMode,'differential');
+ assert.match(f.updates.getState().message,/重试/);
+ const requests=f.server.requests.filter(r=>r.path.endsWith('.dmg'));
+ assert.equal(requests.length,3);assert.ok(requests.every(r=>r.range));
+ assert.equal(fs.existsSync(path.join(f.cache,f.name)),false);
+ assert.equal(fs.existsSync(path.join(f.cache,f.name+'.part')),false);
+ assert.deepEqual(fs.readFileSync(path.join(f.cache,f.oldName)),f.before);
+ f.server.behavior.onRequest=null;
+ assert.equal(await f.updates.download(true),true);assert.equal(f.updates.getState().downloadMode,'differential');
+ assert.deepEqual(fs.readFileSync(path.join(f.cache,f.name)),f.after);
+});
+test('large inserted content is downloaded in bounded ranges and verified as one complete package',async t=>{
+ const f=await fixture(t,{largeInsertion:true});await f.updates.check();assert.equal(await f.updates.download(true),true);
+ const requests=f.server.requests.filter(r=>r.path.endsWith('.dmg'));
+ assert.ok(requests.length>=2);
+ for(const request of requests){const match=/^bytes=(\d+)-(\d+)$/.exec(request.range);assert.ok(match);assert.ok(Number(match[2])-Number(match[1])+1<=8*1024*1024)}
+ assert.equal(f.updates.getState().downloadMode,'differential');
+ assert.deepEqual(fs.readFileSync(path.join(f.cache,f.name)),f.after);
 });
 test('corrupted baseline fails final verification and recovers without changing the old cache',async t=>{
  const f=await fixture(t,{corruptBase:true});await f.updates.check();assert.equal(await f.updates.download(true),true);

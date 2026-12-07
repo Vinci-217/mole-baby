@@ -3,7 +3,7 @@ import {makeChatApiRequest,normalizeChatSettings} from '../electron/ram-chat-tra
 import {createMemory,getDiary,recordEvent,type CompanionMemory} from './companion-memory';
 import {createPet} from './game';
 import {buildChatMessages,parseModelReply,prepareChatTurn,type ChatTurn} from './ram-chat';
-import {chatHappinessGain,chatReaction,parseChatAction} from './ram-chat-actions';
+import {chatAssetContext,chatHappinessGain,chatReaction,parseChatAction} from './ram-chat-actions';
 import {
  addChatLines,addChatReminder,chatDiaryMoments,chatForgetTarget,chatKey,CHAT_HISTORY_LIMIT,CHAT_IMPORTANT_LIMIT,CHAT_MEMORY_DAYS,
  dueChatReminders,emptyChat,forgetChatFact,forgetChatTerm,isImportantMemory,parseChat,recordChatMessage,rememberChatFact,setMemoryImportance,
@@ -20,6 +20,14 @@ const reply=(session:typeof journal,text:string,at=now)=>addChatLines(session,{r
 const context=(session:typeof journal,asked=turn,companion=memory)=>JSON.parse(buildChatMessages(pet,companion,session,asked,true,now)[1].content);
 
 describe('Ram API dialogue harness',()=>{
+ it('offers free teasing and drawing through chat while requiring purchased toys in the backpack',()=>{
+  const empty={...pet,inventory:{}};
+  const actions=chatAssetContext(empty,'玩具',true).toyActions.map(action=>action.id);
+  expect(actions).toEqual(['180011','180012','180013','tuya1','tuya2','tuya3','tuya4']);
+  const owned={...empty,inventory:{'180004':1,'180023':1,'180026':1,'180097':1}};
+  expect(chatAssetContext(owned,'玩具',true).toyActions).toHaveLength(11);
+  expect(parseModelReply('{"text":"画给你看。","action":{"kind":"use-item","itemId":"tuya3"}}',empty,{kind:'message',text:'给我画个涂鸦'}).action).toEqual({kind:'use-item',itemId:'tuya3'});
+ });
  it('uses live pet state, care history, relationship, and preferences, scoped to the pet',()=>{
   const care=recordEvent(memory,{kind:'play-original',detail:'你陪我玩了魔法弹簧。',at:now-2000});
   const played:CompanionMemory={...care,facts:[{kind:'boundary',value:'请不要说教',id:'legacy',at:now-3000}]};

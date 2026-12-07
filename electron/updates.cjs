@@ -26,16 +26,17 @@ function createUpdates(options){
  const timers=options.timers??{set:setTimeout,clear:clearTimeout};
  const later=(fn,ms)=>{const t=timers.set(fn,ms);t?.unref?.();return t};
  const publish=patch=>{if(disposed)return;state={...state,...patch};onChange({...state})};
- const fail=(error)=>{if(disposed)return;publish({status:'error',message:/checksum/i.test(error?.message??'')?'更新文件校验失败，请重新下载。':'无法连接 GitHub 或下载更新，请检查网络后重试，也可从发布页手动下载。'});if(state.enabled&&!disabled){timers.clear(retryTimer);retryTimer=later(()=>void check(false),30*60000)}};
+ const fail=(error)=>{if(disposed)return;if(error?.code==='ERR_UPDATE_DOWNLOAD'){publish({status:'available',downloadMode:'differential',message:'差量下载暂时中断，请检查网络后重试下载。'});return}publish({status:'error',message:/checksum/i.test(error?.message??'')?'更新文件校验失败，请重新下载。':error?.code==='ENOSPC'?'更新存储空间不足，请腾出空间后重试。':'无法连接 GitHub 或下载更新，请检查网络后重试，也可从发布页手动下载。'});if(state.enabled&&!disabled){timers.clear(retryTimer);retryTimer=later(()=>void check(false),30*60000)}};
  const ensureActive=()=>shutdown.signal.throwIfAborted();
  const request=async(url,settings,timeout)=>{
   ensureActive();
   // Electron 22 uses Node 16, which has no AbortSignal.any. Keep the abort
   // listener and timeout alive until the response body has been consumed.
+  const parentSignal=settings?.signal??shutdown.signal;parentSignal.throwIfAborted();
   const controller=new AbortController(),abort=()=>controller.abort();
   const timer=setTimeout(abort,timeout);timer.unref?.();
-  const finish=()=>{clearTimeout(timer);shutdown.signal.removeEventListener('abort',abort);requests.delete(finish)};
-  shutdown.signal.addEventListener('abort',abort,{once:true});requests.add(finish);
+  const finish=()=>{clearTimeout(timer);parentSignal.removeEventListener('abort',abort);requests.delete(finish)};
+  parentSignal.addEventListener('abort',abort,{once:true});requests.add(finish);
   try{const response=await fetcher(url,{cache:'no-store',...settings,signal:controller.signal});ensureActive();return {response,finish}}
   catch(error){finish();throw error}
  };
@@ -54,7 +55,7 @@ function createUpdates(options){
   if(typeof engine.differentialDownloadInstaller==='function'){
    engine.differentialDownloadInstaller=async(...args)=>{
     const selected=plan=>publish({downloadMode:plan.mode,fullSize:args[0].info.size??0,totalBytes:plan.mode==='full'?args[0].info.size:plan.downloadBytes,reusedBytes:plan.mode==='full'?0:plan.reusedBytes,fallbackReason:plan.reason,message:plan.mode==='full'?fullDownloadMessage(plan.reason):'正在下载更新的变化部分…'});
-    try{return await downloadWindowsDifference(engine,args,selected)}catch(error){ensureActive();if(args[1].cancellationToken?.cancelled)throw error;selected({mode:'full',reason:'incremental-unavailable'});return true}
+    try{return await downloadWindowsDifference(engine,args,selected,{request,signal:shutdown.signal})}catch(error){ensureActive();if(args[1].cancellationToken?.cancelled||error.code==='ERR_UPDATE_DOWNLOAD'||error.syscall)throw error;selected({mode:'full',reason:'incremental-unavailable'});return true}
    };
   }
   engine.on('checking-for-update',()=>{if(checking())publish({message:'正在检查 GitHub 最新正式版…'})});
@@ -65,7 +66,7 @@ function createUpdates(options){
    publish({status:'available',version:info.version,checkedAt:Date.now(),percent:0,message:'发现新版本，请确认是否下载更新。'});onAvailable({...state});
   });
   let progressAt=0;
-  engine.on('download-progress',p=>{if(disposed||!approvedDownloadVersion||state.status!=='downloading'||!Number.isFinite(p.percent))return;if(Date.now()-progressAt<400&&p.percent<100)return;progressAt=Date.now();publish({status:'downloading',downloadMode:state.downloadMode==='differential'?'differential':'full',percent:Math.max(0,Math.min(99,Math.floor(p.percent))),transferredBytes:Number.isFinite(p.transferred)?p.transferred:state.transferredBytes,totalBytes:Number.isFinite(p.total)?p.total:state.totalBytes,reusedBytes:state.downloadMode==='differential'&&p.total?Math.max(0,state.fullSize-p.total):0,message:state.downloadMode==='differential'?'正在下载更新的变化部分…':state.fallbackReason?fullDownloadMessage(state.fallbackReason):'正在后台下载完整更新包…'})});
+  engine.on('download-progress',p=>{if(disposed||!approvedDownloadVersion||state.status!=='downloading'||!Number.isFinite(p.percent))return;if(Date.now()-progressAt<400&&p.percent<100)return;progressAt=Date.now();publish({status:'downloading',downloadMode:state.downloadMode==='differential'?'differential':'full',percent:Math.max(0,Math.min(99,Math.floor(p.percent))),transferredBytes:Number.isFinite(p.transferred)?p.transferred:state.transferredBytes,totalBytes:Number.isFinite(p.total)?p.total:state.totalBytes,reusedBytes:state.downloadMode==='differential'&&p.total?Math.max(0,state.fullSize-p.total):0,message:p.message??(state.downloadMode==='differential'?'正在下载更新的变化部分…':state.fallbackReason?fullDownloadMessage(state.fallbackReason):'正在后台下载完整更新包…')})});
   engine.on('update-downloaded',info=>{if(!disposed&&state.status==='downloading'&&info.version===state.version&&info.version===approvedDownloadVersion&&stableNewer(info.version,version))ready(info)});
   engine.on('error',fail);
   return engine;
@@ -99,7 +100,7 @@ function createUpdates(options){
      const plan=planUpdate(oldMap,newMap);
      publish({downloadMode:plan.mode,fullSize:newMap.size,totalBytes:plan.mode==='full'?newMap.size:plan.downloadBytes,reusedBytes:plan.mode==='full'?0:plan.reusedBytes,fallbackReason:plan.reason,message:plan.mode==='full'?fullDownloadMessage(plan.reason):'正在下载更新的变化部分…'});
      if(plan.mode==='differential')result=await downloadDifferential({oldFile:base,newFile:partial,oldMap,newMap,url,digest,request,signal:shutdown.signal,onProgress:progress,plan});
-    }catch(error){ensureActive();const reason=error.code==='ERR_UPDATE_RANGE'?'range-unsupported':error.code==='ERR_UPDATE_BASELINE'?'baseline-missing':'incremental-unavailable';publish({downloadMode:'full',percent:0,transferredBytes:0,totalBytes:0,reusedBytes:0,fallbackReason:reason,message:fullDownloadMessage(reason)})}
+    }catch(error){ensureActive();if(error.code==='ERR_UPDATE_DOWNLOAD'||error.syscall)throw error;const reason=error.code==='ERR_UPDATE_RANGE'?'range-unsupported':error.code==='ERR_UPDATE_BASELINE'?'baseline-missing':'incremental-unavailable';publish({downloadMode:'full',percent:0,transferredBytes:0,totalBytes:0,reusedBytes:0,fallbackReason:reason,message:fullDownloadMessage(reason)})}
    }
    if(!result){
     ensureActive();const reason=state.downloadPolicy==='full'?'user-full':state.fallbackReason??'incremental-unavailable';publish({downloadMode:'full',fallbackReason:reason,message:fullDownloadMessage(reason)});progressAt=0;

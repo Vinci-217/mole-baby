@@ -1,4 +1,4 @@
-import {getItem,inventoryItems,SHOP_ITEMS,type PetItem} from './catalog';
+import {getItem,inventoryItems,ITEMS,SHOP_ITEMS,type PetItem} from './catalog';
 import type {CompanionMood} from './companion-memory';
 import {ELEMENT_SKILLS,elementSkillById,learnedElementSkill} from './element-skills';
 import {getStage,type Action,type GameState} from './game';
@@ -37,7 +37,7 @@ export function chatAssetContext(pet:GameState,query:string,booksAvailable:boole
     booksAvailable,
     lastBook:pet.reading?.lastBook,
     actions:['翻书','摸摸','休息','叫醒','专注计时'],
-    toyActions:tools.filter(({item})=>pet.inventory[item.id]>0).map(({sourceId,name})=>({id:sourceId,name})),
+    toyActions:tools.filter(({item})=>item.freeToUse||pet.inventory[item.id]>0).map(({sourceId,name})=>({id:sourceId,name})),
     magicBoxLearned:learned(pet,'magic'),
     spells:ELEMENT_SKILLS.map(({id,name})=>({id,name,learned:learnedElementSkill(pet,id)})),
   };
@@ -59,14 +59,14 @@ export function directChatAction(message:string):ChatAction|undefined{
   if(/^(?:变|施展|表演|来)(?:个|一个|点)?魔法(?:看看|给我看)?$/u.test(request))return {kind:'spell'};
   if(/^(?:去)?(?:读|阅读|看|翻)(?:一)?(?:会儿|点|本)?(?:书|书籍)$/u.test(request))return {kind:'read'};
   if(/^(?:去)?(?:拿(?:一点|点)?吃的(?:来吃)?|吃(?:一)?(?:点|些)(?:东西|食物))$/u.test(request))return {kind:'eat'};
-  const item=SHOP_ITEMS.find(entry=>request.endsWith(entry.name));
+  const item=ITEMS.find(entry=>request.endsWith(entry.name));
   if(item&&/^(?:去)?(?:吃|喝|用|玩)(?:一点|一份|一个|一块|一瓶|点)?$/u.test(request.slice(0,-item.name.length)))
     return {kind:'use-item',itemId:item.id};
 }
 
 export function canRunChatAction(action:ChatAction,text:string){
   if(/^(?:假如|例如|比如|如果|要是|假设)|(?:上次|昨天|以前|刚才).*(?:了|过|吗|没)|(?:吃过|喝过|读过)|^你(?:会|能)(?:吃|喝|读|变|施展|用|玩).*(?:是什么|怎么|哪些|多少|几种|吗[？?]?$)/u.test(text))return false;
-  if(action.kind!=='remind'&&/(?:不要|别)(?:再)?(?:吃|喝|用|玩|变|表演|读|看|打开|计时|专注|休息|睡|醒|摸)/u.test(text))return false;
+  if(action.kind!=='remind'&&/(?:不要|别)(?:再)?(?:吃|喝|用|玩|变|表演|读|看|打开|计时|专注|休息|睡|醒|摸|画|涂鸦|逗|刷)/u.test(text))return false;
   switch(action.kind){
     case 'use-item': {
       const category=getItem(action.itemId)?.category;
@@ -74,7 +74,7 @@ export function canRunChatAction(action:ChatAction,text:string){
       if(category==='drink')return /喝|喂/u.test(text);
       if(category==='clean')return /洗|清洁|刷牙|用/u.test(text);
       if(category==='medicine')return /喝|喂|用|服药/u.test(text);
-      return /玩|用|踢|吹泡泡|画画/u.test(text);
+      return /玩|用|踢|吹泡泡|画画|涂鸦|逗逗|刷/u.test(text);
     }
     case 'eat': return /(?:吃|喂)/u.test(text);
     case 'read':case 'open-book':return /(?:读|阅读|看|翻|打开|书架)/u.test(text);

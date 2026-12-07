@@ -23,6 +23,12 @@
 
 预览分支中的改动不代表已经发版。HarmonyOS NEXT 不运行 Android APK；桌面版关闭窗口后会留在托盘或 Mac 菜单栏，选择「退出拉姆」才会完全退出。
 
+### v0.36.1 更新
+
+足球、乐刷刷、魔法弹簧和泡泡糖购买一次后可反复使用，数量保持不变。未购买时，点击会提示前往商店。三种逗逗和四种涂鸦无需购买，可以直接使用。聊天和随机动作也遵循同一套规则。
+
+差量下载遇到临时断线时，会重试剩余分段。连续失败后可重试下载，已购买玩具和本地存档继续保留。
+
 ## 可以做什么
 
 - **桌面陪伴**：拖动、摸摸、拖动边角等比缩放、贴边躲藏，以及可开关的散步与专注提醒。
@@ -30,6 +36,8 @@
 - **布置小屋**：切换背景与音乐，自由摆放、复制和缩放家具，用留言板记录待办；桌面足球菜单也能直接打开。
 - **餐厅打工**：进入餐厅观看拉姆取餐、端盘送餐，客人进店、用餐、离开的完整动画循环，可自由切换 15 套原版背景。[餐厅动画与适配说明](docs/RESTAURANT.md)
 - **一起玩耍**：原版道具动作、小游戏、课程和餐厅打工；游戏音效可独立关闭，经历保存在本机回忆里。
+- **和拉姆聊天**，可以让它读书、使用背包用品、表演已学的魔术或魔法，也能约定吃饭、休息和学习提醒。拉姆会记住对话中的事情，普通回忆会逐渐淡去，也可以请它忘掉一件事。
+- **认识摩尔庄园**，聊天会结合当前心情、物品、动作、书架和庄园背景资料。配置聊天 API 后可以开始对话，DeepSeek 的联网查询可在设置中开关。
 
 ![穿着粉兔帽的拉姆与小屋示例](docs/previews/room-dressed-example.png)
 
@@ -73,7 +81,7 @@ npm test                 # 养成、存档、窗口与更新测试
 
 | | | |
 | :---: | :---: | :---: |
-| <img src="docs/sponsors/congeryanzhi.png" width="64" height="64" alt="从而言之y" /><br />**从而言之y** | <img src="docs/sponsors/bozi.png" width="64" height="64" alt="波子汽水" /><br />**波子汽水** | <img src="docs/sponsors/cong12110.png" width="64" height="64" alt="cong12110" /><br />**cong12110**<br />**大力支持 · 3 次** |
+| <img src="docs/sponsors/congeryanzhi.png" width="64" height="64" alt="从而言之y" /><br />**从而言之y** | <img src="docs/sponsors/bozi.png" width="64" height="64" alt="波子汽水" /><br />**波子汽水** | <img src="docs/sponsors/cong12110.png" width="64" height="64" alt="cong12110" /><br />**cong12110**<br />**大力支持 · 4 次** |
 | <img src="docs/sponsors/shencha.png" width="64" height="64" alt="参苓" /><br />**参苓** | <img src="docs/sponsors/taibai.png" width="64" height="64" alt="太白猕猴桃🥝" /><br />**太白猕猴桃🥝** | <img src="docs/sponsors/murong.png" width="64" height="64" alt="慕容狗尾巴草" /><br />**慕容狗尾巴草** |
 | <img src="docs/sponsors/xiaohongshu-66d7cb02.png" width="64" height="64" alt="小红薯66D7CB02" /><br />**小红薯66D7CB02** | <img src="docs/sponsors/gui-fei.png" width="64" height="64" alt="贵妃刷红薯" /><br />**贵妃刷红薯** | <img src="docs/sponsors/xie-huang-tang-bao.png" width="64" height="64" alt="想吃蟹黄汤包" /><br />**想吃蟹黄汤包** |
 | <img src="docs/sponsors/wu-suo-bu-cheng-win.png" width="64" height="64" alt="无所不成win" /><br />**无所不成win** | <img src="docs/sponsors/bu-ao-ye.png" width="64" height="64" alt="再也不熬夜了！" /><br />**再也不熬夜了！** | <img src="docs/sponsors/lucas.png" width="64" height="64" alt="LUCAS" /><br />**LUCAS** |
@@ -81,6 +89,8 @@ npm test                 # 养成、存档、窗口与更新测试
 | <img src="docs/sponsors/yi-zhi-hai-shen.png" width="64" height="64" alt="一只海参" /><br />**一只海参** | <img src="docs/sponsors/mao-shua-o.png" width="64" height="64" alt="毛刷O（限流版）" /><br />**毛刷O（限流版）** | <img src="docs/sponsors/xin-dong-224.png" width="64" height="64" alt="心动224" /><br />**心动224** |
 | <img src="docs/sponsors/mo-er-shi-shang.png" width="64" height="64" alt="摩尔时尚秋季刊特约模特" /><br />**摩尔时尚秋季刊特约模特** | <img src="docs/sponsors/genm.png" width="64" height="64" alt="Genm幻梦" /><br />**Genm幻梦** | <img src="docs/sponsors/dandan.png" width="64" height="64" alt="DanDan" /><br />**DanDan** |
 | <img src="docs/sponsors/sha-shi-hou-chi-fan.png" width="64" height="64" alt="啥时候吃饭" /><br />**啥时候吃饭** | <img src="docs/sponsors/wan-dou.png" width="64" height="64" alt="豌豆豌豆豌豆嘭" /><br />**豌豆豌豆豌豆嘭** | <img src="docs/sponsors/bai-cai.png" width="64" height="64" alt="白菜" /><br />**白菜** |
+| <img src="docs/sponsors/bin-go.png" width="64" height="64" alt="边个仲唔訓" /><br />**边个仲唔訓** | <img src="docs/sponsors/ban-wan-la-ba-zhou.png" width="64" height="64" alt="半碗腊叭粥" /><br />**半碗腊叭粥** | <img src="docs/sponsors/wang-zhi-lv.png" width="64" height="64" alt="王之绿" /><br />**王之绿** |
+| <img src="docs/sponsors/chun-bai.png" width="64" height="64" alt="純白" /><br />**純白** | <img src="docs/sponsors/me.png" width="64" height="64" alt="メ" /><br />**メ** | |
 
 ## 素材赞助鸣谢
 

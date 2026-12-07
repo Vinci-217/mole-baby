@@ -700,6 +700,7 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
     const saved=petRef.current;if(!saved)return false;
     const reason=playBlockReason(saved);if(reason){notify(reason);return false;}
     const blocked=animationBlockReason({action,timerRunning:timer.running,careUntil:careUntil.current,dizzyUntil:dizzyUntil.current});if(blocked){notify(blocked);return false;}
+    if(kind==='play-alone'&&!(saved.inventory['180004']>0)){notify('先到小屋商店买下运动足球，就能一起玩啦！');return false;}
     if(kind==='spell'&&!learned(saved,'magic')){notify('等我去拉姆学院学会魔术，就能变身给你看啦！');return false;}
     clearInvitation();if(!floating)setPanel(null);preparePetSound(prefs.sound);animate(kind);pastimeRun.current={petId:saved.createdAt,kind,detail};
     if(announce)speak(autonomousActionLine(kind,saved,sequence),6500,true);
@@ -962,7 +963,7 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
       if(request.kind==='eat'&&!itemId)return blocked('背包里没有我现在能吃的食物。能帮我到小屋商店买一份吗？');
       const item=getItem(itemId);
       if(!item)return blocked('我没有找到这种用品。');
-      if(!(saved.inventory[item.id]>0)){
+      if(!item.freeToUse&&!(saved.inventory[item.id]>0)){
         return blocked('背包里没有'+item.name+'。'+(item.shopAvailable===false?'等背包里有了，我再拿来用。':'能帮我到小屋商店买一份吗？'));
       }
       if(interactionReason||saved.activity||saved.outing)return blocked(interactionReason??busy);
@@ -1467,7 +1468,7 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
       {panel === 'food' && pocket}
       {panel === 'chat' && chatContent}
       {panel === 'memories' && <DeferredView><PetDiary memory={currentMemory}/></DeferredView>}
-      {panel === 'play' && <>{playInvitation}<OfficialClipMenu pet={current} busy={interactionBusy} onUseItem={id=>doCare('use',id)} onElementSkill={showElementSkill} onMagic={()=>showSkill('magic')} onStop={stopPerformance} playing={isOfficialAction(action)||isSchoolAction(action)} activities={<div className="panel-shortcuts"><button className="game-button" disabled={interactionBusy||stage===0||!current.inventory['180004']} onClick={() => doCare('use','180004')}>一起玩球</button><button className="game-button" onClick={() => doCare('sleep')}>{current.sleeping?'轻轻叫醒':'睡一会儿'}</button><button className="game-button" onClick={() => setPanel('school')}>去学院</button><button className="game-button" onClick={() => setPanel('games')}>去游戏屋</button></div>}/></>}
+      {panel === 'play' && <>{playInvitation}<OfficialClipMenu pet={current} busy={interactionBusy} onUseItem={id=>doCare('use',id)} onElementSkill={showElementSkill} onMagic={()=>showSkill('magic')} onStop={stopPerformance} playing={isOfficialAction(action)||isSchoolAction(action)} activities={<div className="panel-shortcuts"><button className="game-button" disabled={interactionBusy||stage===0} onClick={() => doCare('use','180004')}>一起玩球</button><button className="game-button" onClick={() => doCare('sleep')}>{current.sleeping?'轻轻叫醒':'睡一会儿'}</button><button className="game-button" onClick={() => setPanel('school')}>去学院</button><button className="game-button" onClick={() => setPanel('games')}>去游戏屋</button></div>}/></>}
       {panel === 'settings' && settingsContent}
     </GameDialog>}
     {panel==='notes'&&pet&&<MessageBoard pet={current} onChange={updateNotes} onClose={()=>setPanel(null)}/>}

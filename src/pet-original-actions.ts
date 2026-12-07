@@ -114,6 +114,8 @@ export function autonomousOriginalActions(pet:GameState):string[]{
    if(!choices.has(key))choices.set(key,clip);
   }
   for(const [id] of PLAY_TOOLS){
+   const item=getItem(id);
+   if(!item?.freeToUse&&!(item&&pet.inventory[item.id]>0))continue;
    const key='tool:'+id;
    if(choices.has(key))continue;
    const clip=OFFICIAL_CLIPS.find(candidate=>candidate.kind==='care'&&sourceNumber(candidate)===id&&supportsOfficial(candidate,source));

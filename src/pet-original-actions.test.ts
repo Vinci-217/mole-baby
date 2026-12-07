@@ -33,7 +33,7 @@ describe('curated original interactions',()=>{
  });
  it('settles the original toy rewards with one point of each play cost and preserves old stock',()=>{
   const happiness:Record<string,number>={'180004':15,'180011':10,'180012':10,'180013':10,'180023':30,'drawing-kit':6};
-  for(const item of ITEMS.filter(item=>item.reusable)){
+  for(const item of ITEMS.filter(item=>item.reusable&&!item.careCategory)){
    const base=pet();
    const before={...base,stats:{...base.stats,happiness:50},inventory:{...base.inventory,[item.id]:2}};
    for(const id of item.animationIds??[item.id]){
@@ -46,7 +46,7 @@ describe('curated original interactions',()=>{
   for(const form of ['junior','middle','senior','classic','super','water','wood','fire'] as RamForm[]){
    expect(originalPlayTools(form)).toHaveLength(11);expect(originalMagicActions(form)).toHaveLength(7);
    for(const row of [...originalPlayTools(form),...originalMagicActions(form)])expect(playbackForm(row.clip,form)).toBeDefined();
-   expect(originalPlayTools(form).filter(row=>row.item.reusable)).toHaveLength(9);
+   expect(originalPlayTools(form).filter(row=>row.item.reusable)).toHaveLength(11);
   }
   expect(originalPlayTools('seed')).toEqual([]);
  });
@@ -91,12 +91,15 @@ describe('curated original interactions',()=>{
   const drawing=Array.from({length:4},(_,i)=>originalItemClip('drawing-kit','junior',i)?.id);
   expect(new Set(drawing).size).toBe(4);
  });
- it('keeps free toys in the ordinary pool and only offers actually learned magic through the optional pool',()=>{
+ it('keeps free actions in the ordinary pool and requires ownership for all four purchased toys',()=>{
   const plain=pet(),before=autonomousOriginalActions(plain),football=originalItemClip('180004','junior')!;
-  expect(before).toContain('ambient-'+football.id);
+  expect(before).not.toContain('ambient-'+football.id);
+  for(const source of ['180023','180026','180097'])expect(before).not.toContain('ambient-'+originalItemClip(source,'junior')!.id);
+  for(const source of ['180011','180012','180013','tuya1','tuya2','tuya3','tuya4'])expect(before).toContain('ambient-'+originalItemClip(source,'junior')!.id);
   const owned={...plain,inventory:{...plain.inventory,'180004':1},education:{lessons:{magic:1},graduated:{magic:now}}};
   const choices=autonomousOriginalActions(owned);expect(choices).toContain('ambient-'+football.id);
-  expect(choices).toEqual(before);
+  expect(choices).toEqual(expect.arrayContaining(before));
+  expect(choices).toHaveLength(before.length+1);
   const first=chooseAutonomousOriginal(owned,undefined,()=>0);expect(chooseAutonomousOriginal(owned,first,()=>0)).not.toBe(first);
   for(const row of [{...owned,sleeping:true},{...owned,growth:0},{...owned,stats:{...owned.stats,energy:5}}])expect(autonomousOriginalActions(row)).toEqual([]);
   expect(choices.some(isAutonomousMagic)).toBe(false);

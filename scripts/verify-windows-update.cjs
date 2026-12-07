@@ -13,7 +13,14 @@ const quote=value=>"'"+value.replaceAll("'","''")+"'";
  const bookDirectory=path.join(profile,'resource-packs','books'),bookFile=path.join(bookDirectory,'cached-book.zip');
  fs.mkdirSync(bookDirectory,{recursive:true});fs.writeFileSync(bookFile,cachedBook);
  if(forceFull)fs.writeFileSync(path.join(profile,'updates.json'),JSON.stringify({enabled:true,downloadPolicy:'full'}));
- const files=new Map();service=await createUpdateServer(files);
+ const files=new Map();service=await createUpdateServer(files);let temporaryRangeFailureInjected=false;
+ // Exercise the actual installed updater's recovery instead of relying only
+ // on helper tests. Deliberate full-download policy remains unaffected.
+ service.behavior.onRequest=({req,send})=>{
+  if(!forceFull&&!temporaryRangeFailureInjected&&req.headers.range&&req.url.split('?')[0].endsWith('.exe')){
+   temporaryRangeFailureInjected=true;send(503,{},Buffer.alloc(0));return true;
+  }
+ };
  fs.copyFileSync(path.join(root,'scripts/windows-update-fixture-main.cjs'),path.join(fixture,'main.cjs'));
  fs.writeFileSync(path.join(fixture,'config.json'),JSON.stringify({profile,feed:service.origin,arch,channel:legacy?`legacy-${arch}`:'latest'}));
  fs.writeFileSync(config,`const{build}=require('../package.json');module.exports={...build,appId:'com.molebaby.updatefixture',productName:'MoleBabyUpdateFixture',${legacy?"electronVersion:'22.3.27',":''}directories:{output:process.env.MOLE_FIXTURE_OUTPUT},files:[${fullPayload?'...build.files,':"'electron/**/*.cjs','!electron/**/*.node-test.cjs','package.json',"}'artifacts/update-fixture-app/**/*'],extraMetadata:{name:'mole-baby-update-fixture',main:'artifacts/update-fixture-app/main.cjs',version:process.env.MOLE_FIXTURE_VERSION},publish:[{provider:'generic',url:${JSON.stringify(service.origin+'/releases/latest/download/')},${legacy?`channel:'legacy-${arch}'`:''}}],win:{...build.win,artifactName:'fixture-'+process.env.MOLE_FIXTURE_VERSION+'-${arch}.'+'\${ext}'},nsis:{...build.nsis,createDesktopShortcut:false,createStartMenuShortcut:false,artifactName:'fixture-'+process.env.MOLE_FIXTURE_VERSION+'-Setup.exe'}};`);
@@ -41,10 +48,11 @@ const quote=value=>"'"+value.replaceAll("'","''")+"'";
  assert.deepEqual(fs.readFileSync(bookFile),cachedBook,'Main installer upgrade must preserve the book cache');
  assert.equal(JSON.parse(asar.extractFile(path.join(install,'resources/app.asar'),'package.json')).version,'1.0.1');
  const state=JSON.parse(fs.readFileSync(path.join(profile,'download-result.json'),'utf8'));assert.equal(state.downloadMode,forceFull?'full':'differential');if(!forceFull)assert.ok(state.reusedBytes>0);
- const downloads=service.requests.filter(r=>r.path.endsWith('.exe'));assert.ok(downloads.length>0);assert.ok(downloads.every(r=>forceFull?!r.range&&r.status===200:r.range&&r.status===206),'Transfer must match the selected full/differential policy');
+ const downloads=service.requests.filter(r=>r.path.endsWith('.exe'));assert.ok(downloads.length>0);assert.ok(downloads.every(r=>forceFull?!r.range&&r.status===200:r.range&&[206,503].includes(r.status)),'Transfer must match the selected full/differential policy');
+ if(!forceFull){assert.equal(temporaryRangeFailureInjected,true);assert.equal(downloads.filter(r=>r.status===503).length,1);assert.ok(downloads.some(r=>r.status===206),'Temporary rejection must recover through a successful range');}
  const bytes=downloads.reduce((sum,r)=>sum+r.bodyBytes,0),indices=service.requests.filter(r=>r.path.endsWith('.blockmap')).reduce((sum,r)=>sum+r.bodyBytes,0);
  if(forceFull)assert.equal(bytes,newSize);else{assert.ok(bytes<newSize);assert.ok(service.requests.some(r=>r.path.includes('/v1.0.0/')&&r.path.endsWith('.blockmap')),'Must find the old index in its own release');}
- const report={platform:'win32',arch,edition:legacy?'legacy':'modern',runtime:legacy?'22.3.27':require('../package.json').devDependencies.electron,fullProductPayload:fullPayload,fixtureVersions:['1.0.0','1.0.1'],fullPackageBytes:newSize,packageBytesTransferred:bytes,blockmapBytesTransferred:indices,totalUpdateBytesTransferred:service.requests.reduce((sum,r)=>sum+r.bodyBytes,0),savedPercent:Number(((1-(bytes+indices)/newSize)*100).toFixed(2)),rangeRequests:downloads.length,mode:state.downloadMode,installedVersion:'1.0.1',savePreserved:true,applicationRelaunched:true,limitation:'Two isolated installers contain the current product payload with a test main process and a version change; production release-to-release savings will vary'};
+ const report={platform:'win32',arch,edition:legacy?'legacy':'modern',runtime:legacy?'22.3.27':require('../package.json').devDependencies.electron,fullProductPayload:fullPayload,fixtureVersions:['1.0.0','1.0.1'],fullPackageBytes:newSize,packageBytesTransferred:bytes,blockmapBytesTransferred:indices,totalUpdateBytesTransferred:service.requests.reduce((sum,r)=>sum+r.bodyBytes,0),savedPercent:Number(((1-(bytes+indices)/newSize)*100).toFixed(2)),rangeRequests:downloads.length,temporaryRangeFailureRecovered:!forceFull&&temporaryRangeFailureInjected,mode:state.downloadMode,installedVersion:'1.0.1',savePreserved:true,applicationRelaunched:true,limitation:'Two isolated installers contain the current product payload with a test main process and a version change; production release-to-release savings will vary'};
  fs.writeFileSync(path.join(root,`artifacts/${forceFull?'full-update':'incremental'}-windows-${legacy?'legacy-':''}${arch}.json`),JSON.stringify(report,null,2)+'\n');console.log('INCREMENTAL_REPORT '+JSON.stringify(report));
  console.log('PASS: real Windows differential download, separate download/install consent, NSIS installation and relaunch, SHA512 verification, save checkpoint and companion data preservation');
  console.log('PASS: main installer upgrade preserved the separate book cache');

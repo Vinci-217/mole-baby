@@ -18,6 +18,7 @@ async function createUpdateServer(files,{version='1.0.1'}={}){
   }
   const headers={'Content-Length':end-start+1,'Accept-Ranges':'bytes','Content-Type':'application/octet-stream'};
   if(status===206)headers['Content-Range']=behavior.range==='wrong-header'?`bytes 0-${end}/${size}`:`bytes ${start}-${end}/${size}`;
+  if(behavior.onRequest?.({req,res,record,file,start,end,size,headers,send}))return;
   const stream=()=>{
    record.status=status;res.writeHead(status,headers);
    if(req.method==='HEAD'){res.end();return}
@@ -29,7 +30,7 @@ async function createUpdateServer(files,{version='1.0.1'}={}){
  });
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const origin=`http://127.0.0.1:${server.address().port}`;
- return{server,origin,requests,behavior,version,async close(){server.closeAllConnections?.();await new Promise(resolve=>server.close(resolve))}};
+ return{server,origin,files,requests,behavior,version,async close(){server.closeAllConnections?.();await new Promise(resolve=>server.close(resolve))}};
 }
 function mappedFetch(origin,version,fetcher=fetch){return async(url,options)=>{
  const pathname=new URL(url).pathname.replace('/Vinci-217/mole-baby','');
