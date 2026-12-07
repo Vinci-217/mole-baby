@@ -9,6 +9,7 @@ module.exports={
  appId:runtime.appId,
  productName:runtime.productName,
  electronVersion:LEGACY_ELECTRON_VERSION,
+ asarUnpack:[...build.asarUnpack,'electron/desktop-chat-layout.mjs','electron/ram-chat-transport.mjs'],
  directories:{...build.directories,output:`release/legacy-${arch}`},
  extraMetadata:{name:'mole-baby-legacy',windowsEdition:'legacy',productName:runtime.productName},
  win:{...build.win,target:['nsis','zip'],artifactName:'mole-baby-${version}-legacy-${arch}.${ext}'},

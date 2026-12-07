@@ -30,6 +30,12 @@ async function verifyApplication({executable,archive,screenshot}){
   for(const retired of['electron/deepseek.cjs','electron/speech.cjs'])assert.ok(!paths.has(retired),'Retired conversation backend must not be packaged');
   assert.ok(paths.has('electron/startup-recovery.cjs'),'Packaged application is missing native startup recovery');
   const metadata=JSON.parse(asar.extractFile(archive,'package.json'));
+  for(const name of ['import-app-module.cjs','desktop-chat-layout.mjs','ram-chat-transport.mjs'])assert.ok(paths.has('electron/'+name),name);
+  if(metadata.windowsEdition==='legacy')for(const name of ['desktop-chat-layout.mjs','ram-chat-transport.mjs']){
+   const entry=path.join('electron',name);
+   assert.equal(asar.statFile(archive,entry).unpacked,true,entry);
+   assert.deepEqual(requireFile(path.join(archive+'.unpacked',entry)),fs.readFileSync(path.join(root,entry)));
+  }
   assert.equal(metadata.version,version);console.log('PASS: complete original pet/outfit payload; retired AI and speech backends absent');
   profile=fs.mkdtempSync(path.join(os.tmpdir(),'mole-package-'));fs.writeFileSync(path.join(profile,'companion-ai-key.json'),'retired-test-key');
   desktop=await _electron.launch({executablePath:executable,args:[`--user-data-dir=${profile}`],env:{...process.env,ELECTRON_DEV:'0',MOLE_BABY_DISABLE_UPDATES:'1'},cwd:root,timeout:30000});

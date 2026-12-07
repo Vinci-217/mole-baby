@@ -1,10 +1,13 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const {randomUUID}=require('node:crypto');
+const {importAppModule}=require('./import-app-module.cjs');
+
+let transport;
+const loadTransport=()=>transport??=importAppModule('ram-chat-transport.mjs');
 
 function createRamChatConnection({directory,safeStorage,platform=process.platform,request}){
  const file=path.join(directory,'ram-chat-provider-v1.json');
- const transport=import('./ram-chat-transport.mjs');
  const pending=new Map();
  let settings,loaded=false;
  function canEncrypt(){
@@ -13,7 +16,7 @@ function createRamChatConnection({directory,safeStorage,platform=process.platfor
   catch{return false;}
  }
  async function load(){
-  const api=await transport;
+  const api=await loadTransport();
   if(loaded)return api;
   loaded=true;
   try{
@@ -64,7 +67,7 @@ function createRamChatConnection({directory,safeStorage,platform=process.platfor
   const reply=await run(id,messages,true,searchText);
   return reply.sources||reply.searchUnavailable?reply:reply.content;
  };
- async function test(){const api=await transport;await run(randomUUID(),api.CHAT_TEST_MESSAGES,false);return true;}
+ async function test(){const api=await loadTransport();await run(randomUUID(),api.CHAT_TEST_MESSAGES,false);return true;}
  return {info,save,clear,complete,cancel,test,cancelAll};
 }
 

@@ -1,3 +1,4 @@
+const {importAppModule}=require('./import-app-module.cjs');
 const PET_SIZE = Object.freeze({ width: 160, height: 240 });
 const PET_PADDING = Object.freeze({ left: 30, right: 30, top: 71, bottom: 61 });
 
@@ -70,7 +71,7 @@ function nearbyWanderTarget(bounds,area,anchor=bounds,random=Math.random,scale=1
 module.exports = { scaledPetMetrics, PET_SIZE, PET_PADDING, fitPetBounds, cornerSide, cornerBounds, edgeOffset, canAnimateDesktop, nearbyWanderTarget };
 
 let chatLayout;
-module.exports.chatLayoutReady = import('./desktop-chat-layout.mjs').then(layout => { chatLayout = layout; });
+module.exports.chatLayoutReady = importAppModule('desktop-chat-layout.mjs').then(layout => { chatLayout = layout; });
 
 /** Expand the transparent host around the controls and the unchanged pet. */
 function chatPanelBounds(base, area, scale) {

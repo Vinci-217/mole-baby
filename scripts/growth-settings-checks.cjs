@@ -27,8 +27,10 @@ async function verifyGrowthSettings(page,desktop){
   const actions=await openActions(page);await actions.getByRole('button',{name:'状态',exact:true}).click();
   const status=page.getByRole('region',{name:'拉姆状态面板',exact:true});await expect(status.getByRole('progressbar')).toHaveCount(6);await expect(status.getByLabel('物品分类',{exact:true})).toHaveCount(0);
   const backpack=await enterBackpack(page);await expect(backpack.locator('.pocket-status')).toHaveCount(0);await expect(backpack.getByRole('button',{name:'状态值变化规则',exact:true})).toHaveCount(0);
-  assert.deepEqual(await backpack.getByRole('tablist',{name:'物品分类',exact:true}).getByRole('tab').evaluateAll(items=>items.map(i=>i.dataset.category)),['food','drink','clean','medicine']);
-  for(const category of ['drink','clean','medicine','food']){await backpack.locator('[role=tab][data-category='+category+']').click();await expect(backpack.locator('.pocket-slot')).toHaveCount(16)}
+  const tabs=backpack.getByRole('tablist',{name:'物品分类',exact:true}).getByRole('tab');
+  const categories=['food','drink','clean','medicine','toy'];
+  assert.deepEqual(await tabs.evaluateAll(items=>items.map(i=>i.dataset.category)),categories);
+  for(const category of categories){await backpack.locator('[role=tab][data-category='+category+']').click();await expect(backpack.locator('.pocket-slot')).toHaveCount(16)}
   await page.getByTestId('companion-panel').getByRole('button',{name:'关闭小窗',exact:true}).click();
   await enterHome(page);let normal;
   if(desktop)normal=await desktop.evaluate(({BrowserWindow})=>{const b=BrowserWindow.getAllWindows()[0].getBounds();return[b.width,b.height]});
@@ -51,7 +53,7 @@ async function verifyGrowthSettings(page,desktop){
   if(desktop&&await desktop.evaluate(()=>process.platform==='win32'))await require('./windows-window-chrome.cjs').verifyWindowsChrome(page,desktop);
   await enterHome(page);await roomTab(page,'设置');
   const titles=await page.locator('.settings-panel>section').evaluateAll(items=>items.map(s=>s.querySelector('h3')?.textContent));
-  assert.deepEqual(titles,['拉姆信息','陪伴与桌面','音效','专注计时','动画与素材',...(desktop?['图书素材']:[]),'存档与送别',...(desktop?['软件与帮助']:[])]);
+  assert.deepEqual(titles,['拉姆信息','聊天 API','陪伴与桌面','音效','专注计时','动画与素材',...(desktop?['图书素材']:[]),'存档与送别',...(desktop?['软件与帮助']:[])]);
   await expect(page.getByRole('region',{name:'动画与素材',exact:true}).getByRole('button',{name:'导出动画日志',exact:true})).toBeEnabled();
   await expect(stagePanel()).toHaveCount(0);await roomTab(page,'成长');
   await expect(stagePanel().getByRole('region',{name:'成长进度',exact:true})).toContainText('5天 13小时');
@@ -104,7 +106,7 @@ async function verifyGrowthSettings(page,desktop){
   if(!desktop){
    await page.setViewportSize({width:1000,height:720});await roomTab(page,'成长');await stagePanel().scrollIntoViewIfNeeded();assert.equal(await page.locator('.settings-panel').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);await screenshot('small-growth');await page.setViewportSize({width:1180,height:820});
   }
-  fs.writeFileSync(path.join(out,`${label}-checks.json`),JSON.stringify({version:require('../package.json').version,native:Boolean(desktop),backpackCategories:4,fullscreen:true,restoredBounds:normal??null,confirmationCancel:true,autoBefore:baseline,autoAfter:grown,repeatedReloads:2,newStageFrom:60,settingsOrder:titles},null,2)+'\n');
+  fs.writeFileSync(path.join(out,`${label}-checks.json`),JSON.stringify({version:require('../package.json').version,native:Boolean(desktop),backpackCategories:categories.length,fullscreen:true,restoredBounds:normal??null,confirmationCancel:true,autoBefore:baseline,autoAfter:grown,repeatedReloads:2,newStageFrom:60,settingsOrder:titles},null,2)+'\n');
   console.log('PASS independent status/backpack without status category, room fullscreen+Escape+desktop restoration, confirmed auto/fixed growth and repeated reloads, retained progress/identity/course, remaining healthy time and ordered responsive settings');
  }finally{
   if(clock){await page.clock.resume();await page.clock.setSystemTime(new Date(originalTime+Date.now()-wallStart))}
