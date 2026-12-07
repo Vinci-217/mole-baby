@@ -88,7 +88,8 @@ async function scenario(viewport,label){
  await panel(page,'打开背包');
  const slot=page.locator(`.pocket-slot[data-item-id="${selected}"]`),before=await save(page);
  await expect(slot).toHaveAttribute('data-count',String(before.inventory[selected]));
- await expect(page.locator('.pocket-slot-blank')).toHaveCount(0);
+ await expect(page.locator('.pocket-slot')).toHaveCount(16);
+ await expect(page.locator('.pocket-slot-blank')).toHaveCount(15);
  const icon=await slot.locator('img').boundingBox();
  assert.equal(icon.width,icon.height,'Room inventory thumbnails must stay square');
  await slot.tap();
