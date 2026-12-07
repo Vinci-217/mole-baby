@@ -28,7 +28,7 @@ async function verifySchoolSpells(page){
   await page.screenshot({path:path.resolve(__dirname,'../artifacts/v305-learning-desktop.png'),omitBackground:true});
   await page.reload();await expect(page.locator('.school-desktop-status').getByRole('timer')).toHaveText('2:00');
   await page.clock.fastForward(119000);assert.ok(!(await save()).wardrobe?.includes('star-wand'));await expect(page.locator('.school-desktop-status').getByRole('timer')).toHaveText('0:01');
-  await page.clock.fastForward(1100);await expect.poll(async()=>(await save()).wardrobe).toEqual(['star-wand']);await expect(page.locator('.school-desktop-status')).toContainText('学习完成');assert.equal((await save()).coins,10000);
+  await page.clock.fastForward(1100);await expect.poll(async()=>(await save()).wardrobe).toEqual(['star-wand']);await expect(page.locator('.school-desktop-status')).toContainText('我学完魔法课啦');assert.equal((await save()).coins,10000);
   // Original SWF bootstrap must run on a live clock, not a paused WASM/RAF
   // scheduler. Course deadlines below are accelerated only after unequipping.
   await page.reload();assert.deepEqual((await save()).wardrobe,['star-wand']);

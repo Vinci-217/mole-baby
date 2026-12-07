@@ -17,7 +17,9 @@ async function verifyWorkflow(page,{full=false}={}){
   await require('./smoke-storage.cjs').reloadStoredFixture(page);const character=page.getByTestId('desktop-character');await expect(character.locator('.official-ram-clip')).toHaveAttribute('data-loaded','true',{timeout:60000});
   await openActions(page);await page.getByTestId('pet-actions').getByRole('button',{name:'状态',exact:true}).click();
   const panel=page.getByTestId('companion-panel');await expect(panel.locator('.pocket-status progress')).toHaveCount(6);
-  await panel.getByRole('button',{name:'状态值变化规则',exact:true}).click();await expect(panel.getByRole('table')).toContainText('每小时');await expect(panel.getByRole('table')).toContainText('+600');
+  await panel.getByRole('button',{name:'状态值变化规则',exact:true}).click();
+  const energyRates=panel.getByRole('table').getByRole('row',{name:/^精力/}).getByRole('cell');
+  await expect(energyRates).toHaveText(['−8／4小时','+10／分钟']);
   await panel.getByRole('button',{name:'状态值变化规则',exact:true}).click();await require('./smoke-helpers.cjs').enterBackpack(page);await panel.getByRole('tab',{name:'食物',exact:true}).click();await expect(panel.locator('.pocket-slot')).toHaveCount(16);await panel.getByRole('button',{name:'关闭小窗',exact:true}).click();
   await openActions(page);await page.getByTestId('pet-actions').getByRole('button',{name:'玩耍',exact:true}).click();
   const buttons=panel.locator('.desktop-play>button');await expect(buttons).toHaveCount(12);await expect(panel.getByRole('tab')).toHaveText(['活动','道具','魔法']);
