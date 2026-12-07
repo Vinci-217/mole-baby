@@ -2,11 +2,16 @@ import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {Send,X} from 'lucide-react';
 import {getPetCondition,getStage,type GameState} from '../game';
 import {getCompanionMood,type CompanionMemory} from '../companion-memory';
-import {buildChatMessages,chatIdentity,CHAT_PROMPTS,parseModelReply,type ChatOffer,type ChatReaction,type ChatTurn} from '../ram-chat';
+import {prepareChatTurn,chatIdentity,CHAT_PROMPTS,parseModelReply,type ChatTurn} from '../ram-chat';
+import type {ChatAction,ChatActionResult,ChatReaction} from '../ram-chat-actions';
+import {requestsChatWebSearch,type ChatSource} from '../../electron/ram-chat-transport.mjs';
 import {getChatConnection,requestChatCompletion,chatConnectionError} from '../ram-chat-api';
-import {addChatLines,chatForgetTarget,chatKey,chatPrefersQuiet,chatText,CHAT_IMPORTANT_LIMIT,CHAT_INPUT_LIMIT,CHAT_MEMORY_DAYS,
- forgetChatFact,forgetChatTerm,isImportantMemory,readChatJournal,recordChatMessage,rememberChatFact,setMemoryImportance,
+import {addChatLines,addChatReminder,cancelChatReminder,chatForgetTarget,chatKey,chatPrefersQuiet,chatText,
+ CHAT_IMPORTANT_LIMIT,CHAT_INPUT_LIMIT,CHAT_MEMORY_DAYS,CHAT_JOURNAL_CHANGED,
+ forgetChatFact,forgetChatTerm,isImportantMemory,readChatJournal,recordChatMessage,rememberChatFact,saveChatJournal,setMemoryImportance,
  type ChatJournal,type ChatMemory} from '../ram-chat-memory';
+import type {CareFeedbackData} from '../care-feedback';
+import CareFeedback from './CareFeedback';
 import Ram from './Ram';
 import SettingsSwitch from './SettingsSwitch';
 import './RamChatPanel.css';
@@ -17,7 +22,11 @@ interface Props {
  mayAsk:boolean;
  cadenceMinutes:number;
  canPlay:boolean;
- onAccept:(offer:ChatOffer)=>boolean;
+ booksAvailable:boolean;
+ focus:{running:boolean;seconds:number;defaultMinutes:number};
+ onAction:(action:ChatAction,line:string)=>ChatActionResult;
+ onChatJoy:(text:string,lastAt:number,reaction?:ChatReaction)=>CareFeedbackData|null;
+ onForget:(term:string)=>void;
  onReaction?:(reaction:ChatReaction)=>void;
  compact?:boolean;
  onOpenSettings:()=>void;
@@ -28,20 +37,23 @@ interface Props {
 const memoryLabels={name:'称呼',like:'喜欢',dislike:'不喜欢',story:'故事',boundary:'陪伴偏好'};
 const importantFull=`重要记忆已满（${CHAT_IMPORTANT_LIMIT} 条）。取消一条的重要标记后，可以继续添加。`;
 
-export default function RamChatPanel({pet,memory,mayAsk,cadenceMinutes,canPlay,onAccept,onReaction,compact,onOpenSettings,onClose,desktopShortcut}:Props){
+export default function RamChatPanel({pet,memory,mayAsk,cadenceMinutes,canPlay,booksAvailable,focus,onAction,onChatJoy,onForget,
+ onReaction,compact,onOpenSettings,onClose,desktopShortcut}:Props){
  const [journal,setJournal]=useState(()=>readChatJournal(pet.createdAt));
  const [draft,setDraft]=useState('');
  const [memoryNotice,setMemoryNotice]=useState('');
- const [offer,setOffer]=useState<ChatOffer>();
  const [reaction,setReaction]=useState<ChatReaction>();
+ const [chatJoy,setChatJoy]=useState<CareFeedbackData|null>(null);
+ const [sources,setSources]=useState<ChatSource[]>([]);
  const [desktopReply,setDesktopReply]=useState('');
  const [saveError,setSaveError]=useState(false);
  const [connection,setConnection]=useState<'loading'|'ready'|'unavailable'>('loading');
+ const [webSearch,setWebSearch]=useState(false);
  const [error,setError]=useState('');
  const [sending,setSending]=useState(false);
  const journalRef=useRef(journal);
- const live=useRef({pet,memory,mayAsk,canPlay,onReaction});
- live.current={pet,memory,mayAsk,canPlay,onReaction};
+ const live=useRef({pet,memory,mayAsk,canPlay,booksAvailable,focus,onReaction,onAction,onChatJoy});
+ live.current={pet,memory,mayAsk,canPlay,booksAvailable,focus,onReaction,onAction,onChatJoy};
  const request=useRef<{controller:AbortController;kind:ChatTurn['kind']}|null>(null);
  const lastSentAt=useRef(0);
  const log=useRef<HTMLOListElement|null>(null);
@@ -54,12 +66,17 @@ export default function RamChatPanel({pet,memory,mayAsk,cadenceMinutes,canPlay,o
 
  useEffect(()=>{
   let mounted=true;
-  void getChatConnection().then(info=>{if(mounted)setConnection(info.ready?'ready':'unavailable');})
+  void getChatConnection().then(info=>{if(mounted){setConnection(info.ready?'ready':'unavailable');setWebSearch(info.webSearch);}})
    .catch(()=>{if(mounted)setConnection('unavailable');});
   return()=>{mounted=false;request.current?.controller.abort();request.current=null;};
  },[]);
  useEffect(()=>{if(compact&&connection==='ready')input.current?.focus();},[compact,connection]);
  useEffect(()=>{if(log.current)log.current.scrollTop=log.current.scrollHeight;},[journal.lines]);
+ useEffect(()=>{
+  if(!chatJoy)return;
+  const timeout=setTimeout(()=>setChatJoy(null),2300);
+  return()=>clearTimeout(timeout);
+ },[chatJoy]);
  useEffect(()=>{
   function imported(){
    request.current?.controller.abort();
@@ -70,10 +87,18 @@ export default function RamChatPanel({pet,memory,mayAsk,cadenceMinutes,canPlay,o
   function sync(event:StorageEvent){
    if(event.key===chatKey(pet.createdAt)||event.key===null)imported();
   }
+  function journalChanged(event:Event){
+   if((event as CustomEvent<number>).detail!==pet.createdAt)return;
+   const next=readChatJournal(pet.createdAt);
+   journalRef.current=next;
+   setJournal(next);
+  }
   window.addEventListener('storage',sync);
+  window.addEventListener(CHAT_JOURNAL_CHANGED,journalChanged);
   window.addEventListener('ram-save-imported',imported);
   return()=>{
    window.removeEventListener('storage',sync);
+   window.removeEventListener(CHAT_JOURNAL_CHANGED,journalChanged);
    window.removeEventListener('ram-save-imported',imported);
   };
  },[pet.createdAt]);
@@ -81,30 +106,60 @@ export default function RamChatPanel({pet,memory,mayAsk,cadenceMinutes,canPlay,o
  function commit(next:ChatJournal){
   journalRef.current=next;
   setJournal(next);
-  try{localStorage.setItem(chatKey(next.petId),JSON.stringify(next));setSaveError(false);}
-  catch{setSaveError(true);}
+  setSaveError(!saveChatJournal(next));
  }
 
  async function runTurn(turn:ChatTurn,spokenAt?:number){
   if(connection!=='ready'||request.current)return false;
   const controller=new AbortController();
   request.current={controller,kind:turn.kind};
-  setSending(true);setError('');setOffer(undefined);
+  setSending(true);setError('');setSources([]);
   try{
    const context=live.current;
-   const content=await requestChatCompletion(buildChatMessages(context.pet,context.memory,journalRef.current,turn,context.canPlay),controller.signal);
+   const prepared=prepareChatTurn(context.pet,context.memory,journalRef.current,turn,context.canPlay,Date.now(),
+    {booksAvailable:context.booksAvailable,focus:context.focus,webSearch});
+   const completion=await requestChatCompletion(prepared.messages,controller.signal,turn.kind==='message'&&webSearch?turn.text:undefined);
    if(controller.signal.aborted||request.current?.controller!==controller)return false;
    const fresh=live.current;
-   const reply=parseModelReply(content,fresh.pet,turn,fresh.canPlay);
+   const explicitlySearching=turn.kind==='message'&&requestsChatWebSearch(turn.text);
+   const reply=parseModelReply(completion.content,fresh.pet,explicitlySearching?{kind:'proactive'}:turn,{
+    mood:getCompanionMood(fresh.memory,fresh.pet).id,recallSources:prepared.recallSources,
+   });
    const previous=journalRef.current;
-   const next=reply.memory?rememberChatFact(previous,{...reply.memory,at:spokenAt}):previous;
-   commit(addChatLines(next,{role:'ram',text:reply.text,at:Date.now()}));
-   setOffer(reply.offer);
+   let next=reply.memory?rememberChatFact(previous,{...reply.memory,at:spokenAt}):previous;
+   let outcome:ChatActionResult|undefined;
+   if(reply.action?.kind==='remind'){
+    const scheduled=addChatReminder(next,reply.action.text,reply.action.at);
+    if(scheduled){
+     next=scheduled.journal;
+     const when=new Date(scheduled.reminder.at).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+     outcome={ok:true,feedback:'我记好啦，'+when+'提醒你'+scheduled.reminder.text+'。'};
+    }else outcome={ok:false,feedback:'小本子里的提醒排满啦。先让我取消一条，再约新的时间吧。'};
+   }else if(reply.action?.kind==='cancel-reminder'){
+    const id=reply.action.id;
+    const present=next.reminders?.some(entry=>entry.id===id&&!entry.deliveredAt);
+    outcome=present?{ok:true,feedback:'那条提醒已经取消啦。'}:{ok:false,feedback:'我没找到这条还没到时间的提醒。'};
+    if(present)next=cancelChatReminder(next,id);
+   }else if(reply.action)outcome=fresh.onAction(reply.action,reply.text);
+   else if(reply.invalidAction)outcome={ok:false,feedback:'我现在找不到这个动作或道具。'};
+   const feedback=outcome?.feedback;
+   const text=feedback&&chatIdentity(fresh.pet).speaking?feedback:reply.text;
+   if(feedback&&!chatIdentity(fresh.pet).speaking)setMemoryNotice(feedback);
+   if(explicitlySearching&&!webSearch)setMemoryNotice('联网查询已关闭。');
+   else if(completion.searchUnavailable)setMemoryNotice('这次没有查到联网资料。');
+   if(completion.sources)setSources(completion.sources);
+   const receipt=turn.kind==='message'&&(!outcome||outcome.ok)
+    ?fresh.onChatJoy(text,next.lastJoyAt??0,outcome?undefined:reply.reaction):null;
+   const showJoy=reply.reaction==='mood-joy'&&!reply.action&&!outcome&&turn.kind==='message'&&Date.now()-(next.lastJoyAt??0)>=60_000;
+   const gesture=reply.reaction==='mood-joy'&&!showJoy?'mood-content':reply.reaction;
+   if(receipt||showJoy)next={...next,lastJoyAt:receipt?.id??Date.now()};
+   if(receipt)setChatJoy(receipt);
+   commit(addChatLines(next,{role:'ram',text,at:Date.now()}));
    if(compact){
-    setDesktopReply(reply.text);
-    if(reply.reaction)fresh.onReaction?.(reply.reaction);
+    setDesktopReply(text);
+    if(!reply.action&&!outcome&&gesture)fresh.onReaction?.(gesture);
    }
-   else setReaction(reply.reaction);
+   else setReaction(reply.action||outcome?undefined:gesture);
    return true;
   }catch(cause){
    if(!controller.signal.aborted)setError(chatConnectionError(cause));
@@ -115,7 +170,7 @@ export default function RamChatPanel({pet,memory,mayAsk,cadenceMinutes,canPlay,o
  }
 
  useEffect(()=>{
-  if(connection!=='ready'||!mayAsk||unavailable||journal.quiet||quietPreference||draft.trim()||sending||offer)return;
+  if(connection!=='ready'||!mayAsk||unavailable||journal.quiet||quietPreference||draft.trim()||sending)return;
   const now=Date.now(),period=cadenceMinutes*60000;
   const latestPlayer=journal.lines.slice().reverse().find(line=>line.role==='player');
   const latestSent=Math.max(lastSentAt.current,latestPlayer?.at??0);
@@ -128,7 +183,7 @@ export default function RamChatPanel({pet,memory,mayAsk,cadenceMinutes,canPlay,o
    void runTurn({kind:'proactive'});
   },delay);
   return()=>clearTimeout(timer);
- },[connection,mayAsk,unavailable,journal.quiet,quietPreference,journal.lastQuestionAt,journal.lines,draft,sending,offer,cadenceMinutes]);
+ },[connection,mayAsk,unavailable,journal.quiet,quietPreference,journal.lastQuestionAt,journal.lines,draft,sending,cadenceMinutes]);
 
  async function send(value:string){
   const text=chatText(value);
@@ -139,7 +194,9 @@ export default function RamChatPanel({pet,memory,mayAsk,cadenceMinutes,canPlay,o
   setMemoryNotice('');
   const target=chatForgetTarget(text);
   if(target){
-   forget(forgetChatTerm(journalRef.current,target));
+   const answer=identity.speaking?'我已经把那件事忘掉啦。':'bibo～';
+   forget(addChatLines(forgetChatTerm(journalRef.current,target),{role:'ram',text:answer,at:now,recall:false}),target);
+   if(compact)setDesktopReply(answer);
    return;
   }
   const spoken=recordChatMessage(journalRef.current,text,now);
@@ -155,10 +212,11 @@ export default function RamChatPanel({pet,memory,mayAsk,cadenceMinutes,canPlay,o
   void send(draft);
  }
 
- function forget(next:ChatJournal){
+ function forget(next:ChatJournal,term:string){
   request.current?.controller.abort();
-  setOffer(undefined);setDesktopReply('');setError('');
+  setDesktopReply('');setError('');
   commit(next);
+  onForget(term);
   setMemoryNotice('相关记忆和聊天已移除。');
  }
 
@@ -171,16 +229,14 @@ export default function RamChatPanel({pet,memory,mayAsk,cadenceMinutes,canPlay,o
  function toggleQuiet(){
   const state=journalRef.current;
   if(!state.quiet){
-   setOffer(undefined);
    if(request.current?.kind==='proactive')request.current.controller.abort();
   }
   commit({...state,quiet:!state.quiet});
  }
 
- const offerActions=offer&&<div className="ram-chat-offer">
-  <button type="button" disabled={!canPlay} onClick={()=>{if(onAccept(offer))setOffer(undefined);}}>{offer==='ball'?'一起玩球':'轻轻摸摸'}</button>
-  <button type="button" onClick={()=>{setOffer(undefined);input.current?.focus();}}>等下吧</button>
- </div>;
+ const searchSources=sources.length>0&&<ul className="ram-chat-sources" aria-label="联网资料">
+  {sources.map(source=><li key={source.url} title={source.url}>{source.title} · {new URL(source.url).hostname}</li>)}
+ </ul>;
  const composer=<form className="ram-chat-send" onSubmit={submit}>
   <input ref={input} autoFocus={compact} aria-label="和拉姆说句话" placeholder="和拉姆说句话…"
     disabled={connection!=='ready'} value={draft} maxLength={CHAT_INPUT_LIMIT} onChange={event=>setDraft(event.target.value)} />
@@ -200,9 +256,9 @@ export default function RamChatPanel({pet,memory,mayAsk,cadenceMinutes,canPlay,o
  const memoryStatus=memoryNotice&&<p className="ram-chat-hint" role="status">{memoryNotice}</p>;
 
  if(compact)return <div className="ram-chat ram-chat-desktop">
-  {(desktopReply||saveError||requestNotice||configuration||memoryNotice||offerActions)&&<div className="desktop-chat-bubble">
+  {(desktopReply||saveError||requestNotice||configuration||memoryNotice||searchSources)&&<div className="desktop-chat-bubble">
    {desktopReply&&<p role="status" aria-label="拉姆的回复">{desktopReply}</p>}
-   {memoryStatus}{offerActions}{configuration}{requestNotice}{saveNotice}
+   {memoryStatus}{searchSources}{configuration}{requestNotice}{saveNotice}
   </div>}
   {composer}
  </div>;
@@ -212,6 +268,7 @@ export default function RamChatPanel({pet,memory,mayAsk,cadenceMinutes,canPlay,o
    <div className="ram-chat-portrait" aria-hidden="true">
     <Ram companionId={pet.createdAt} color={pet.color} stage={getStage(pet.growth,pet.evolution)} evolution={pet.evolution}
      action={reaction??'still'} sleeping={pet.sleeping} sound={false} onActionEnd={()=>setReaction(undefined)}/>
+    <CareFeedback feedback={chatJoy}/>
    </div>
    <div>
     <h3>{identity.name}</h3>
@@ -228,7 +285,7 @@ export default function RamChatPanel({pet,memory,mayAsk,cadenceMinutes,canPlay,o
    </li>)}
    {!journal.lines.length&&<li className="ram-chat-empty">{connection==='ready'?`和${identity.name}说句话吧。`:'还没有聊天记录'}</li>}
   </ol>
-  {offerActions}{requestNotice}{memoryStatus}
+  {searchSources}{requestNotice}{memoryStatus}
   {connection==='ready'&&<div className="ram-chat-prompts" aria-label="聊天小话题">
    {CHAT_PROMPTS.map(prompt=><button type="button" key={prompt.label} disabled={sending} onClick={()=>void send(prompt.text)}>{prompt.label}</button>)}
   </div>}
@@ -236,11 +293,17 @@ export default function RamChatPanel({pet,memory,mayAsk,cadenceMinutes,canPlay,o
   <details className="ram-chat-memories">
    <summary>小本子{journal.memories.length?` · ${journal.memories.length}`:''}</summary>
    <p>普通记忆最多留 {CHAT_MEMORY_DAYS} 天。想一直留着，可以说「记住……」或标为重要。</p>
+   {journal.reminders?.some(entry=>!entry.deliveredAt)&&<ul aria-label="约好的提醒">
+    {journal.reminders.filter(entry=>!entry.deliveredAt).map(entry=><li key={entry.id}>
+     <span>{new Date(entry.at).toLocaleString('zh-CN')} · {entry.text}</span>
+     <button type="button" onClick={()=>commit(cancelChatReminder(journalRef.current,entry.id))}>取消提醒</button>
+    </li>)}
+   </ul>}
    {journal.memories.length>0&&<ul>{journal.memories.map(item=><li key={`${item.kind}:${item.text}`}>
     <span>{memoryLabels[item.kind]} · {item.text}</span>
     <div className="ram-chat-note-actions">
      <button type="button" aria-label={`标记「${item.text}」为重要`} aria-pressed={isImportantMemory(item)} onClick={()=>toggleImportant(item)}>重要</button>
-     <button type="button" aria-label={`忘掉${item.text}`} onClick={()=>forget(forgetChatFact(journalRef.current,item))}>忘掉</button>
+     <button type="button" aria-label={`忘掉${item.text}`} onClick={()=>forget(forgetChatFact(journalRef.current,item),item.text)}>忘掉</button>
     </div>
    </li>)}</ul>}
   </details>

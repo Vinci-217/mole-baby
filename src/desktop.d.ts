@@ -1,4 +1,4 @@
-import type {ChatApiConnection,ChatApiDraft,ChatApiMessage} from '../electron/ram-chat-transport.mjs';
+import type {ChatApiCompletion,ChatApiConnection,ChatApiDraft,ChatApiMessage} from '../electron/ram-chat-transport.mjs';
 declare global {
   interface BookDownloadStatus {
     phase:'idle'|'downloading'|'pausing'|'paused'|'error';
@@ -58,7 +58,7 @@ declare global {
         saveConnection:(draft:ChatApiDraft)=>Promise<ChatApiConnection>;
         clearConnection:()=>Promise<ChatApiConnection>;
         testConnection:()=>Promise<boolean>;
-        complete:(id:string,messages:ChatApiMessage[])=>Promise<string>;
+        complete:(id:string,messages:ChatApiMessage[],searchText?:string)=>Promise<ChatApiCompletion|string>;
         cancel:(id:string)=>void;
       };
       localSaves?:{

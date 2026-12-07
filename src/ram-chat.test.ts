@@ -2,10 +2,11 @@ import {describe,expect,it} from 'vitest';
 import {makeChatApiRequest,normalizeChatSettings} from '../electron/ram-chat-transport.mjs';
 import {createMemory,getDiary,recordEvent,type CompanionMemory} from './companion-memory';
 import {createPet} from './game';
-import {buildChatMessages,parseModelReply,type ChatTurn} from './ram-chat';
+import {buildChatMessages,parseModelReply,prepareChatTurn,type ChatTurn} from './ram-chat';
+import {chatHappinessGain,chatReaction,parseChatAction} from './ram-chat-actions';
 import {
- addChatLines,chatDiaryMoments,chatForgetTarget,chatKey,CHAT_HISTORY_LIMIT,CHAT_IMPORTANT_LIMIT,CHAT_MEMORY_DAYS,
- emptyChat,forgetChatFact,forgetChatTerm,isImportantMemory,parseChat,recordChatMessage,rememberChatFact,setMemoryImportance,
+ addChatLines,addChatReminder,chatDiaryMoments,chatForgetTarget,chatKey,CHAT_HISTORY_LIMIT,CHAT_IMPORTANT_LIMIT,CHAT_MEMORY_DAYS,
+ dueChatReminders,emptyChat,forgetChatFact,forgetChatTerm,isImportantMemory,parseChat,recordChatMessage,rememberChatFact,setMemoryImportance,
 } from './ram-chat-memory';
 import {petBackupText,restorePetBackup} from './pet-backup';
 
@@ -115,27 +116,94 @@ describe('Ram API dialogue harness',()=>{
   expect(chatForgetTarget('忘记带伞了。')).toBeUndefined();
  });
 
- it('accepts only optional source quotations from the current player and gates actions',()=>{
+ it('accepts source quotations and only allows player turns to request actions',()=>{
   const text='我家的恒温箱上周刚修好';
   const said={kind:'message',text} as const;
-  const content=JSON.stringify({text:'bibo，我记得啦！',reaction:'look-around',offer:'ball',memory:{kind:'story',text}});
-  const parsed=parseModelReply(content,pet,said,false);
-  expect(parsed).toMatchObject({text:'bibo，我记得啦！',reaction:'look-around',memory:{kind:'story',text,source:text,important:false}});
-  expect(parsed.offer).toBeUndefined();
-  expect(parseModelReply(content,pet,turn,true).memory).toBeUndefined();
-  expect(parseModelReply(content,pet,{kind:'message',text:`如果要举个例子，就说${text}。`},true).memory).toBeUndefined();
-  expect(parseModelReply(content,pet,{kind:'message',text:`${text}，我的密码是 0055`},true).memory).toBeUndefined();
-  expect(parseModelReply(content,{...pet,sleeping:true},said,true).offer).toBeUndefined();
-  const proactive=parseModelReply(content,pet,{kind:'proactive'},true);
+  const content=JSON.stringify({text:'bibo，我听到啦！',reaction:'look-around',action:{kind:'use-item',itemId:'180004'},memory:{kind:'story',text}});
+  const parsed=parseModelReply(content,pet,said);
+  expect(parsed).toMatchObject({text:'bibo，我听到啦！',reaction:'look-around',memory:{kind:'story',text,source:text,important:false}});
+  expect(parsed.action).toBeUndefined();
+  expect(parseModelReply(content,pet,{kind:'message',text:'你现在去踢足球吧'}).action)
+   .toEqual({kind:'use-item',itemId:'180004'});
+  expect(parseModelReply(content,pet,turn).memory).toBeUndefined();
+  expect(parseModelReply(content,pet,{kind:'message',text:`如果要举个例子，就说${text}。`}).memory).toBeUndefined();
+  expect(parseModelReply(content,pet,{kind:'message',text:`${text}，我的密码是 0055`}).memory).toBeUndefined();
+  const proactive=parseModelReply(content,pet,{kind:'proactive'});
   expect(proactive.memory).toBeUndefined();
-  expect(proactive.offer).toBe('ball');
+  expect(proactive.action).toBeUndefined();
  });
 
  it('reports invalid provider output without supplying a canned reply',()=>{
-  expect(()=>parseModelReply('not JSON',pet,turn,true)).toThrow();
-  expect(()=>parseModelReply('{"text":"  "}',pet,turn,true)).toThrow();
-  expect(()=>parseModelReply('{"text":"你好呀"}',learner,turn,true)).toThrow('语言状态');
-  expect(parseModelReply('{"text":"bibo～","reaction":"run-code"}',learner,turn,true)).toMatchObject({text:'bibo～',reaction:undefined});
+  expect(()=>parseModelReply('not JSON',pet,turn)).toThrow();
+  expect(()=>parseModelReply('{"text":"  "}',pet,turn)).toThrow();
+  expect(()=>parseModelReply('{"text":"你好呀"}',learner,turn)).toThrow('语言状态');
+  expect(parseModelReply('{"text":"bibo～","reaction":"run-code"}',learner,turn)).toMatchObject({text:'bibo～',reaction:undefined});
+ });
+
+ it('admits a lost memory and only accepts a recall reference present in this turn',()=>{
+  const asked={kind:'message',text:'还记得红茶吗？'} as const;
+  const remembered=say(journal,'我喜欢红茶',now-500);
+  const prepared=prepareChatTurn(pet,memory,remembered,asked,true,now);
+  const content='{"text":"我记得你喜欢红茶。","recall":"recalledMemories:0"}';
+  expect(parseModelReply(content,pet,asked,prepared).text).toBe('我记得你喜欢红茶。');
+  const forgotten=prepareChatTurn(pet,memory,forgetChatTerm(remembered,'红茶'),asked,true,now);
+  expect(parseModelReply(content,pet,asked,forgotten).text).toContain('记不起来');
+  expect(parseModelReply('{"text":"当然记得呀","recall":"missing","action":{"kind":"magic-box"}}',pet,asked).action).toBeUndefined();
+ });
+
+ it('grounds chat in the actual book catalogue, inventory, lessons and manor references',()=>{
+  const asked={kind:'message',text:'菩提大伯是谁？我背包里有饼干吗？'} as const;
+  const owned={...pet,inventory:{biscuit:2}};
+  const chosen=prepareChatTurn(owned,createMemory(owned),journal,asked,true,now,{booksAvailable:true,webSearch:true});
+  const packet=JSON.parse(chosen.messages[1].content);
+  expect(packet.assets.backpack).toContainEqual(expect.objectContaining({id:'biscuit',count:2}));
+  expect(packet.assets.books).toContainEqual(expect.objectContaining({id:'study',title:'拉姆学习手册'}));
+  expect(packet.assets).toMatchObject({booksAvailable:true,magicBoxLearned:false});
+  expect(packet.manorLore).toContainEqual(expect.objectContaining({name:'菩提大伯',world:'页游'}));
+  expect(packet.onlineSearch).toBe(true);
+  expect(parseChatAction({kind:'read',bookId:'unknown'})).toBeUndefined();
+  expect(parseModelReply('{"text":"我看看。","action":{"kind":"use-item","itemId":"alien"}}',pet,turn))
+   .toMatchObject({invalidAction:true,action:undefined});
+ });
+
+ it('retains scheduled reminders across reload, delivers them once and forgets them on request',()=>{
+  const action=parseChatAction({kind:'remind',text:'吃午饭',afterMinutes:1},now);
+  expect(action).toEqual({kind:'remind',text:'吃午饭',at:now+60000});
+  const saved=addChatReminder(journal,'吃午饭',now+60000,now)!;
+  const reopened=parseChat(JSON.stringify(saved.journal),pet.createdAt,now+1000);
+  expect(dueChatReminders(reopened,now+1000).due).toEqual([]);
+  const later=dueChatReminders(reopened,now+60000);
+  expect(later.due).toEqual([saved.reminder]);
+  expect(dueChatReminders(later.journal,now+61000).due).toEqual([]);
+  expect(forgetChatTerm(reopened,'午饭').reminders).toEqual([]);
+  expect(parseChatAction({kind:'focus',minutes:0})).toBeUndefined();
+  expect(parseChatAction({kind:'remind',text:'看书',when:'2030-01-15T19:30'},new Date(2030,0,15,19).getTime()))
+   .toEqual({kind:'remind',text:'看书',at:new Date(2030,0,15,19,30).getTime()});
+ });
+
+ it('uses the explicit activity or named supply without accepting unrelated model actions',()=>{
+  const reply=(text:string,action?:unknown)=>parseModelReply(JSON.stringify({text:'我来看看。',action}),pet,{kind:'message',text});
+  expect(reply('给我变个魔术吧').action).toEqual({kind:'magic-box'});
+  expect(reply('给我变个魔法').action).toEqual({kind:'spell'});
+  expect(reply('你自己去吃点东西').action).toEqual({kind:'eat'});
+  expect(reply('吃一个熊熊饼干',{kind:'use-item',itemId:'berry'}).action).toEqual({kind:'use-item',itemId:'biscuit'});
+  expect(reply('你会变魔术吗？',{kind:'magic-box'}).action).toBeUndefined();
+  expect(reply('比如你去吃一个熊熊饼干',{kind:'use-item',itemId:'biscuit'}).action).toBeUndefined();
+  expect(reply('今天看什么动画？',{kind:'use-item',itemId:'biscuit'}).action).toBeUndefined();
+ });
+
+ it('uses mood-compatible gestures and a capped, paced gain for genuinely joyful replies',()=>{
+  const happy={...pet,stats:{...pet.stats,happiness:99,energy:90}};
+  const line='跟你聊天，我真的很开心！';
+  expect(chatReaction('mood-joy',line,'cheerful')).toBe('mood-joy');
+  expect(chatReaction('mood-joy','我还好呀。','cheerful')).toBeUndefined();
+  expect(chatReaction('mood-joy','你现在真的很开心！','cheerful')).toBeUndefined();
+  expect(chatReaction('mood-joy',line,'downcast')).toBeUndefined();
+  expect(chatReaction('mood-grumpy','哼。','cheerful')).toBeUndefined();
+  expect(chatHappinessGain(happy,'cheerful',line,now-60001,now)).toBe(1);
+  expect(chatHappinessGain(happy,'cheerful',line,now-59999,now)).toBe(0);
+  expect(chatHappinessGain(happy,'cheerful','我不太开心。',0,now)).toBe(0);
+  expect(chatHappinessGain(happy,'cheerful','bibo～',0,now,'mood-content')).toBe(1);
  });
 
  it('fits densely populated context into the native transport limit',()=>{

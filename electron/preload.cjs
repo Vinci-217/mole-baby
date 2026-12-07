@@ -59,7 +59,7 @@ contextBridge.exposeInMainWorld('desktop', Object.freeze({
     saveConnection:draft=>ipcRenderer.invoke('ram-chat:save-connection',draft),
     clearConnection:()=>ipcRenderer.invoke('ram-chat:clear-connection'),
     testConnection:()=>ipcRenderer.invoke('ram-chat:test-connection'),
-    complete:(id,messages)=>ipcRenderer.invoke('ram-chat:complete',id,messages),
+    complete:(id,messages,searchText)=>ipcRenderer.invoke('ram-chat:complete',id,messages,searchText),
     cancel:id=>ipcRenderer.send('ram-chat:cancel',id),
   }),
   localSaves:Object.freeze({

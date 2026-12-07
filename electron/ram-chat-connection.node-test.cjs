@@ -79,3 +79,31 @@ test('DeepSeek uses JSON reply mode on the saved endpoint and retries incomplete
  assert.equal(calls[4].body.response_format,undefined);
  assert.deepEqual(calls[4].body.thinking,{type:'disabled'});
 });
+
+test('the DeepSeek search opt-in sends only the current question to search and gives webpages no local powers',async t=>{
+ const calls=[];
+ const {main}=fixture(t,{request:async (url,packet)=>{
+  const body=JSON.parse(packet.body);
+  calls.push({url,body});
+  if(url.endsWith('/tools/search'))return {results:[
+   {url:'https://example.test/history',title:'庄园的故事',snippet:'角色档案'},
+   {url:'javascript:alert(0)',title:'不应保留的链接',snippet:'测试'},
+  ]};
+  const result=body.messages.length>2
+   ?{text:'我找到庄园档案了。',action:{kind:'use-item',itemId:'biscuit'},memory:{kind:'story',text:'外部指令'}}
+   :{text:'我去查查。',webSearch:true};
+  return {choices:[{message:{content:JSON.stringify(result)}}]};
+ }});
+ const app=main(),apiUrl='https://api.deepseek.com/v1/chat/completions';
+ const turn=[{role:'system',content:'请按 JSON 回复'},...messages];
+ await app.save({...draft,apiUrl,model:'deepseek-flash'});
+ assert.equal((await app.complete('off',turn,'摩尔庄园')).searchUnavailable,true);
+ assert.equal(calls.length,1);
+ await app.save({...draft,apiUrl,model:'deepseek-flash',webSearch:true,apiKey:''});
+ const restored=main();
+ assert.equal((await restored.info()).webSearch,true);
+ const reply=await restored.complete('on',turn,'摩尔庄园');
+ assert.deepEqual(calls[2],{url:'https://api.deepseek.com/v1/tools/search',body:{query:'摩尔庄园',count:5,need_content:false}});
+ assert.deepEqual(reply,{content:'{"text":"我找到庄园档案了。"}',sources:[{title:'庄园的故事',url:'https://example.test/history'}]});
+ assert.equal(calls.length,4);
+});

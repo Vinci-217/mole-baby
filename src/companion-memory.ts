@@ -95,7 +95,7 @@ export function getCompanionMood(memory: CompanionMemory, pet: GameState, now = 
   if (pet.stats.health < 35) return { ...base, id: 'unwell', label: '想被照顾' };
   if(pet.stats.happiness<40)return {...base,id:'downcast',label:'有点闷闷的'};
   if(pet.stats.energy<45)return {...base,id:'drowsy',label:'困困地陪你'};
-  if (pet.stats.happiness >= 80 && memory.events.some(e => ['feed', 'play', 'game', 'pet'].includes(e.kind) && e.at <= now && now - e.at < 20 * 60_000)) return { ...base, id: 'cheerful', label: '心情雀跃' };
+  if (pet.stats.happiness >= 80 && memory.events.some(e => ['feed', 'play', 'game', 'pet', 'chat-joy'].includes(e.kind) && e.at <= now && now - e.at < 20 * 60_000)) return { ...base, id: 'cheerful', label: '心情雀跃' };
   return { ...base, id: 'peaceful', label: '安心陪伴' };
 }
 

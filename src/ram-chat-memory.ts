@@ -7,12 +7,15 @@ export interface ChatMemory {
   source?: string;
 }
 export interface ChatLine { role: 'ram' | 'player'; text: string; at?: number; recall?: false }
+export interface ChatReminder { id:string; text:string; at:number; deliveredAt?:number }
 export interface ChatJournal {
   version: 1;
   petId: number;
   lines: ChatLine[];
   memories: ChatMemory[];
   lastQuestionAt?: number;
+  lastJoyAt?: number;
+  reminders?: ChatReminder[];
   quiet: boolean;
 }
 
@@ -22,6 +25,8 @@ export const CHAT_IMPORTANT_LIMIT = 24;
 export const CHAT_MEMORY_DAYS = 30;
 const MEMORY_LIMIT = 24;
 const MAX_AGE = CHAT_MEMORY_DAYS * 86_400_000;
+const REMINDER_LIMIT=16;
+export const CHAT_JOURNAL_CHANGED='ram-chat-journal-changed';
 const kinds = new Set(['name', 'like', 'dislike', 'story', 'boundary']);
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -56,7 +61,8 @@ function retainMemories(memories: ChatMemory[], now: number) {
 }
 
 export function expireChat(journal: ChatJournal, now = Date.now()): ChatJournal {
-  return { ...journal, lines: retainLines(journal.lines, now), memories: retainMemories(journal.memories, now) };
+  return { ...journal, lines: retainLines(journal.lines, now), memories: retainMemories(journal.memories, now),
+    reminders: journal.reminders?.filter(entry=>entry.deliveredAt===undefined||now-entry.deliveredAt<MAX_AGE) };
 }
 
 export function parseChat(raw: string | null, petId: number, now = Date.now()): ChatJournal {
@@ -75,7 +81,16 @@ export function parseChat(raw: string | null, petId: number, now = Date.now()): 
       return text ? [{ kind, text, at: time(memory.at, now), important: memory.important === false ? false : true,
         source: typeof memory.source === 'string' ? chatText(memory.source) : undefined }] : [];
     }) : [];
-    return expireChat({ ...empty, lines, memories, lastQuestionAt: time(value.lastQuestionAt, now), quiet: value.quiet === true }, now);
+    const reminders=new Map<string,ChatReminder>();
+    if(Array.isArray(value.reminders))for(const entry of value.reminders){
+      if(!isRecord(entry)||typeof entry.id!=='string'||!/^[0-9a-z-]{1,60}$/.test(entry.id)||
+        typeof entry.text!=='string'||typeof entry.at!=='number'||!Number.isSafeInteger(entry.at)||
+        entry.at<=0||entry.at>now+366*86400000)continue;
+      const text=chatText(entry.text,80);
+      if(text)reminders.set(entry.id,{id:entry.id,text,at:entry.at,deliveredAt:time(entry.deliveredAt,now)});
+    }
+    return expireChat({ ...empty, lines, memories, lastQuestionAt: time(value.lastQuestionAt, now),
+      lastJoyAt:time(value.lastJoyAt,now),reminders:[...reminders.values()].slice(-2*REMINDER_LIMIT),quiet:value.quiet===true }, now);
   } catch {
     return empty;
   }
@@ -86,11 +101,43 @@ export function readChatJournal(petId: number) {
   catch { return emptyChat(petId); }
 }
 
+export function saveChatJournal(journal:ChatJournal){
+  try{localStorage.setItem(chatKey(journal.petId),JSON.stringify(journal));}
+  catch{return false;}
+  window.dispatchEvent(new CustomEvent(CHAT_JOURNAL_CHANGED,{detail:journal.petId}));
+  return true;
+}
+
 export function addChatLines(journal: ChatJournal, ...lines: ChatLine[]): ChatJournal {
   return { ...journal, lines: retainLines([...journal.lines, ...lines], lines.at(-1)?.at ?? Date.now()) };
 }
 
 const normalized = (text: string) => text.normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '');
+export function mentionsChatTerm(text:string,term:string){
+  const target=normalized(term);
+  return Boolean(target)&&normalized(text).includes(target);
+}
+
+export function addChatReminder(journal:ChatJournal,text:string,at:number,now=Date.now()){
+  const reminders=expireChat(journal,now).reminders??[];
+  const pending=reminders.filter(entry=>!entry.deliveredAt);
+  const existing=pending.find(entry=>entry.at===at&&normalized(entry.text)===normalized(text));
+  if(existing)return {journal,reminder:existing};
+  if(pending.length>=REMINDER_LIMIT)return null;
+  const reminder={id:'chat-'+journal.petId.toString(36)+'-'+now.toString(36)+'-'+at.toString(36)+'-'+pending.length,
+    text,at};
+  return {journal:{...journal,reminders:[...reminders.filter(entry=>entry.deliveredAt).slice(-REMINDER_LIMIT),...pending,reminder]},reminder};
+}
+
+export function cancelChatReminder(journal:ChatJournal,id:string):ChatJournal{
+  return {...journal,reminders:journal.reminders?.filter(entry=>entry.id!==id||entry.deliveredAt)};
+}
+
+export function dueChatReminders(journal:ChatJournal,now=Date.now()){
+  const due=(journal.reminders??[]).filter(entry=>!entry.deliveredAt&&entry.at<=now);
+  const next={...journal,reminders:journal.reminders?.map(entry=>due.includes(entry)?{...entry,deliveredAt:now}:entry)};
+  return {due,journal:next};
+}
 const sameSubject = (a: ChatMemory, b: ChatMemory) => {
   if (a.kind === 'name' || b.kind === 'name') return a.kind === b.kind;
   if (normalized(a.text) !== normalized(b.text)) return false;
@@ -148,6 +195,7 @@ export function forgetChatTerm(journal: ChatJournal, target: string): ChatJourna
   const removed = journal.memories.filter(item => [item.text, item.source].some(value => value && normalized(value).includes(term)));
   const matched = matchingTurns(journal.lines, [target, ...removed.flatMap(item => [item.text, item.source ?? ''])]);
   return { ...journal, memories: journal.memories.filter(item => !removed.includes(item)),
+    reminders:journal.reminders?.filter(entry=>!mentionsChatTerm(entry.text,target)),
     lines: journal.lines.filter((_, i) => !matched.has(i)) };
 }
 

@@ -35,7 +35,7 @@ function createRamChatConnection({directory,safeStorage,platform=process.platfor
   const temporary=file+'.'+randomUUID()+'.tmp';
   try{
    const encrypted=next.apiKey&&canEncrypt()?safeStorage.encryptString(next.apiKey).toString('base64'):undefined;
-   fs.writeFileSync(temporary,JSON.stringify({apiUrl:next.apiUrl,model:next.model,key:encrypted}),{flag:'wx',mode:0o600});
+   fs.writeFileSync(temporary,JSON.stringify({apiUrl:next.apiUrl,model:next.model,webSearch:next.webSearch,key:encrypted}),{flag:'wx',mode:0o600});
    fs.renameSync(temporary,file);
   }catch{throw new Error('聊天设置暂时无法保存。');}
   finally{fs.rmSync(temporary,{force:true});}
@@ -49,18 +49,22 @@ function createRamChatConnection({directory,safeStorage,platform=process.platfor
   cancelAll();settings=null;
   return info();
  }
- async function complete(id,messages,jsonReply=true){
+ async function run(id,messages,jsonReply,searchText){
   const api=await load(),configured=settings;
   if(typeof id!=='string'||id.length>80||pending.has(id)||pending.size>=2)throw new Error('请等拉姆回完这句。');
   const controller=new AbortController();
   pending.set(id,controller);
-  const timeout=setTimeout(()=>controller.abort(),api.CHAT_API_TIMEOUT_MS);
+  const timeout=setTimeout(()=>controller.abort(),configured?.webSearch&&searchText?api.CHAT_SEARCH_TIMEOUT_MS:api.CHAT_API_TIMEOUT_MS);
   try{
    return await api.completeChatApi(configured,messages,(url,packet)=>request(url,packet,controller.signal,api),
-    {jsonReply,signal:controller.signal});
+    {jsonReply,signal:controller.signal,searchText});
   }finally{clearTimeout(timeout);pending.delete(id);}
  }
- async function test(){const api=await transport;await complete(randomUUID(),api.CHAT_TEST_MESSAGES,false);return true;}
+ const complete=async (id,messages,searchText)=>{
+  const reply=await run(id,messages,true,searchText);
+  return reply.sources||reply.searchUnavailable?reply:reply.content;
+ };
+ async function test(){const api=await transport;await run(randomUUID(),api.CHAT_TEST_MESSAGES,false);return true;}
  return {info,save,clear,complete,cancel,test,cancelAll};
 }
 

@@ -2,9 +2,11 @@ import {useEffect,useState,type FormEvent} from 'react';
 import {chatConnectionError,clearChatConnection,getChatConnection,saveChatConnection,testChatConnection,
  type ChatApiConnection,type ChatApiDraft} from '../ram-chat-api';
 import {SettingsSection} from './SettingsPanel';
+import SettingsSwitch from './SettingsSwitch';
+import {supportsChatWebSearch} from '../../electron/ram-chat-transport.mjs';
 import sites from '../../electron/external-sites.json';
 
-const deepSeekDraft={apiUrl:'https://api.deepseek.com',model:'deepseek-flash',apiKey:''};
+const deepSeekDraft={apiUrl:'https://api.deepseek.com',model:'deepseek-flash',apiKey:'',webSearch:false};
 
 export default function RamChatSettings(){
  const [draft,setDraft]=useState<ChatApiDraft>(deepSeekDraft);
@@ -13,7 +15,7 @@ export default function RamChatSettings(){
  const [feedback,setFeedback]=useState<{message:string;error?:boolean}>();
  const update=(next:ChatApiConnection)=>{
   setConnection(next);
-  setDraft(next.apiUrl?{apiUrl:next.apiUrl,model:next.model,apiKey:''}:deepSeekDraft);
+  setDraft(next.apiUrl?{apiUrl:next.apiUrl,model:next.model,apiKey:'',webSearch:next.webSearch}:deepSeekDraft);
  };
  useEffect(()=>{
   let active=true;
@@ -21,7 +23,7 @@ export default function RamChatSettings(){
    .catch(cause=>{if(active)setFeedback({message:chatConnectionError(cause),error:true});});
   return()=>{active=false;};
  },[]);
- const field=(name:keyof ChatApiDraft,value:string)=>{
+ const field=<K extends keyof ChatApiDraft>(name:K,value:ChatApiDraft[K])=>{
   setDraft(previous=>({...previous,[name]:value}));
   setFeedback(undefined);
  };
@@ -38,7 +40,7 @@ export default function RamChatSettings(){
    return next.ready?'聊天设置已保存。':'地址和模型已保存，请填写 API Key。';
   });
  }
- const changed=Boolean(draft.apiKey)||draft.apiUrl!==connection?.apiUrl||draft.model!==connection?.model;
+ const changed=Boolean(draft.apiKey)||draft.apiUrl!==connection?.apiUrl||draft.model!==connection?.model||Boolean(draft.webSearch)!==connection?.webSearch;
  return <SettingsSection title="聊天 API">
   <form className="settings-chat-provider" onSubmit={submit}>
    <label><span>API URL</span><input type="url" maxLength={500} required autoComplete="off" value={draft.apiUrl}
@@ -47,6 +49,8 @@ export default function RamChatSettings(){
     placeholder="服务商提供的模型名" onChange={event=>field('model',event.target.value)}/></label>
    <label><span>API Key</span><input type="password" maxLength={2000} autoComplete="off" value={draft.apiKey}
     placeholder={connection?.hasKey?'已保存，保持空白可继续使用':'填服务商的 Key'} onChange={event=>field('apiKey',event.target.value)}/></label>
+   {supportsChatWebSearch(draft.apiUrl)&&<SettingsSwitch label="允许拉姆联网查询" checked={Boolean(draft.webSearch)}
+     onChange={enabled=>field('webSearch',enabled)} disabled={busy}/>}
    <a className="settings-chat-key-link" href={sites.deepSeekApiKeys} target="_blank" rel="noopener noreferrer" onClick={event=>{
     const open=window.desktop?.openDeepSeekApiKeys;
     if(!open)return;

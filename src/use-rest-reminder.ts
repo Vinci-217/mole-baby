@@ -46,12 +46,15 @@ export function useRestReminder(petId: number | undefined, enabled: boolean, min
     }
   };
   const cancel = () => { finishRecord(false);generation.current++; setDeadline(null); setFinished(false); setSeconds(timerDisplaySeconds(direction,duration/1000,duration/1000)); };
-  const start = () => {
-    if (petId === undefined || !enabled) return;
-    if(session.current)return;
-    const now=Date.now();session.current={petId,startedAt:now,deadline:now+duration,direction,plannedMinutes:validReminderMinutes(minutes)};
+  const start = (requestedMinutes?:number) => {
+    if (petId === undefined || !enabled || session.current) return false;
+    const plannedMinutes=validReminderMinutes(requestedMinutes??minutes);
+    const total=plannedMinutes*60000,now=Date.now();
+    session.current={petId,startedAt:now,deadline:now+total,direction,plannedMinutes,
+      ...(total!==duration?{overrideDuration:true}:{})};
     saveMobileFocus(session.current);
-    generation.current++; setFinished(false); setSeconds(timerDisplaySeconds(direction,duration/1000,duration/1000)); setDeadline(now + duration);
+    generation.current++; setFinished(false); setSeconds(timerDisplaySeconds(direction,total/1000,total/1000)); setDeadline(now+total);
+    return true;
   };
   useEffect(() => {
     const configuration=`${petId}:${enabled}:${duration}:${direction}`;
@@ -60,25 +63,26 @@ export function useRestReminder(petId: number | undefined, enabled: boolean, min
     if(window.mobile&&first){
       let saved:MobileFocus|null=null;
       try{if(enabled)saved=parseMobileFocus(localStorage.getItem(MOBILE_FOCUS_KEY),petId,validReminderMinutes(minutes),direction)}catch{}
-      if(saved){session.current=saved;generation.current++;setDeadline(saved.deadline);setSeconds(timerDisplaySeconds(direction,Math.max(0,Math.ceil((saved.deadline-Date.now())/1000)),duration/1000));return;}
+      if(saved){session.current=saved;generation.current++;setDeadline(saved.deadline);setSeconds(timerDisplaySeconds(direction,Math.max(0,Math.ceil((saved.deadline-Date.now())/1000)),saved.plannedMinutes*60));return;}
       saveMobileFocus(null);
     }
     finishRecord(false);generation.current++;setDeadline(null);setFinished(false);setSeconds(timerDisplaySeconds(direction,duration/1000,duration/1000));
   }, [petId, enabled, duration,direction]);
   useEffect(() => {
     if (deadline === null) return;
+    const total=(session.current?.plannedMinutes??validReminderMinutes(minutes))*60;
     if(window.mobile&&session.current&&deadline>Date.now())void window.mobile.scheduleReminder(focusReminderId(session.current),deadline,'拉姆 · 计时结束','站起来伸伸懒腰，喝口水，看看远处吧。',nativeSound).catch(()=>{});
     const token = generation.current;
     let fired = false;
     const due = () => {
       if (fired || token !== generation.current) return;
-      const active=session.current;fired = true;finishRecord(true); setSeconds(timerDisplaySeconds(direction,0,duration/1000)); setDeadline(null); setFinished(true);
+      const active=session.current;fired = true;finishRecord(true); setSeconds(timerDisplaySeconds(direction,0,total)); setDeadline(null); setFinished(true);
       if(window.mobile&&active){
         const notify=(sent:boolean)=>{if(generation.current===token)callback.current(sent)};
         void window.mobile.wasNotified(focusReminderId(active)).then(notify,()=>notify(false));
       }else callback.current();
     };
-    const update = () => {if(window.mobile&&Date.now()>=deadline){due();return;} if (!fired&&token === generation.current) setSeconds(timerDisplaySeconds(direction,Math.max(0, Math.ceil((deadline - Date.now()) / 1000)),duration/1000)); };
+    const update = () => {if(window.mobile&&Date.now()>=deadline){due();return;} if (!fired&&token === generation.current) setSeconds(timerDisplaySeconds(direction,Math.max(0, Math.ceil((deadline - Date.now()) / 1000)),total)); };
     update();
     const interval = setInterval(update, 1000);
     const timeout = setTimeout(due, Math.max(0, deadline - Date.now()));
