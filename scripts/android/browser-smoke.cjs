@@ -64,6 +64,8 @@ async function scenario(viewport,label){
  await expect.poll(async()=>JSON.parse(await page.evaluate(()=>window.__androidTest.storage['ramu-house-save-v1'])).name).toBe('安卓小蓝');
  await expect(page.locator('audio[data-ramu-bgm]')).toHaveCount(0);
  const musicBox=await require('../smoke-helpers.cjs').placeMusicBox(page);
+ const adoptionSpeech=page.getByRole('button',{name:'收起拉姆提示',exact:true});
+ if(await adoptionSpeech.isVisible())await adoptionSpeech.tap();
  await musicBox.tap();
  await expect(page.getByRole('switch',{name:'允许后台播放音乐',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'关闭面板',exact:true}).tap();
