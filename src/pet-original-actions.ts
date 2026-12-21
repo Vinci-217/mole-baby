@@ -171,6 +171,7 @@ const naturalLines:Record<string,readonly string[]>={
  '20':['这句话念起来好顺口，我想再念一遍。','唔，刚才吞了一个字。给我再读一次！'],
 };
 const gestureLines:Record<string,readonly string[]>={
+ shy:['别一直看我呀……我会害羞的。','我就偷偷看你一眼。'],
  'look-around':['我看看这边……再看看你那边。','咦，转过头来，这儿看起来又不一样了。'],
  'watch-butterfly':['小蝴蝶，等等我！我只看一眼。','它飞到那边去了。bibo，下次还来呀。'],
  happy:['今天的小高兴攒满了，看我晃给你瞧！','咦，身子自己就想蹦起来了。'],

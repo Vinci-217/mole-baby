@@ -1,3 +1,4 @@
+import type {LeafGesture} from '../leaf-gesture';
 import OfficialClipMenu from './OfficialClipMenu';
 import {isOfficialAction} from '../official-clips';
 import {isUploadedAction} from '../uploaded-actions';
@@ -30,7 +31,7 @@ interface Props {
   pet: GameState; stage: Stage; action: string; actionId: number | string; itemId?: string; fromColor?: PetColor;
   bubble: string; bubbleVisible: boolean; careFeedback:CareFeedbackData|null; panel: CompanionPanel | null;
   native: boolean; desktopState: DesktopState; sound: boolean; gameSound:boolean; soundVolume:number;
-  onMood:()=>void;onOuting:()=>void;
+  onGesture:(action:LeafGesture)=>void;onMood:()=>void;onOuting:()=>void;
   saveError: boolean;
   timerDirection:'countdown'|'countup'; reminderSeconds: number; reminders: boolean; timerRunning: boolean; reading:boolean;
   sleepIntro:boolean;
@@ -295,7 +296,7 @@ export default function DesktopCompanion(p: Props) {
     </div>
     {chatGeometry&&<section className="desktop-chat-overlay" role="dialog" aria-label="桌面聊天" style={chatStyle} data-reply-side={replySide}>{p.chatContent}</section>}
     {p.panel&&p.panel!=='chat'&&<section className={`companion-panel panel-${p.panel}`} role="dialog" aria-label={labels[p.panel]} data-testid="companion-panel">
-      {p.panel==='status'?p.statusContent:p.panel==='food'?p.pocketContent:p.panel==='notes'?p.notesContent:<><header><strong>一起玩耍</strong><button aria-label="关闭小窗" onClick={()=>p.onPanel(null)}>×</button></header><OfficialClipMenu pet={p.pet} busy={p.moodBusy} onUseItem={id=>p.onCare('use',id)} onElementSkill={p.onElementSkill} onMagic={p.onMagic} onStop={p.onStopPerformance} playing={isOfficialAction(p.action)||p.action.startsWith('element-')||p.action==='skill-magic'} activities={<div className="desktop-play">
+      {p.panel==='status'?p.statusContent:p.panel==='food'?p.pocketContent:p.panel==='notes'?p.notesContent:<><header><strong>一起玩耍</strong><button aria-label="关闭小窗" onClick={()=>p.onPanel(null)}>×</button></header><OfficialClipMenu onGesture={p.onGesture} pet={p.pet} busy={p.moodBusy} onUseItem={id=>p.onCare('use',id)} onElementSkill={p.onElementSkill} onMagic={p.onMagic} onStop={p.onStopPerformance} playing={isOfficialAction(p.action)||p.action.startsWith('element-')||p.action==='skill-magic'} activities={<div className="desktop-play">
         {(!p.native||Boolean(window.desktop?.openSizeEditor))&&<button aria-label="放大缩小" disabled={reading} onClick={beginResize}><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 3H3v6m12 12h6v-6M3 3l7 7m11 11-7-7"/></svg>调整大小</button>}
         <button aria-label={working?'结束餐厅打工':'去餐厅打工'} disabled={!working&&(p.moodBusy||p.stage===0)} onClick={working?p.onStopWork:p.onWork}><img alt="" src="./assets/generated/school/icons/restaurant.png"/>{working?'结束打工':'餐厅打工'}</button>
         <button onClick={p.onViewRestaurant}><img alt="" src="./assets/original/restaurant/dock.png"/>进入餐厅</button>

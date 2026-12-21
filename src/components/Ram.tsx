@@ -1,3 +1,5 @@
+import LeafPerformance from './LeafGesture';
+import {isLeafGesture,leafGestures} from '../leaf-gesture';
 import {costumePlayback} from '../wardrobe';
 import RamVisual from './RamVisual';
 import ClothedRam from './ClothedRam';
@@ -45,6 +47,12 @@ export default function Ram(props:RamProps){
   peeking:!interrupted&&props.peeking,edgeEntry:interrupted?undefined:props.edgeEntry,
   itemId:interrupted?undefined:props.itemId,fromColor:interrupted?undefined:props.fromColor,
  };
+ if(isLeafGesture(action)){
+  const fallback={...resolved,action:leafGestures[action].base,onActionEnd:undefined};
+  return <LeafPerformance key={eventKey} {...resolved} action={action}>
+    {look.clip?<ClothedRam {...fallback} look={look}/>:look.actualForm!=='middle'?<RamVisual {...fallback}/>:null}
+  </LeafPerformance>;
+ }
  if(adapted&&(!look.clip||!ambientPerformanceClip(look.actualForm,action)))return <AdaptedAmbientRam {...resolved} action={action}/>;
  return look.clip?<ClothedRam {...resolved} look={look} adaptAmbient={adapted}/>:<RamVisual {...resolved}/>;
 }

@@ -1,3 +1,4 @@
+import {gestureNames,isLeafGesture} from './leaf-gesture';
 import { getCompanionMood } from './companion-memory'
 import type { CompanionMemory } from './companion-memory'
 import { getStage } from './game'
@@ -12,7 +13,7 @@ import {isAmbientAction} from './ram-action'
 /** Finite gestures and self-directed pastimes; no automatic user hand or focus timer. */
 export const IDLE_ACTIONS = ['look-around', 'watch-butterfly', 'happy', 'waving','mood-joy','mood-content','mood-dozy','mood-grumpy',...PASTIMES] as const
 export type IdleAction = typeof IDLE_ACTIONS[number]
-export const isIdlePerformance = (action: string) => isAmbientAction(action) || IDLE_ACTIONS.some(candidate => candidate === action)
+export const isIdlePerformance = (action: string) => isLeafGesture(action) || isAmbientAction(action) || IDLE_ACTIONS.some(candidate => candidate === action)
 export interface IdleBehavior { action: IdleAction; duration: number }
 interface Candidate { action: IdleAction; weight: number }
 const stageWeights = [
@@ -88,5 +89,9 @@ export function chooseScheduledIdleAction(pet: GameState, memory: CompanionMemor
   const spells = content && randomMagic && !isAutonomousMagic(previous) ? autonomousMagicActions(pet) : []
   if(spells.length && random() < .15)return drawAutonomousAction(spells,random)
   const original = content && random() < .7 ? chooseAutonomousOriginal(pet, previous, random) : undefined
+  if(!original&&content&&mayPlay(pet)&&getStage(pet.growth,pet.evolution)>0){
+    const available=gestureNames.filter(name=>name!==previous);
+    if(available.length&&random()<.24)return drawAutonomousAction(available,random)
+  }
   return original ?? chooseIdleBehavior(pet, memory, sequence, previous, now)?.action
 }

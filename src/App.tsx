@@ -1,3 +1,4 @@
+import type {LeafGesture} from './leaf-gesture';
 import OfficialClipMenu from './components/OfficialClipMenu';
 import {isOfficialAction,OFFICIAL_DURATION} from './official-clips';
 import {drawingUnion,useNativeDrawingBounds} from './original-viewport';
@@ -744,6 +745,14 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
     const saved=petRef.current;if(!saved)return;const result=claimDailyCheckIn(saved);petRef.current=result.state;setPet(result.state);speak(result.message);
     if(result.ok){setMemory(m=>m?recordEvent(m,{kind:'check-in',detail:'我们收好了今天签到的 1000 摩尔豆。'}):m)}
   }
+  function showLeafGesture(next:LeafGesture){
+    const saved=petRef.current;
+    if(document.hidden||!saved||interactionBusy||getStage(saved.growth,saved.evolution)===0)return;
+    clearInvitation();
+    void openPanel(null);
+    setBubbleVisible(false);
+    animate(next);
+  }
   function respondMood(){
     const saved=petRef.current;if(document.hidden||!saved||interactionBusy)return
     clearInvitation();const response=moodResponse(saved,currentMemory);animate(response.action);if(response.action==='mood-joy')playInteractionPreview('sparkle',prefs.sound);speak(response.line,9500)
@@ -1332,7 +1341,7 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
       panel={panel==='status'||panel==='food'||panel==='play'||panel==='notes'||panel==='chat'&&desktopChatEnabled?panel:null} native={nativePet} desktopState={desktopState}
       gameSound={prefs.gameSound} soundVolume={prefs.soundVolume} sound={prefs.sound} timerDirection={prefs.timerDirection} reminderSeconds={timer.seconds} reminders={prefs.reminders} timerRunning={timer.running} reading={reading} sleepIntro={sleepIntro} saveError={saveError || memorySaveError} pocketCategory={pocketCategory} pocketVisit={pocketVisit} playInvitation={playInvitation}
       workScale={prefs.workScale} onWorkScale={updateWorkScale}
-      onMood={()=>{respondMood();void openPanel(null);}} onOuting={()=>startOuting(true)} onPanel={next => { if (next === 'food') setPocketCategory('food'); void openPanel(next); }} onCare={doCare} onHome={() => void enterHome()} onWork={()=>startActivity('restaurant')} onViewRestaurant={()=>void enterRestaurant()} onStopWork={stopActivity} onSchool={()=>void enterHome('school')} onStopPerformance={stopPerformance} courseCompletion={courseCompletion} onElementSkill={showElementSkill} magicLearned={learned(current,'magic')} onMagic={()=>showSkill('magic')} onShop={visitToyShop} onWardrobe={()=>void enterHome('wardrobe')} onFocus={focusToggle} onSay={speak} onTug={tugReaction} onShake={showDizzy} onBubble={respondToBubble} onRecall={()=>recallPet()} onPresence={()=>tellPresence(true)} onCurious={()=>watchButterfly()} onPet={() => doCare('pet')}/>
+      onGesture={showLeafGesture} onMood={()=>{respondMood();void openPanel(null);}} onOuting={()=>startOuting(true)} onPanel={next => { if (next === 'food') setPocketCategory('food'); void openPanel(next); }} onCare={doCare} onHome={() => void enterHome()} onWork={()=>startActivity('restaurant')} onViewRestaurant={()=>void enterRestaurant()} onStopWork={stopActivity} onSchool={()=>void enterHome('school')} onStopPerformance={stopPerformance} courseCompletion={courseCompletion} onElementSkill={showElementSkill} magicLearned={learned(current,'magic')} onMagic={()=>showSkill('magic')} onShop={visitToyShop} onWardrobe={()=>void enterHome('wardrobe')} onFocus={focusToggle} onSay={speak} onTug={tugReaction} onShake={showDizzy} onBubble={respondToBubble} onRecall={()=>recallPet()} onPresence={()=>tellPresence(true)} onCurious={()=>watchButterfly()} onPet={() => doCare('pet')}/>
     {toast && toast !== bubble && <div className="compact-toast" role="status">{ramuVoice(toast)}</div>}
     <div className="save-operation-receipt"><SaveOperationFeedback feedback={saveFeedback} onDismiss={()=>setSaveFeedback(null)}/></div>
   </div>;
@@ -1450,7 +1459,7 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
       {panel === 'shop' && <DeferredView><ShopBook key={shopCategory} pet={current} onBuy={buy} initialCategory={shopCategory}/></DeferredView>}
       {panel === 'wardrobe' && <DeferredView><Wardrobe pet={current} onBuy={id=>changeOutfit('buy',id)} onWear={id=>changeOutfit('wear',id)}/></DeferredView>}
       {panel==='school'&&<RamSchoolPanel busy={schoolBusy} pet={current} onLearn={id=>startActivity('course',id)} onSkill={showSkill} onElementSkill={showElementSkill} onCancel={stopActivity}/>}
-      {panel === 'games' && <><OfficialClipMenu pet={current} busy={interactionBusy} onUseItem={id=>doCare('use',id)} onElementSkill={showElementSkill} onMagic={()=>showSkill('magic')} onStop={stopPerformance} playing={isOfficialAction(action)||isSchoolAction(action)} activities={<PetPastimes pet={current} busy={interactionBusy} onPlay={startPastime} onSleep={()=>doCare('sleep')} onOuting={()=>startOuting(true)} onRecall={()=>recallPet()}/>}/><div className="room-game-grid">{([
+      {panel === 'games' && <><OfficialClipMenu onGesture={showLeafGesture} pet={current} busy={interactionBusy} onUseItem={id=>doCare('use',id)} onElementSkill={showElementSkill} onMagic={()=>showSkill('magic')} onStop={stopPerformance} playing={isOfficialAction(action)||isSchoolAction(action)} activities={<PetPastimes pet={current} busy={interactionBusy} onPlay={startPastime} onSleep={()=>doCare('sleep')} onOuting={()=>startOuting(true)} onRecall={()=>recallPet()}/>}/><div className="room-game-grid">{([
         { id:'color-mixer',name:'拉姆换色游戏',icon:'180005',detail:'调配颜色 · 装瓶收藏',button:'拉姆换色游戏',grown:false },
         { id:'fruit',name:'拉姆接果子',icon:'180027',detail:'20 秒 · 接住果子',button:'开始接果子',grown:true },
         { id:'memory',name:'口袋翻翻乐',icon:'180017',detail:'45 秒 · 找到相同图案',button:'开始翻牌',grown:false },
@@ -1468,7 +1477,7 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
       {panel === 'food' && pocket}
       {panel === 'chat' && chatContent}
       {panel === 'memories' && <DeferredView><PetDiary memory={currentMemory}/></DeferredView>}
-      {panel === 'play' && <>{playInvitation}<OfficialClipMenu pet={current} busy={interactionBusy} onUseItem={id=>doCare('use',id)} onElementSkill={showElementSkill} onMagic={()=>showSkill('magic')} onStop={stopPerformance} playing={isOfficialAction(action)||isSchoolAction(action)} activities={<div className="panel-shortcuts"><button className="game-button" disabled={interactionBusy||stage===0} onClick={() => doCare('use','180004')}>一起玩球</button><button className="game-button" onClick={() => doCare('sleep')}>{current.sleeping?'轻轻叫醒':'睡一会儿'}</button><button className="game-button" onClick={() => setPanel('school')}>去学院</button><button className="game-button" onClick={() => setPanel('games')}>去游戏屋</button></div>}/></>}
+      {panel === 'play' && <>{playInvitation}<OfficialClipMenu onGesture={showLeafGesture} pet={current} busy={interactionBusy} onUseItem={id=>doCare('use',id)} onElementSkill={showElementSkill} onMagic={()=>showSkill('magic')} onStop={stopPerformance} playing={isOfficialAction(action)||isSchoolAction(action)} activities={<div className="panel-shortcuts"><button className="game-button" disabled={interactionBusy||stage===0} onClick={() => doCare('use','180004')}>一起玩球</button><button className="game-button" onClick={() => doCare('sleep')}>{current.sleeping?'轻轻叫醒':'睡一会儿'}</button><button className="game-button" onClick={() => setPanel('school')}>去学院</button><button className="game-button" onClick={() => setPanel('games')}>去游戏屋</button></div>}/></>}
       {panel === 'settings' && settingsContent}
     </GameDialog>}
     {panel==='notes'&&pet&&<MessageBoard pet={current} onChange={updateNotes} onClose={()=>setPanel(null)}/>}

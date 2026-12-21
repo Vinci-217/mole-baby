@@ -1,3 +1,4 @@
+import {gestureNames,isLeafGesture,leafGestures} from '../leaf-gesture';
 import {isUploadedAction,uploadedSpec} from '../uploaded-actions';
 import originalElementClips from '../../public/assets/original/element-skills/clips.json'
 import {ELEMENT_SKILLS} from '../element-skills'
@@ -39,8 +40,9 @@ const ONCE: Record<string, { row: number; frames: number[]; step: number }> = {
   wake: { row: 0, frames: [0, 1, 2, 1, 0], step: 100 },
 }
 /** Public renderer vocabulary; the README catalogue checks every entry. */
-export const RAM_ACTIONS=[...new Set([...ELEMENT_SKILLS.map(skill=>`element-${skill.id}`),...Object.keys(CARE_ACTIONS),...Object.keys(CONDITIONS),...Object.keys(ONCE),'idle','waiting','still','drag','walk-left','walk-right','running-left','running-right','running','focus','dizzy','watch-butterfly','look-around','sleep','peek','hide','review','mood-joy','mood-grumpy','mood-content','mood-dozy','read-alone','play-alone','spell','school-language','school-english','school-magic','restaurant','skill-language','skill-english','skill-magic','skill-wind','skill-fire','skill-ice','skill-meteor'])]
+export const RAM_ACTIONS=[...new Set([...ELEMENT_SKILLS.map(skill=>`element-${skill.id}`),...Object.keys(CARE_ACTIONS),...Object.keys(CONDITIONS),...Object.keys(ONCE),...gestureNames,'idle','waiting','still','drag','walk-left','walk-right','running-left','running-right','running','focus','dizzy','watch-butterfly','look-around','sleep','peek','hide','review','mood-joy','mood-grumpy','mood-content','mood-dozy','read-alone','play-alone','spell','school-language','school-english','school-magic','restaurant','skill-language','skill-english','skill-magic','skill-wind','skill-fire','skill-ice','skill-meteor'])]
 export function getRamActionDuration(action: string,form='junior'): number | null {
+  if(isLeafGesture(action))return leafGestures[action].duration;
   if(needGesture(action))return NEED_GESTURE_DURATION;
   if(isUploadedAction(action))return uploadedSpec(form,action.slice(9))?.durationMs??900;
   if(action==='play-alone'){const clip=uploadedSpec(form,'180004');if(clip)return clip.durationMs}

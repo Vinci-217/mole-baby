@@ -1,8 +1,9 @@
+import {gestureNames} from './leaf-gesture';
 /** A self-directed gesture should yield when the owner asks to play. */
 const INTERRUPTIBLE_ACTIONS = new Set([
   'idle','still','waiting','review','focus','look-around','watch-butterfly',
   'happy','waving','mood-joy','mood-content','mood-dozy','mood-grumpy',
-  'read-alone','play-alone',
+  'read-alone','play-alone',...gestureNames,
 ]);
 
 export interface InteractionState {
