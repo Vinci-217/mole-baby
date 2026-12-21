@@ -194,7 +194,7 @@ export default function RamChatPanel({pet,memory,mayAsk,cadenceMinutes,canPlay,b
   setMemoryNotice('');
   const target=chatForgetTarget(text);
   if(target){
-   const answer=identity.speaking?'我已经把那件事忘掉啦。':'bibo～';
+   const answer=identity.speaking?'我已经把那件事忘掉啦。':LANGUAGE_LESSON_NOTICE;
    forget(addChatLines(forgetChatTerm(journalRef.current,target),{role:'ram',text:answer,at:now,recall:false}),target);
    if(compact)setDesktopReply(answer);
    return;
