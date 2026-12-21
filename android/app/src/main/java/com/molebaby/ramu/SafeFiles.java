@@ -7,7 +7,8 @@ import java.security.MessageDigest;
 
 /** All downloaded data stays in app-private storage until verified. */
 final class SafeFiles {
-    static final long MAX_PACKAGE = 1024L * 1024 * 1024;
+    // The offline APK with the complete book library is about 1.28 GiB.
+    static final long MAX_PACKAGE = 1536L * 1024 * 1024;
     private SafeFiles() {}
     static File child(File root, String relative) throws IOException {
         if (relative.isEmpty() || relative.startsWith("/") || relative.contains("\\") || relative.indexOf('\0') >= 0)
