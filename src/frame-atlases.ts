@@ -38,10 +38,14 @@ function preparePage(page: FrameAtlasPage, offsets: readonly number[], scale: nu
 }
 
 /** Share pixels by texture pair and palette. Every clip keeps its own pose table. */
-export async function prepareFrameAtlases(source: readonly FrameAtlasPage[], color: PetColor, scale: number) {
+export async function prepareFrameAtlases(source: readonly FrameAtlasPage[], color: PetColor, scale: number, signal?: AbortSignal) {
   const offsets = petColorOffsets(color);
   const prepared: HTMLCanvasElement[] = [];
   // Decode one page at a time so a long clip doesn't load every source image at once.
-  for (const page of source) prepared.push(await preparePage(page, offsets, scale));
+  for (const page of source) {
+    // Do not interrupt a shared page another player may still need.
+    if (signal?.aborted) throw new DOMException('动作已切换', 'AbortError');
+    prepared.push(await preparePage(page, offsets, scale));
+  }
   return prepared;
 }

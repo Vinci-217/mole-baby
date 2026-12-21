@@ -58,3 +58,18 @@ describe('elastic visual dragging with an unchanged native grab point',()=>{
   stepElasticDrag(s,16,true);expect([s.x,s.y,s.angle,s.stretch,s.skew,s.fringe]).toEqual([0,0,0,0,0,0])
  })
 })
+
+it('measures quick events from the last accepted sample and resets reversals on release',()=>{
+ const state=createElasticDrag();
+ for(let at=0;at<=20;at+=2)pullElasticDrag(state,{x:at,y:0,at},1);
+ expect(state.distance).toBe(20);
+ pullElasticDrag(state,{x:NaN,y:0,at:30},1);
+ expect(state.last?.x).toBe(20);
+ pullElasticDrag(state,{x:0,y:0,at:40},1);
+ pullElasticDrag(state,{x:20,y:0,at:60},1);
+ expect(state.turns).toBe(2);
+ releaseElasticDrag(state);
+ pullElasticDrag(state,{x:20,y:0,at:80},1);
+ expect(pullElasticDrag(state,{x:0,y:0,at:100},1)).toBeNull();
+ expect(state.turns).toBe(0);
+});

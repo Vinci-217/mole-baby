@@ -32,7 +32,8 @@ export default function FrameClipPlayer({spec,form,color,fromColor,itemMotion,so
   if(!retainPaint||!previousPaint.current){setReady(false);previousPaint.current=false}
   const media=matchMedia('(prefers-reduced-motion: reduce)')
   let live=true,frame=0,finished=false,deadline:ReturnType<typeof setTimeout>|undefined,redraw:(()=>void)|undefined
-  const finish=(completed=true)=>{if(!live||finished)return;finished=true;cancelAnimationFrame(frame);clearTimeout(deadline);audio?.stop();end.current?.(completed)}
+  const loading=new AbortController()
+  const finish=(completed=true)=>{if(!live||finished)return;finished=true;loading.abort();cancelAnimationFrame(frame);clearTimeout(deadline);audio?.stop();end.current?.(completed)}
   let lastTick:number|undefined
   const visibility=()=>{
    cancelAnimationFrame(frame);lastTick=undefined
@@ -52,8 +53,8 @@ export default function FrameClipPlayer({spec,form,color,fromColor,itemMotion,so
   const cycles=limit===undefined ? (loop?Infinity:1) : Math.max(1,Math.ceil(limit/spec.durationMs))
   void loadFrameClip(spec).then(async clip=>{
    if(!live||finished)return
-   const [current,old]=await Promise.all([prepareFrameAtlases(clip.pages,color,rasterScale),
-    fromColor&&fromColor!==color?prepareFrameAtlases(clip.pages,fromColor,rasterScale):null])
+   const [current,old]=await Promise.all([prepareFrameAtlases(clip.pages,color,rasterScale,loading.signal),
+    fromColor&&fromColor!==color?prepareFrameAtlases(clip.pages,fromColor,rasterScale,loading.signal):null])
    if(!live||finished)return
    clearTimeout(deadline)
    let position=0,remaining=0,hasPainted=false,lastSource=-1,lastPose=-1,lastPalette:typeof current|undefined
@@ -111,7 +112,7 @@ export default function FrameClipPlayer({spec,form,color,fromColor,itemMotion,so
    canvas.dataset.failed='true';canvas.dataset.failureReason=error instanceof Error?error.message:String(error)
    finish(false)
   })
-  return()=>{live=false;playback.current.refresh=()=>{};cancelAnimationFrame(frame);clearTimeout(deadline);stopWatching();media.removeEventListener('change',visibility);audio?.stop()}
+  return()=>{live=false;loading.abort();playback.current.refresh=()=>{};cancelAnimationFrame(frame);clearTimeout(deadline);stopWatching();media.removeEventListener('change',visibility);audio?.stop()}
  },[spec,form,placement,color,fromColor,itemMotion,loop,limit,action,playInReducedMotion,reverse,retainPaint,firstPaintReady])
  return <>{!ready&&fallback}<canvas ref={ref} width={retainPaint?undefined:geometry.width} height={retainPaint?undefined:geometry.height} className={placement?'room-furniture-frame':spec.assetRoot==='daily-frames'?'ram-classic-frame ram-daily-frame':'ram-uploaded-frame'} style={{visibility:ready?'visible':'hidden',position:'absolute',left:`${geometry.layout.left}%`,top:`${geometry.layout.top}%`,width:`${geometry.layout.width}%`,height:'auto',pointerEvents:'none'}} data-sheet={spec.assetRoot==='daily-frames'?'daily':'uploaded'} data-form={form} data-source-form={spec.form} data-uploaded-id={spec.id} data-color={color} data-source-frames={spec.frames} aria-hidden="true"/></>
 }

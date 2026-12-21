@@ -64,6 +64,8 @@ export function useNativeDrawingBounds(room?:RefObject<HTMLElement|null>){
  return bounds;
 }
 
+export const RAM_PORTRAIT_SELECTOR='.room-pet-portrait,.ram-chat-portrait';
+
 /** Reserve space using the unmodified source coordinates, then fit the drawing
  * into the available viewport. A SWF reports the artwork inside its padding. */
 export function useDrawingSurface(ref:RefObject<HTMLElement|null>,sourceKey:string,sourceContent?:DrawingBounds|null,fitDesktop=true,portraitFit?:RefObject<PortraitFrameFit|undefined>){
@@ -73,7 +75,7 @@ export function useDrawingSurface(ref:RefObject<HTMLElement|null>,sourceKey:stri
  useLayoutEffect(()=>{
   const node=ref.current;
   if(!node)return;
-  const portrait=node.closest<HTMLElement>('.room-pet-portrait');
+  const portrait=node.closest<HTMLElement>(RAM_PORTRAIT_SELECTOR)??node.closest<HTMLElement>('[data-fit-animation]');
   const desktop=node.closest<HTMLElement>('.desktop-character')?.closest('.compact-pet');
   const room=node.closest<HTMLElement>('.scene-character')?.closest<HTMLElement>('.room-pet-position');
   const base=desktop??room,target=desktop?window:room?.closest('.room-walker');

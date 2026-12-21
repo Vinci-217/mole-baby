@@ -123,11 +123,7 @@
    body leans down into view, so its eyes remain readable without turning over. */
 .ram-seed .seed-pot-original{transition:opacity .4s ease}
 .ram-seed.is-peeking[data-peek-side=top] .seed-pot-original{opacity:0}
-.ram-sprite.action-happy:not(.ram-seed):not(.is-sleeping):not(.is-dragging) .ram-pose-layer{animation:ram-small-happy 1.8s ease-in-out both}
-.ram-sprite.action-waving:not(.ram-seed):not(.is-sleeping):not(.is-dragging) .ram-pose-layer{animation:ram-small-wave 2.1s ease-in-out both}
-@keyframes ram-small-happy{0%,100%{transform:translateY(0) rotate(0)}30%{transform:translateY(-1.5%) rotate(-1deg)}65%{transform:translateY(-.5%) rotate(1deg)}}
-@keyframes ram-small-wave{0%,100%{transform:rotate(0)}25%{transform:rotate(-1.8deg)}50%{transform:rotate(1.8deg)}75%{transform:rotate(-.8deg)}}
-@media(prefers-reduced-motion:reduce){.ram-sprite.is-edge-entering .ram-flight-layer,.ram-sprite.is-edge-entering .ram-pose-layer,.ram-sprite.action-happy .ram-pose-layer,.ram-sprite.action-waving .ram-pose-layer{animation:none!important}.ram-seed .seed-pot-original{transition:none}}
+@media(prefers-reduced-motion:reduce){.ram-sprite.is-edge-entering .ram-flight-layer,.ram-sprite.is-edge-entering .ram-pose-layer{animation:none!important}.ram-seed .seed-pot-original{transition:none}}
 
 .social-butterfly{position:absolute;left:var(--butterfly-x,77%);top:var(--butterfly-y,8%);width:26%;translate:-50% -50%;transform:rotate(var(--butterfly-angle,-12deg)) scaleX(var(--butterfly-wing,1))}.social-butterfly>img{display:block;width:100%;height:auto}
 @media(prefers-reduced-motion:reduce){.ram-sprite:is(.action-watch-butterfly,.action-look-around) .ram-pose-layer{transform:none}}
@@ -152,15 +148,6 @@
 .ram-pose-layer{isolation:isolate}
 .ram-pose-layer>canvas{position:relative;z-index:1}
 .ram-sprite:is(.action-mood-joy,.action-mood-grumpy) .ram-flight-layer,.ram-sprite:is(.action-mood-joy,.action-mood-grumpy) .ram-pose-layer{animation:none;transform:none}
-
-/* Local little performances reuse source props and the unchanged source face. */
-.ram-life-cue{position:absolute;inset:0;pointer-events:none;z-index:5}
-.life-wand{position:absolute;width:35%;height:42%;object-fit:contain;left:76%;top:50%;transform-origin:30% 90%;animation:ram-cast-wand 7.2s ease-in-out both}
-.life-magic-star{position:absolute;width:14%;height:14%;object-fit:contain;left:12%;top:32%;opacity:0;animation:ram-magic-glint 7.2s ease-in-out both}
-.life-magic-star.star-1{left:78%;top:17%;animation-delay:90ms}.life-magic-star.star-2{left:67%;top:74%;animation-delay:160ms}
-@keyframes ram-cast-wand{0%,100%{opacity:0;transform:translateY(8%) rotate(-10deg)}12%,82%{opacity:1}24%,38%,65%{transform:translateY(-6%) rotate(13deg)}32%,58%,76%{transform:translateY(-2%) rotate(-12deg)}}
-@keyframes ram-magic-glint{0%,10%,29%,72%,100%{opacity:0;transform:scale(.4) rotate(0)}16%,24%,80%,88%{opacity:.9;transform:scale(1) rotate(65deg)}40%,60%{opacity:.3;transform:scale(.65) rotate(130deg)}}
-@media(prefers-reduced-motion:reduce){.ram-life-cue *,.life-balance .ram-pose-layer{animation:none!important;transform:none!important}.life-wand,.life-balance-book{opacity:1}.life-magic-star{opacity:.5}}
 
 .ram-sprite.is-gentle-eating:not(.is-dragging) .ram-pose-layer{transform:scale(calc(1 + var(--care-jaw,0)*.006),calc(1 - var(--care-jaw,0)*.012))}
 

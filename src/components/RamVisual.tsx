@@ -31,7 +31,6 @@ import {bodyFrameRegistration} from '../frame-registration'
 import {ramForm,sleepPose,affectionFrame,footballSpec,footballPose,footballDuration,slumberEmitter,type RamForm} from '../original-actions'
 import {emotionSpec,emotionPose,emotionDuration,emotionViewport,emotionPortraitFrames,isEmotionClip} from '../mood-motion'
 import {isPastime,pastimeBody,PASTIME_LABELS} from '../pet-pastimes'
-import LifeCue from './LifeCue'
 import dizzySource from '../../public/assets/original/dizzy/source.json'
 import {dizzyEyes} from '../dizzy-motion'
 import RamSchool,{SCHOOL_CLIPS} from './RamSchool'
@@ -48,7 +47,7 @@ import CareAction,{paintCareAction} from './CareAction';
 import {effectiveRamAction} from '../ram-action';
 import {DecodedAssetCache} from '../decoded-asset-cache';
 import {loadAnimationImage} from '../animation-image';
-import {useDrawingSurface,type PortraitFrameFit} from '../original-viewport';
+import {RAM_PORTRAIT_SELECTOR,useDrawingSurface,type PortraitFrameFit} from '../original-viewport';
 import {isPlaybackVisible,onPlaybackVisibilityChange} from '../playback-visibility';
 
 type Form = RamForm
@@ -327,7 +326,7 @@ function EmotionFrames({form,color,action,actionId,performanceClock,onError,onAc
       const pose=emotionPose(form,action,elapsed,media.matches&&!playsInReducedMotion(action))
       if(previous!==pose.frame){
         portraitFit.current=portraitFrames?.[pose.frame];
-        if(portraitFit.current&&canvas.closest('.room-pet-portrait'))firstPaintReady.current();
+        if(portraitFit.current&&canvas.closest(RAM_PORTRAIT_SELECTOR))firstPaintReady.current();
         context.clearRect(0,0,width,height);
         context.drawImage(source,pose.frame%8*width,Math.floor(pose.frame/8)*height,width,height,0,0,width,height);
         previous=pose.frame;
@@ -556,8 +555,8 @@ export default function RamVisual({ rawDaily: _rawDaily=false, color, companionI
   const sourceEnd=schoolAction||lifeAction&&lifeAction!=='play-alone'?undefined:onActionEnd
   const itemRecipe = itemId ? getItemMotion(itemId) : getItemMotionByAction(action)
   const itemMotion = itemRecipe?.itemId && (getItemMotionByAction(action) || ['feed', 'eat', 'drink', 'wash', 'medical', 'use'].includes(action)) && !sleeping && action !== 'sleep' && !dragging ? itemRecipe : undefined
-  const activeAction = sleeping || action === 'sleep' ? 'sleep' : shaking ? 'dizzy' : dragging ? 'drag' : schoolAction?schoolAction:itemMotion ? itemMotion.action : football?'play':pastimeBody(action)
-  const resting = activeAction === 'sleep', key = `${form}:${color}`
+  const activeAction = schoolAction??itemMotion?.action??(football?'play':pastimeBody(action))
+  const resting = activeAction === 'sleep', key = `${stage}:${form}:${color}:${eventKey}`
   const sourceMouth=slumberEmitter(stage===0?'seed':form),sleepFit=bodyFrameRegistration(stage===0?'seed':form,'slumber')
   const mouth=[sourceMouth[0]*sleepFit.scaleX+sleepFit.x/CELL_WIDTH*100,sourceMouth[1]*sleepFit.scaleY+sleepFit.y/CELL_HEIGHT*100]
   const [failedKey, setFailedKey] = useState<string | null>(null)
@@ -575,10 +574,10 @@ export default function RamVisual({ rawDaily: _rawDaily=false, color, companionI
   const itemOfficial=originalCareClip(ramForm(actualStage,actualEvolution),action,itemId,typeof actionId==='number'?actionId:0)??(itemMotion&&itemId?originalItemClip(itemId,stage===0?'seed':form,typeof actionId==='number'?actionId:0):undefined)
   const bodyForm=ramForm(actualStage,actualEvolution)
   useEffect(()=>{
-    if(_rawDaily)return;
+    if(_rawDaily||action==='still'||paused)return;
     const timer=setTimeout(()=>void preloadRestFrames(bodyForm,color).catch(()=>{}),250);
     return()=>clearTimeout(timer);
-  },[_rawDaily,bodyForm,color]);
+  },[_rawDaily,bodyForm,color,action==='still',paused]);
   const studyForm=isOfficialAction(action)&&explicitOfficial&&originalStudyActivity(explicitOfficial)?playbackForm(explicitOfficial,bodyForm):undefined
   const studyFrames=studyForm&&explicitOfficial?originalStudyFrames(explicitOfficial)??uploaded:undefined
   if(explicitOfficial&&studyForm)return <span className={`ram-sprite ram-classic ram-official ram-study ${className}`} role="img"
@@ -629,7 +628,7 @@ export default function RamVisual({ rawDaily: _rawDaily=false, color, companionI
       : <span className="ram-artwork" style={{ transform: `translateY(${bottomPeek}%) rotate(${dragging&&stage<=2?Math.max(-3,Math.min(3,tilt)):tilt}deg) translateY(${dragging&&stage>=3 ? '-2px' : '0'})` }}><span className="ram-elastic-layer"><span className="ram-pose-layer">
         {!fallback&&form==='classic'&&(Boolean(itemMotion)||['sleep','wake','mood-dozy'].includes(activeAction))?<ClassicGentleFrames color={color} fromColor={fromColor} action={activeAction} actionId={actionId} startedAt={clock.current.startedAt} itemMotion={itemMotion} sound={sound} onActionEnd={sourceEnd} onError={()=>setFailedKey(key)}/>:!fallback&&hasFlightRig(form,activeAction)?<OriginalFlightFrames rawDaily={_rawDaily} form={form} color={color} action={activeAction} actionId={actionId} startedAt={clock.current.startedAt} onActionEnd={sourceEnd} onError={onBodyError}/>:!fallback&&form==='classic'&&activeAction!=='play'&&activeAction!=='dizzy'&&!isEmotionClip(activeAction)?<ClassicSuperFrames color={color} action={activeAction} actionId={actionId} onActionEnd={sourceEnd} onError={()=>setFailedKey(key)}/>:fallback ? <img className="ram-original-static" src={`./assets/original/pets/${form}-${isCustomPetColor(color)?'red':color}-idle.png`} alt="" draggable={false}/> : activeAction==='dizzy'?<DizzyFrames form={form} color={color} startedAt={clock.current.startedAt} onActionEnd={sourceEnd} onError={()=>setFailedKey(key)}/>:isEmotionClip(activeAction)?<EmotionFrames form={form} color={color} action={activeAction} actionId={actionId} performanceClock={playClock} onActionEnd={sourceEnd} onError={onBodyError}/>:activeAction==='play'?<FootballFrames form={form} color={color} actionId={actionId} sound={sound} startedAt={clock.current.startedAt} performanceClock={playClock} playInReducedMotion={playInReducedMotion} onActionEnd={sourceEnd} onError={onBodyError}/>:<ClassicFrames gaze={gaze} startedAt={clock.current.startedAt} form={form} color={color} fromColor={fromColor} sound={sound} action={activeAction} actionId={actionId} itemMotion={itemMotion} onActionEnd={sourceEnd} onError={onBodyError}/>}
       </span></span></span>}
-    <LifeCue key={`life:${action}:${actionId??0}`} action={lifeAction} stage={stage} sound={sound}/><SocialCue key={`${activeAction}:${actionId ?? 0}`} action={schoolAction?'idle':activeAction} originalFootball={stage>0&&activeAction==='play'}/>
+    <SocialCue key={`${activeAction}:${actionId ?? 0}`} action={schoolAction?'idle':activeAction} originalFootball={stage>0&&activeAction==='play'}/>
     <NeedActionCue action={activeAction}/>
     {schoolAction&&<RamSchool key={`school:${action}:${actionId??0}`} action={schoolAction} sound={sound} startedAt={clock.current.startedAt} stage={stage}/>}
     {resting && <span className="ram-sleep-particles" style={{left:`${mouth[0]}%`,top:`${mouth[1]}%`}} aria-hidden="true">{[0,1,2].map(i=><img key={i} src="./assets/original/slumber/z.png" alt="" draggable={false} style={{animationDelay:`${.6+i*6.4/3}s`}}/>)}</span>}

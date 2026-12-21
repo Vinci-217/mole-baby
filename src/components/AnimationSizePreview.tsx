@@ -2,6 +2,7 @@ import {useEffect,useState} from 'react';
 import {flushSync} from 'react-dom';
 import Ram from './Ram';
 import {RAM_ACTIONS} from './ram-animation';
+import {UPLOADED_TOYS} from '../uploaded-actions';
 import {ALL_OUTFITS} from '../wardrobe';
 import {ELEMENT_SKILLS} from '../element-skills';
 import {OFFICIAL_CLIPS} from '../official-clips';
@@ -17,14 +18,16 @@ declare global{interface Window{animationSizeReview?:{select:(value:Selection)=>
 /** Independent review uses the shipping character renderer and never opens a save. */
 export default function AnimationSizePreview(){
  const [selection,setSelection]=useState<Selection>(()=>{const p=new URLSearchParams(location.search);return {form:(p.get('form')??'junior') as RamForm,action:p.get('action')??'idle',outfit:p.get('outfit')??undefined}});
+ const [fit,setFit]=useState(true);
  const [round,setRound]=useState(0),[finished,setFinished]=useState(false);
  const choose=(value:Selection)=>{setSelection(value);setFinished(false);setRound(n=>n+1)};
  useEffect(()=>{window.animationSizeReview={select:value=>flushSync(()=>choose(value)),actions:RAM_ACTIONS,forms:forms.map(([id])=>id)};return()=>{delete window.animationSizeReview}},[]);
  const spec=forms.find(([id])=>id===selection.form)??forms[1];
- return <main className="animation-size-review"><header><h1>拉姆动画 · 大小对照</h1><p>两边使用相同显示比例。左边保持原样，右边播放当前动作。</p><nav>
+ return <main className="animation-size-review"><header><h1>拉姆动画 · 大小对照</h1><p>{fit?'左边是原来的大小。右边会等比缩小超出范围的动作。':'两边使用相同显示比例。大幅动作可能超出画面。'}</p><nav>
   <label>形态 <select aria-label="尺寸对照形态" value={selection.form} onChange={e=>choose({...selection,form:e.target.value as RamForm})}>{forms.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
   <label>装扮 <select aria-label="尺寸对照装扮" value={selection.outfit??''} onChange={e=>choose({...selection,outfit:e.target.value||undefined})}><option value="">原来的样子</option>{ALL_OUTFITS.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></label>
-  <label>动作 <select aria-label="尺寸对照动作" value={selection.action} onChange={e=>choose({...selection,action:e.target.value})}><optgroup label="常用动作与变身">{RAM_ACTIONS.map(action=><option key={action} value={action}>{actionLabels[action]??action}</option>)}</optgroup><optgroup label="原版素材逐项检查">{OFFICIAL_CLIPS.filter(c=>c.kind!=='outfit'&&c.kind!=='body'&&!c.path.includes('/tatter/')&&playbackForm(c,selection.form)).map(c=><option key={c.id} value={'official-'+c.id}>{c.name} · {c.path.split('/').slice(-2).join('/')}</option>)}</optgroup></select></label>
+  <label>动作 <select aria-label="尺寸对照动作" value={selection.action} onChange={e=>choose({...selection,action:e.target.value})}><optgroup label="常用动作与变身">{RAM_ACTIONS.map(action=><option key={action} value={action}>{actionLabels[action]??action}</option>)}</optgroup><optgroup label="背包玩具与涂鸦">{UPLOADED_TOYS.map(tool=><option key={tool.id} value={'uploaded-'+tool.id}>{tool.name}</option>)}</optgroup><optgroup label="原版素材逐项检查">{OFFICIAL_CLIPS.filter(c=>c.kind!=='outfit'&&c.kind!=='body'&&!c.path.includes('/tatter/')&&playbackForm(c,selection.form)).map(c=><option key={c.id} value={'official-'+c.id}>{c.name} · {c.path.split('/').slice(-2).join('/')}</option>)}</optgroup></select></label>
+  <label><input type="checkbox" checked={fit} onChange={e=>{setFit(e.target.checked);choose(selection)}}/>完整显示动作</label>
   <button onClick={()=>choose({...selection})}>重新播放</button>
- </nav></header><section><figure><div className="size-review-pet" data-review-baseline><Ram color="blue" stage={spec[2]} evolution={spec[3]} action="still" sound={false}/></div><figcaption>原来的大小</figcaption></figure><figure><div className="size-review-pet" data-review-subject data-finished={finished}><Ram color="blue" stage={spec[2]} evolution={spec[3]} action={selection.action} costume={selection.outfit} itemId={selection.itemId} shaking={selection.shaking} dragging={selection.dragging??selection.action==='drag'} actionId={round} rawDaily={selection.rawDaily} sound={false} onActionEnd={()=>setFinished(true)}/></div><figcaption>{ALL_OUTFITS.find(o=>o.id===selection.outfit)?.name??actionLabels[selection.action]??OFFICIAL_CLIPS.find(c=>'official-'+c.id===selection.action)?.name??'当前动作'}{finished?' · 已播完':''}</figcaption></figure></section><footer>独立预览，不读取或更改玩家存档。服装遵循原版形态规则；道具、书本和特效可以伸出身体范围。</footer></main>;
+ </nav></header><section><figure><div className="size-review-stage"><div className="size-review-pet" data-review-baseline><Ram color="blue" stage={spec[2]} evolution={spec[3]} action="still" sound={false}/></div></div><figcaption>原来的大小</figcaption></figure><figure><div className="size-review-stage" key={String(fit)} data-fit-animation={fit?true:undefined}><div className="size-review-pet" data-review-subject data-finished={finished}><Ram color="blue" stage={spec[2]} evolution={spec[3]} action={selection.action} costume={selection.outfit} itemId={selection.itemId} shaking={selection.shaking} dragging={selection.dragging??selection.action==='drag'} actionId={round} rawDaily={selection.rawDaily} sound={false} onActionEnd={()=>setFinished(true)}/></div></div><figcaption>{ALL_OUTFITS.find(o=>o.id===selection.outfit)?.name??actionLabels[selection.action]??UPLOADED_TOYS.find(tool=>'uploaded-'+tool.id===selection.action)?.name??OFFICIAL_CLIPS.find(c=>'official-'+c.id===selection.action)?.name??'当前动作'}{finished?' · 已播完':''}</figcaption></figure></section><footer>独立预览，不读取或更改玩家存档。服装遵循原版形态规则；道具、书本和特效可以伸出身体范围。</footer></main>;
 }

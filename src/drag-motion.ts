@@ -16,11 +16,14 @@ const profiles=[
 /** Cursor positions are screen coordinates. Only the art has inertia; the
  * native window continues to follow the grab point exactly, including HiDPI. */
 export function pullElasticDrag(s:ElasticDrag,point:DragPoint,stage:Stage):'turn'|'dizzy'|null {
-  const previous=s.last;s.last=point;s.held=true;s.stage=stage
+  if(![point.at,point.x,point.y].every(Number.isFinite))return null
+  const previous=s.last
+  if(previous&&point.at-previous.at<4)return null
+  s.last=point;s.held=true;s.stage=stage
   const p=profiles[stage]
   // A tiny squeeze at pickup, before the longer horizontal stretch.
   if(!previous){s.vs=clamp(s.vs-p.grip,1.5);return null}
-  const dt=point.at-previous.at;if(dt<4||dt>200)return null
+  const dt=point.at-previous.at;if(dt>200){s.direction=s.turns=0;return null}
   const dx=point.x-previous.x,dy=point.y-previous.y,speed=clamp(dx/dt*3.6,1.4),vertical=clamp(dy/dt*2.8,1.4)
   s.horizontalSpeed=Math.min(3000,Math.abs(dx)/dt*1000)
   if(Math.abs(dx)>=.3){s.targetView=Math.sign(dx)*Math.min(1,.75+Math.abs(speed)*.5);s.distance+=Math.abs(dx);s.motionAge=0;s.pace=Math.max(.025,Math.min(.096,Math.abs(dx/dt)*.8))}
@@ -38,7 +41,7 @@ export function pullElasticDrag(s:ElasticDrag,point:DragPoint,stage:Stage):'turn
   if(s.turns>=3){s.turns=0;if(stage!==3)return 'dizzy'}
   return 'turn'
 }
-export function releaseElasticDrag(s:ElasticDrag){s.held=false;s.last=null;s.targetX=0;s.targetY=0;s.targetAngle=0;s.targetStretch=0;s.targetSkew=0;s.targetFringe=0;s.turnPulse=0;s.targetView=0}
+export function releaseElasticDrag(s:ElasticDrag){s.held=false;s.last=null;s.direction=s.turns=s.turnAt=0;s.targetX=0;s.targetY=0;s.targetAngle=0;s.targetStretch=0;s.targetSkew=0;s.targetFringe=0;s.turnPulse=0;s.targetView=0}
 export function elasticDragEnergy(s:ElasticDrag){return Math.abs(s.x)+Math.abs(s.y)+Math.abs(s.angle)+Math.abs(s.stretch)+Math.abs(s.skew)+Math.abs(s.fringe)+Math.abs(s.vx)+Math.abs(s.vy)+Math.abs(s.va)+Math.abs(s.vs)+Math.abs(s.vk)+Math.abs(s.vf)+Math.abs(s.view)+Math.abs(s.viewVelocity)+s.horizontalSpeed/1000}
 /** Damped spring, integrated in small steps so a delayed paint cannot explode. */
 export function stepElasticDrag(s:ElasticDrag,elapsed:number,reduced=false){

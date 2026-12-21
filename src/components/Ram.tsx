@@ -36,7 +36,15 @@ export default function Ram(props:RamProps){
   generation.finished=true;
   end.current?.(completed);
  },[generation,adapted,recoverable,eventKey]);
- const resolved={...props,action,onActionEnd};
+ // Keep artwork, CSS and clocks on the same priority decision. A pointer
+ // can remain held through sleep or dizziness without applying a second pose.
+ const interrupted=action==='sleep'||action==='dizzy'||action==='drag';
+ const resolved={...props,action,onActionEnd,
+  sleeping:action==='sleep',dragging:action==='drag',shaking:action==='dizzy'&&props.shaking,
+  dragTilt:action==='drag'&&Number.isFinite(props.dragTilt)?props.dragTilt:0,
+  peeking:!interrupted&&props.peeking,edgeEntry:interrupted?undefined:props.edgeEntry,
+  itemId:interrupted?undefined:props.itemId,fromColor:interrupted?undefined:props.fromColor,
+ };
  if(adapted&&(!look.clip||!ambientPerformanceClip(look.actualForm,action)))return <AdaptedAmbientRam {...resolved} action={action}/>;
  return look.clip?<ClothedRam {...resolved} look={look} adaptAmbient={adapted}/>:<RamVisual {...resolved}/>;
 }
