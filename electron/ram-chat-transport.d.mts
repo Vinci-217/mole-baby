@@ -1,6 +1,6 @@
 export interface ChatApiDraft { apiUrl: string; apiKey: string; model: string; webSearch?:boolean }
 export interface ChatApiSettings extends ChatApiDraft { requiresKey: boolean; webSearch:boolean }
-export interface ChatApiConnection { apiUrl: string; model: string; hasKey: boolean; ready: boolean; keyStorage: 'system'|'session'; webSearch:boolean }
+export interface ChatApiConnection { apiUrl: string; model: string; hasKey: boolean; keyError?:string; ready: boolean; keyStorage: 'system'|'session'; webSearch:boolean }
 export interface ChatApiMessage { role: 'system'|'user'; content: string }
 export interface ChatApiRequest {body:string;headers:Record<string,string>}
 export interface ChatSource {title:string;url:string}

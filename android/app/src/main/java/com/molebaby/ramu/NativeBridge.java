@@ -14,6 +14,21 @@ public final class NativeBridge {
     Object call(String method,JSONObject a,String id)throws Exception{
         PetController c=host.controller;
         switch(method){
+            case "sealChatKey":
+            case "restoreChatKey":
+                boolean save = method.equals("sealChatKey");
+                host.io.execute(() -> {
+                    try {
+                        String endpoint = a.getString("apiUrl");
+                        String result = save ? RamChatKey.seal(endpoint, a.getString("apiKey"))
+                                : RamChatKey.restore(host.store.prefs.getString(RamChatEndpoint.SETTINGS_KEY, "{}"), endpoint);
+                        host.reply(id, result, null);
+                    } catch (Exception error) {
+                        host.reply(id, null, save ? "无法安全保存 API Key，请检查设备密钥库后重试。"
+                                : "无法读取已保存的 API Key，请在设置中重新填写。");
+                    }
+                });
+                return Deferred.INSTANCE;
             case"getState":return c.state();
             case"setPetMode":return c.mode(a.optBoolean("enabled"));
             case"readyToShow":return true;

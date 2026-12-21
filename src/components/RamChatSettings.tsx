@@ -11,7 +11,7 @@ const deepSeekDraft={apiUrl:'https://api.deepseek.com',model:'deepseek-flash',ap
 export default function RamChatSettings(){
  const [draft,setDraft]=useState<ChatApiDraft>(deepSeekDraft);
  const [connection,setConnection]=useState<ChatApiConnection>();
- const [busy,setBusy]=useState(false);
+ const [busy,setBusy]=useState(true);
  const [feedback,setFeedback]=useState<{message:string;error?:boolean}>();
  const update=(next:ChatApiConnection)=>{
   setConnection(next);
@@ -19,8 +19,12 @@ export default function RamChatSettings(){
  };
  useEffect(()=>{
   let active=true;
-  void getChatConnection().then(next=>{if(active)update(next);})
-   .catch(cause=>{if(active)setFeedback({message:chatConnectionError(cause),error:true});});
+  void getChatConnection().then(next=>{if(active){
+    update(next);
+    if(next.keyError)setFeedback({message:next.keyError,error:true});
+   }})
+   .catch(cause=>{if(active)setFeedback({message:chatConnectionError(cause),error:true});})
+   .finally(()=>{if(active)setBusy(false);});
   return()=>{active=false;};
  },[]);
  const field=<K extends keyof ChatApiDraft>(name:K,value:ChatApiDraft[K])=>{
@@ -35,19 +39,22 @@ export default function RamChatSettings(){
  };
  function submit(event:FormEvent){
   event.preventDefault();
+  if(busy)return;
   void perform(async()=>{
    const next=await saveChatConnection(draft);update(next);
-   return next.ready?'聊天设置已保存。':'地址和模型已保存，请填写 API Key。';
+   if(!next.ready)return '地址和模型已保存，请填写 API Key。';
+   if(window.mobile&&next.hasKey)return 'API Key 已在本机加密保存。可以点击「测试连接」验证。';
+   return '聊天设置已保存。';
   });
  }
  const changed=Boolean(draft.apiKey)||draft.apiUrl!==connection?.apiUrl||draft.model!==connection?.model||Boolean(draft.webSearch)!==connection?.webSearch;
  return <SettingsSection title="聊天 API">
   <form className="settings-chat-provider" onSubmit={submit}>
-   <label><span>API URL</span><input type="url" maxLength={500} required autoComplete="off" value={draft.apiUrl}
+   <label><span>API URL</span><input type="url" maxLength={500} required autoComplete="off" disabled={busy} value={draft.apiUrl}
     placeholder="https://服务商地址/v1" onChange={event=>field('apiUrl',event.target.value)}/></label>
-   <label><span>模型</span><input maxLength={160} required autoComplete="off" value={draft.model}
+   <label><span>模型</span><input maxLength={160} required autoComplete="off" disabled={busy} value={draft.model}
     placeholder="服务商提供的模型名" onChange={event=>field('model',event.target.value)}/></label>
-   <label><span>API Key</span><input type="password" maxLength={2000} autoComplete="off" value={draft.apiKey}
+   <label><span>API Key</span><input type="password" maxLength={2000} autoComplete="off" disabled={busy} value={draft.apiKey}
     placeholder={connection?.hasKey?'已保存，保持空白可继续使用':'填服务商的 Key'} onChange={event=>field('apiKey',event.target.value)}/></label>
    {supportsChatWebSearch(draft.apiUrl)&&<SettingsSwitch label="允许拉姆联网查询" checked={Boolean(draft.webSearch)}
      onChange={enabled=>field('webSearch',enabled)} disabled={busy}/>}

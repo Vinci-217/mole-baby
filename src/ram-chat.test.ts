@@ -144,8 +144,14 @@ describe('Ram API dialogue harness',()=>{
  it('reports invalid provider output without supplying a canned reply',()=>{
   expect(()=>parseModelReply('not JSON',pet,turn)).toThrow();
   expect(()=>parseModelReply('{"text":"  "}',pet,turn)).toThrow();
-  expect(()=>parseModelReply('{"text":"你好呀"}',learner,turn)).toThrow('语言状态');
-  expect(parseModelReply('{"text":"bibo～","reaction":"run-code"}',learner,turn)).toMatchObject({text:'bibo～',reaction:undefined});
+  expect(parseModelReply('{"text":"bibo～","reaction":"run-code"}',pet,turn)).toMatchObject({text:'bibo～',reaction:undefined});
+ });
+
+ it('gives a local language lesson notice without executing late replies for a learner',()=>{
+  for(const content of ['bad JSON','{"text":"你好呀"}','{"text":"bibo～","action":{"kind":"eat"}}']){
+   expect(parseModelReply(content,learner,{kind:'message',text:'吃点东西'}))
+    .toEqual({text:expect.stringContaining('拉姆现在还不能和你说话，要学习语言')});
+  }
  });
 
  it('admits a lost memory and only accepts a recall reference present in this turn',()=>{

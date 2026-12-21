@@ -19,6 +19,8 @@ interface ChatContextOptions {
  focus?:{running:boolean;seconds:number;defaultMinutes:number};
 }
 
+export const LANGUAGE_LESSON_NOTICE='拉姆现在还不能和你说话，要学习语言。请先去拉姆学院上完语言课。';
+
 export const CHAT_PROMPTS=[
   {text:'你是谁？',label:'认识拉姆'},
   {text:'你现在心情怎么样？',label:'问问心情'},
@@ -107,19 +109,18 @@ export function buildChatMessages(pet:GameState,memory:CompanionMemory,journal:C
 export function parseModelReply(content:string,pet:GameState,turn:ChatTurn,options:{
  mood?:CompanionMood['id'];recallSources?:ReadonlySet<string>;now?:number;
 }={}):ChatReply{
+ // A save can be replaced while a response is in flight. Never apply its actions to a learner.
+ if(!learned(pet,'language'))return {text:LANGUAGE_LESSON_NOTICE};
  const value=parseChatObject(content);
  if(!value)throw new Error('模型没有返回可用的聊天格式，请重试。');
  const {text,reaction,action,recall,memory}=value;
  let cleaned=typeof text==='string'?chatText(text,160):'';
  if(!cleaned)throw new Error('模型没有返回回复，请重试。');
- const speaking=chatIdentity(pet).speaking;
+
  const claimsMemory=/^(?:bibo[~～，、！! ]*)?(?:嗯[，、 ]*)?(?:我(?:当然|还)?记得|当然记得|我没忘)/i.test(cleaned);
  const known=typeof recall==='string'&&options.recallSources?.has(recall);
  const forgotten=recall==='missing'||(claimsMemory||recall!=null)&&!known;
- if(forgotten)
-  cleaned=speaking?'唔，这件事我有点记不起来了。你能再给我一点提示吗？':'bibo～';
- if(!speaking&&!/^(?:(?:bibo)|[\s。？！?!.…～~，、·-])+$/i.test(cleaned))
-  throw new Error('模型回复与拉姆当前的语言状态不符，请重试。');
+ if(forgotten)cleaned='唔，这件事我有点记不起来了。你能再给我一点提示吗？';
  const message=turn.kind==='message'&&!forgotten?turn.text:undefined;
  const parsedAction=message&&action!=null?parseChatAction(action,options.now):undefined;
  const allowedAction=message&&(directChatAction(message)??(parsedAction&&canRunChatAction(parsedAction,message)?parsedAction:undefined));

@@ -6,7 +6,8 @@ import {
 
 export type {ChatApiConnection,ChatApiDraft} from '../electron/ram-chat-transport.mjs';
 const settingsKey='ramu-chat-api-provider-v1';
-let browserSettings:ChatApiSettings|null|undefined;
+type BrowserSettings=ChatApiSettings&{keyError?:string};
+let browserSettings:Promise<BrowserSettings|null>|undefined;
 let requestNumber=0;
 
 function normalizeBrowserSettings(input:ChatApiDraft,previous?:ChatApiSettings|null){
@@ -15,27 +16,52 @@ function normalizeBrowserSettings(input:ChatApiDraft,previous?:ChatApiSettings|n
  return next;
 }
 
-function getBrowserSettings(){
- if(browserSettings===undefined){
-  try{browserSettings=normalizeBrowserSettings(JSON.parse(localStorage.getItem(settingsKey)??'null'));}
-  catch{browserSettings=null;}
+async function restoreBrowserSettings(){
+ const raw=localStorage.getItem(settingsKey);
+ if(!raw)return null;
+ let stored,settings;
+ try{
+  stored=JSON.parse(raw);
+  // Never trust a plaintext key injected into provider metadata.
+  settings=normalizeBrowserSettings({...stored,apiKey:''});
+ }catch{return null;}
+ if(window.mobile&&stored.sealedKey){
+  try{
+   const apiKey=await window.mobile.restoreChatKey(settings.apiUrl);
+   return normalizeBrowserSettings({...settings,apiKey});
+  }catch{
+   // Keep the provider editable even after a system key reset.
+   return {...settings,keyError:'无法读取已保存的 API Key，请在设置中重新填写。'};
+  }
  }
- return browserSettings;
+ return settings;
 }
-export function getChatConnection():Promise<ChatApiConnection>{
- return window.desktop?.ramChat?.getConnection()??Promise.resolve(chatConnectionInfo(getBrowserSettings()));
+function getBrowserSettings():Promise<BrowserSettings|null>{
+ return browserSettings??=restoreBrowserSettings();
+}
+function browserInfo(settings:BrowserSettings|null){
+ const info=chatConnectionInfo(settings,window.mobile?'system':'session');
+ return settings?.keyError?{...info,keyError:settings.keyError}:info;
+}
+export async function getChatConnection():Promise<ChatApiConnection>{
+ if(window.desktop?.ramChat)return window.desktop.ramChat.getConnection();
+ return browserInfo(await getBrowserSettings());
 }
 export async function saveChatConnection(draft:ChatApiDraft){
  if(window.desktop?.ramChat)return window.desktop.ramChat.saveConnection(draft);
- const next=normalizeBrowserSettings(draft,getBrowserSettings());
- localStorage.setItem(settingsKey,JSON.stringify({apiUrl:next.apiUrl,model:next.model,webSearch:next.webSearch}));
- browserSettings=next;
- return chatConnectionInfo(next);
+ const previous=await getBrowserSettings();
+ if(previous?.keyError&&!draft.apiKey.trim())throw new Error(previous.keyError);
+ const next=normalizeBrowserSettings(draft,previous);
+ const sealedKey=window.mobile&&next.apiKey?await window.mobile.sealChatKey(next.apiUrl,next.apiKey):undefined;
+ if(window.mobile&&next.apiKey&&!sealedKey)throw new Error('无法安全保存 API Key。');
+ localStorage.setItem(settingsKey,JSON.stringify({apiUrl:next.apiUrl,model:next.model,webSearch:next.webSearch,sealedKey}));
+ browserSettings=Promise.resolve(next);
+ return browserInfo(next);
 }
 export async function clearChatConnection(){
  if(window.desktop?.ramChat)return window.desktop.ramChat.clearConnection();
- localStorage.removeItem(settingsKey);browserSettings=null;
- return chatConnectionInfo();
+ localStorage.removeItem(settingsKey);browserSettings=Promise.resolve(null);
+ return browserInfo(null);
 }
 async function requestBrowserChat(url:string,packet:ChatApiRequest,signal:AbortSignal){
   let response:Response;
@@ -59,7 +85,7 @@ async function requestBrowserChat(url:string,packet:ChatApiRequest,signal:AbortS
   catch{throw new Error('聊天 API 返回的格式不正确。');}
 }
 async function browserCompletion(messages:ChatApiMessage[],signal?:AbortSignal,jsonReply=true,searchText?:string){
- const settings=getBrowserSettings();
+ const settings=await getBrowserSettings();
  const controller=new AbortController(),abort=()=>controller.abort();
  if(signal?.aborted)abort();
  else signal?.addEventListener('abort',abort,{once:true});

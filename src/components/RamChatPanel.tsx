@@ -2,7 +2,7 @@ import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {Send,X} from 'lucide-react';
 import {getPetCondition,getStage,type GameState} from '../game';
 import {getCompanionMood,type CompanionMemory} from '../companion-memory';
-import {prepareChatTurn,chatIdentity,CHAT_PROMPTS,parseModelReply,type ChatTurn} from '../ram-chat';
+import {prepareChatTurn,chatIdentity,LANGUAGE_LESSON_NOTICE,CHAT_PROMPTS,parseModelReply,type ChatTurn} from '../ram-chat';
 import type {ChatAction,ChatActionResult,ChatReaction} from '../ram-chat-actions';
 import {requestsChatWebSearch,type ChatSource} from '../../electron/ram-chat-transport.mjs';
 import {getChatConnection,requestChatCompletion,chatConnectionError} from '../ram-chat-api';
@@ -66,8 +66,8 @@ export default function RamChatPanel({pet,memory,mayAsk,cadenceMinutes,canPlay,b
 
  useEffect(()=>{
   let mounted=true;
-  void getChatConnection().then(info=>{if(mounted){setConnection(info.ready?'ready':'unavailable');setWebSearch(info.webSearch);}})
-   .catch(()=>{if(mounted)setConnection('unavailable');});
+  void getChatConnection().then(info=>{if(mounted){setConnection(info.ready?'ready':'unavailable');setWebSearch(info.webSearch);if(info.keyError)setError(info.keyError);}})
+   .catch(cause=>{if(mounted){setConnection('unavailable');setError(chatConnectionError(cause));}});
   return()=>{mounted=false;request.current?.controller.abort();request.current=null;};
  },[]);
  useEffect(()=>{if(compact&&connection==='ready')input.current?.focus();},[compact,connection]);
@@ -110,7 +110,7 @@ export default function RamChatPanel({pet,memory,mayAsk,cadenceMinutes,canPlay,b
  }
 
  async function runTurn(turn:ChatTurn,spokenAt?:number){
-  if(connection!=='ready'||request.current)return false;
+  if(connection!=='ready'||!chatIdentity(live.current.pet).speaking||request.current)return false;
   const controller=new AbortController();
   request.current={controller,kind:turn.kind};
   setSending(true);setError('');setSources([]);
@@ -121,6 +121,7 @@ export default function RamChatPanel({pet,memory,mayAsk,cadenceMinutes,canPlay,b
    const completion=await requestChatCompletion(prepared.messages,controller.signal,turn.kind==='message'&&webSearch?turn.text:undefined);
    if(controller.signal.aborted||request.current?.controller!==controller)return false;
    const fresh=live.current;
+   if(!chatIdentity(fresh.pet).speaking||fresh.pet.createdAt!==context.pet.createdAt)return false;
    const explicitlySearching=turn.kind==='message'&&requestsChatWebSearch(turn.text);
    const reply=parseModelReply(completion.content,fresh.pet,explicitlySearching?{kind:'proactive'}:turn,{
     mood:getCompanionMood(fresh.memory,fresh.pet).id,recallSources:prepared.recallSources,
@@ -143,8 +144,7 @@ export default function RamChatPanel({pet,memory,mayAsk,cadenceMinutes,canPlay,b
    }else if(reply.action)outcome=fresh.onAction(reply.action,reply.text);
    else if(reply.invalidAction)outcome={ok:false,feedback:'我现在找不到这个动作或道具。'};
    const feedback=outcome?.feedback;
-   const text=feedback&&chatIdentity(fresh.pet).speaking?feedback:reply.text;
-   if(feedback&&!chatIdentity(fresh.pet).speaking)setMemoryNotice(feedback);
+   const text=feedback||reply.text;
    if(explicitlySearching&&!webSearch)setMemoryNotice('联网查询已关闭。');
    else if(completion.searchUnavailable)setMemoryNotice('这次没有查到联网资料。');
    if(completion.sources)setSources(completion.sources);
@@ -170,7 +170,7 @@ export default function RamChatPanel({pet,memory,mayAsk,cadenceMinutes,canPlay,b
  }
 
  useEffect(()=>{
-  if(connection!=='ready'||!mayAsk||unavailable||journal.quiet||quietPreference||draft.trim()||sending)return;
+  if(connection!=='ready'||!identity.speaking||error||!mayAsk||unavailable||journal.quiet||quietPreference||draft.trim()||sending)return;
   const now=Date.now(),period=cadenceMinutes*60000;
   const latestPlayer=journal.lines.slice().reverse().find(line=>line.role==='player');
   const latestSent=Math.max(lastSentAt.current,latestPlayer?.at??0);
@@ -183,7 +183,7 @@ export default function RamChatPanel({pet,memory,mayAsk,cadenceMinutes,canPlay,b
    void runTurn({kind:'proactive'});
   },delay);
   return()=>clearTimeout(timer);
- },[connection,mayAsk,unavailable,journal.quiet,quietPreference,journal.lastQuestionAt,journal.lines,draft,sending,cadenceMinutes]);
+ },[connection,identity.speaking,error,mayAsk,unavailable,journal.quiet,quietPreference,journal.lastQuestionAt,journal.lines,draft,sending,cadenceMinutes]);
 
  async function send(value:string){
   const text=chatText(value);
@@ -197,6 +197,13 @@ export default function RamChatPanel({pet,memory,mayAsk,cadenceMinutes,canPlay,b
    const answer=identity.speaking?'我已经把那件事忘掉啦。':'bibo～';
    forget(addChatLines(forgetChatTerm(journalRef.current,target),{role:'ram',text:answer,at:now,recall:false}),target);
    if(compact)setDesktopReply(answer);
+   return;
+  }
+  if(!identity.speaking){
+   setError('');setSources([]);setReaction(undefined);
+   if(compact)setDesktopReply(LANGUAGE_LESSON_NOTICE);
+   else commit(addChatLines(journalRef.current,{role:'player',text,at:now,recall:false},
+    {role:'ram',text:LANGUAGE_LESSON_NOTICE,at:now,recall:false}));
    return;
   }
   const spoken=recordChatMessage(journalRef.current,text,now);
@@ -248,11 +255,11 @@ export default function RamChatPanel({pet,memory,mayAsk,cadenceMinutes,canPlay,b
   </button>}
  </form>;
  const configuration=connection==='unavailable'&&<div className="ram-chat-connect">
-  <p>配置聊天 API 后就能和拉姆说话。</p>
+  <p role="status">{!identity.speaking&&LANGUAGE_LESSON_NOTICE}{error||'请先在设置中填写聊天 API Key 并测试连接。'}</p>
   <button type="button" onClick={onOpenSettings}>前往设置</button>
  </div>;
  const saveNotice=saveError&&<p role="alert">这次聊天暂时没存进设备。</p>;
- const requestNotice=error?<p role="alert">{error}</p>:sending?<p className="ram-chat-hint" role="status">{identity.name}在想怎么回你…</p>:null;
+ const requestNotice=error&&connection!=='unavailable'?<p role="alert">{error}</p>:sending?<p className="ram-chat-hint" role="status">{identity.name}在想怎么回你…</p>:null;
  const memoryStatus=memoryNotice&&<p className="ram-chat-hint" role="status">{memoryNotice}</p>;
 
  if(compact)return <div className="ram-chat ram-chat-desktop">
@@ -283,10 +290,10 @@ export default function RamChatPanel({pet,memory,mayAsk,cadenceMinutes,canPlay,b
    {journal.lines.map((line,index)=><li key={`${line.role}:${line.at??line.text}:${index}`} className={`ram-chat-line is-${line.role}`}>
     <span className="ram-chat-speaker">{line.role==='player'?'你':identity.name}</span><p>{line.text}</p>
    </li>)}
-   {!journal.lines.length&&<li className="ram-chat-empty">{connection==='ready'?`和${identity.name}说句话吧。`:'还没有聊天记录'}</li>}
+   {!journal.lines.length&&<li className="ram-chat-empty">{connection==='ready'?(identity.speaking?`和${identity.name}说句话吧。`:LANGUAGE_LESSON_NOTICE):'还没有聊天记录'}</li>}
   </ol>
   {searchSources}{requestNotice}{memoryStatus}
-  {connection==='ready'&&<div className="ram-chat-prompts" aria-label="聊天小话题">
+  {connection==='ready'&&identity.speaking&&<div className="ram-chat-prompts" aria-label="聊天小话题">
    {CHAT_PROMPTS.map(prompt=><button type="button" key={prompt.label} disabled={sending} onClick={()=>void send(prompt.text)}>{prompt.label}</button>)}
   </div>}
   {composer}

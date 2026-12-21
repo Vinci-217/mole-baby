@@ -38,7 +38,7 @@ export function requestsChatWebSearch(text){
 }
 
 export function makeChatApiRequest(settings,messages,jsonReply=false){
- if(!chatConnectionInfo(settings).ready)throw new Error('请先在设置里完成聊天 API 配置。');
+ if(!chatConnectionInfo(settings).ready)throw new Error('请先在设置中填写聊天 API Key 并测试连接。');
  if(!Array.isArray(messages)||messages.length<1||messages.length>3||messages.some(message=>
   !['system','user'].includes(message?.role)||typeof message.content!=='string'||!message.content.length))
   throw new Error('聊天请求格式有误。');
@@ -53,6 +53,7 @@ export function makeChatApiRequest(settings,messages,jsonReply=false){
 
 export function apiStatusMessage(status){
  if(status===401||status===403)return 'API Key 无效，或该 Key 没有使用此模型的权限。';
+ if(status===402)return '聊天 API 余额不足，请检查服务商账户。';
  if(status===429)return 'API 暂时限流，请稍后再试。';
  if(status===404)return '找不到 API 端点或模型，请检查设置。';
  return `聊天 API 返回了错误（${status}）。`;
@@ -103,7 +104,16 @@ export async function completeChatApi(settings,messages,request,{jsonReply=true,
  const send=async input=>{
   checkAbort();
   const packet=makeChatApiRequest(settings,input,structured);
-  return request(settings.apiUrl,packet);
+  const result=await request(settings.apiUrl,packet);
+  // Some compatible gateways wrap an authentication failure in HTTP 200.
+  if(result?.error){
+   const code=String(result.error.code??result.error.type??'').toLowerCase();
+   if(['401','403','invalid_api_key','authentication_error','invalid_key','unauthorized'].includes(code))
+    throw new Error(apiStatusMessage(401));
+   if(['402','429','404'].includes(code))throw new Error(apiStatusMessage(Number(code)));
+   throw new Error('聊天服务商返回错误，请检查 API Key、模型和账户状态。');
+  }
+  return result;
  };
  const first=await send(messages);
  if(!structured)return {content:getCompletionText(first)};
