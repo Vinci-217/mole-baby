@@ -1,11 +1,6 @@
 name: Desktop build
 
 on:
-  push:
-    branches: [main, 'release/v*', 'next/art-direction', 'preview/proportion-polish', 'preview/companion-workflow']
-    tags: ['v*']
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

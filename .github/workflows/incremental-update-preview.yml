@@ -1,7 +1,5 @@
 name: Incremental update preview
 on:
-  push:
-    branches: ['preview/incremental-updates']
   workflow_dispatch:
 permissions:
   contents: read

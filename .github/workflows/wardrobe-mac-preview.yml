@@ -9,12 +9,6 @@ on:
         required: true
         default: mac
         options: [mac, windows, both]
-  # A workflow_dispatch entry must also exist on the default branch for the
-  # GitHub UI/API. These explicit branches allow an on-demand build while the
-  # reviewed code stays isolated from that branch. Ordinary preview pushes
-  # never launch paid desktop runners.
-  push:
-    branches: [preview/build-mac-test, preview/build-windows-test]
 
 permissions:
   contents: read
@@ -25,7 +19,7 @@ concurrency:
 
 jobs:
   mac-arm64:
-    if: github.repository == 'Vinci-217/mole-baby-client' && github.event.repository.private == true && (inputs.target == 'mac' || inputs.target == 'both' || github.ref == 'refs/heads/preview/build-mac-test')
+    if: github.repository == 'Vinci-217/mole-baby-client' && github.event.repository.private == true && (inputs.target == 'mac' || inputs.target == 'both')
     runs-on: macos-15
     timeout-minutes: 45
     defaults:
@@ -146,7 +140,7 @@ jobs:
           retention-days: 14
 
   windows-x64:
-    if: github.repository == 'Vinci-217/mole-baby-client' && github.event.repository.private == true && (inputs.target == 'windows' || inputs.target == 'both' || github.ref == 'refs/heads/preview/build-windows-test')
+    if: github.repository == 'Vinci-217/mole-baby-client' && github.event.repository.private == true && (inputs.target == 'windows' || inputs.target == 'both')
     runs-on: windows-latest
     timeout-minutes: 45
     env:

@@ -1,7 +1,5 @@
 name: Windows transparent background preview
 on:
-  push:
-    branches: ['preview/windows-transparent-background']
   workflow_dispatch:
 permissions:
   contents: read

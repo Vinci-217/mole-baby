@@ -1,7 +1,5 @@
 name: Desktop status UI preview
 on:
-  push:
-    branches: ['preview/desktop-status-ui']
   workflow_dispatch:
 permissions:
   contents: read

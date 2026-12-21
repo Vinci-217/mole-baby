@@ -37,7 +37,7 @@
 - 交付用户的 macOS 安装包和试装包统一使用 DMG。Mac ZIP 作为标准签名版自动更新文件保留在正式发布流程中。
 - 当前 Mac 流程需要 macOS 的签名、DMG 挂载和实际应用启动验证。Linux 可准备代码与完整素材，不能把未完成 Mac 签名和验证的文件标为可交付 DMG。Mac 收尾使用可访问的 Mac，或明确需要时才使用云端 Mac Runner。
 - `.github/workflows/wardrobe-mac-preview.yml` 改为按需构建，普通 `preview/v0333-wardrobe-audit` 推送不再启动 Mac/Windows。手动触发时可选择 `mac`、`windows` 或 `both`，只构建需要的平台。
-- 该工作流若尚未出现在私有仓库默认分支，可在确实需要云构建时，显式推送当前审核提交到 `preview/build-mac-test` 或 `preview/build-windows-test`，分别只触发对应平台。不要为了注册手动工作流而合并尚未审核的源码或改仓库默认分支。
+- 构建只通过 GitHub Actions 手动触发。推送分支、标签或创建 PR 不启动构建。
 - 不自动处理付费设置或为了免费额度公开私有源码。不为普通预览推送附带云构建；保留原有正式发版的审核要求。
 
 项目提供 `npm run release` 作为统一发版入口。它只负责本地质量门禁和把当前提交推到发布分支；GitHub Actions 负责各平台打包、签名校验、上传附件和创建 Release。
@@ -45,7 +45,7 @@
 1. 用户明确确认发版后，先提交本轮改动，再运行 `npm run release -- --check`。
 2. 检查包括稳定三段式版本号、工作树状态、`git diff --check`、TypeScript、完整测试、生产构建和 Android XAPK 契约测试。
 3. 检查通过且得到本轮发布授权后运行 `npm run release -- --push`；脚本会推送到 `release/v<package.version>`，不会直接创建 Tag 或 GitHub Release。
-4. 推送后使用 `gh run list --repo Vinci-217/mole-baby` 和 `gh run watch <run-id> --repo Vinci-217/mole-baby --exit-status` 等待全部平台完成。任何平台失败都必须读取对应 Job 日志并修复后重跑，不能跳过失败发布。
+4. 推送后核对发布分支提交，得到本轮发布授权后手动运行 `gh workflow run windows-build.yml --repo Vinci-217/mole-baby --ref release/v<package.version>`。在发布分支运行会发布正式版。使用 `gh run list --repo Vinci-217/mole-baby` 和 `gh run watch <run-id> --repo Vinci-217/mole-baby --exit-status` 等待全部平台完成。任何平台失败都必须读取对应 Job 日志并修复后重跑，不能跳过失败发布。
 5. 成功后核对 GitHub Release、Windows 安装包和 ZIP、macOS DMG 和 ZIP、Android APK 和 XAPK、SHA256、更新清单与覆盖升级存档兼容性。
 
 构建时，Vite 的 `✓ built` 提示早于 `closeBundle` 中的无损素材处理结束；必须等 `Lossless assets` 汇总打印且整个进程以 0 退出，再启动依赖 `dist/` 的录制或界面检查。不要在构建仍写入素材时判定动画加载失败，也不要为缩短等待而删帧或降低素材质量。

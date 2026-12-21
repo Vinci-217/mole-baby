@@ -1,7 +1,5 @@
 name: Android preview (no release)
 on:
-  push:
-    branches: ['preview/android-mobile']
   workflow_dispatch:
   workflow_call:
 permissions:

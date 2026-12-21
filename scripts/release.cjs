@@ -83,7 +83,7 @@ function main() {
   }
   const target = `release/v${pkg.version}`;
   run('git', ['push', 'origin', `HEAD:refs/heads/${target}`], `推送 ${target}`);
-  console.log(`已推送 ${target}。后续由 GitHub Actions 完成多平台构建、校验和 Release。`);
+  console.log(`已推送 ${target}。请在 GitHub Actions 手动运行 Desktop build，选择 ${target} 分支以构建并发布。`);
 }
 
 try {

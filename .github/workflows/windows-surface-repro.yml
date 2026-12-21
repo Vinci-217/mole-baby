@@ -1,7 +1,5 @@
 name: Windows surface reproduction
 on:
-  push:
-    branches: ['preview/windows-surface-play']
   workflow_dispatch:
 permissions:
   contents: read

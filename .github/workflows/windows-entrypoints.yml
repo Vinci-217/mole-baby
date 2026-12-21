@@ -1,7 +1,5 @@
 name: Windows installed entrypoints
 on:
-  push:
-    branches: ['preview/windows-entrypoints']
   workflow_dispatch:
 permissions:
   contents: read
