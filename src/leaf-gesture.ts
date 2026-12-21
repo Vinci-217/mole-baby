@@ -1,4 +1,5 @@
 export const leafGestures = {
+  curious: {label:'好奇张望',duration:7200,base:'look-around'},
   shy: {label:'害羞', duration:6600, base:'mood-content'},
 } as const;
 export type LeafGesture = keyof typeof leafGestures;
@@ -25,11 +26,25 @@ export function gesturePose(action:LeafGesture,ms:number){
   // The approved preview uses a six-unit timeline, independent of display FPS.
   const t=6*clamp(ms/leafGestures[action].duration);
   const p={squash:.023*beat(t,2),left:3.6*beat(t,3),right:4.7*beat(t,2),
-    foldL:0,foldR:0,lean:0,lower:0,slant:0,lookX:0,lookY:0,eye:1,eyeR:1,smile:0,blush:0,heart:0};
-  shy(t,p);
+    foldL:0,foldR:0,lean:0,lower:0,slant:0,lookX:0,lookY:0,eye:1,eyeR:1,smile:0,blush:0,heart:0,question:0};
+  if(action==='shy')shy(t,p);else curious(t,p);
   return p;
 }
 export type GesturePose = ReturnType<typeof gesturePose>;
+function curious(t:number,p:GesturePose) {
+  // Gaze leads the torso. Leave a pause on each target and let the tips settle last.
+  const lean=(u:number)=>keys(u,[[0,0],[.46,0],[1.05,6],[1.62,6],[2.32,-7],[3.05,-7],
+    [3.85,5],[4.59,5],[5.33,-1],[5.76,0]]);
+  p.lean=lean(t);
+  p.slant=-.72*p.lean;
+  p.left+=lean(t-.09)*1.45;
+  p.right-=lean(t-.16)*1.7;
+  p.lookX=keys(t,[[0,0],[.2,0],[.5,4],[1.47,4],[1.9,-4],[3,-4],[3.45,4],[4.55,4],[4.93,0]]);
+  p.lookY=keys(t,[[0,0],[.54,-3],[1.48,-3],[2.07,2],[2.89,2],[3.56,-4],[4.57,-4],[5.1,0]]);
+  p.eyeR=p.eye=(1-blink(t,1.57))*(1-blink(t,3.16))*(1-blink(t,5.18));
+  p.question=pulse(t,.8,1.31,4.13,4.91);
+}
+
 function shy(t:number,p:GesturePose) {
   const hide=pulse(t,.83,1.3,3.72,4.24);
   const peek=pulse(t,1.78,2.2,2.95,3.22);

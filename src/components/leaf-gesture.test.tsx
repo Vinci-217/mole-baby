@@ -35,3 +35,11 @@ it.each(gestureNames)('keeps %s finite, interruptible and registered to the same
   expect(markup(1)).not.toContain('rgb(120,79,202)');
   expect(markup(3)).not.toContain('rgb(120,79,202)');
 });
+it('looks first, leans later and settles without changing the old look-around',()=>{
+  expect(gesturePose('curious',520).lookX).toBeGreaterThan(3);
+  expect(gesturePose('curious',520).lean).toBe(0);
+  expect(gesturePose('curious',1350).lean).toBeGreaterThan(5);
+  expect(gesturePose('curious',3000).lookX).toBe(-4);
+  expect(gesturePose('curious',7200)).toMatchObject({lean:0,question:0,lookX:0,lookY:0});
+  expect(getRamActionDuration('look-around')).toBe(3600);
+});

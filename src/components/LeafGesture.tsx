@@ -47,6 +47,11 @@ function MiddleBody({p,color}:{p:GesturePose;color:PetColor}){
 }
 
 function Cue({p,original}:{p:GesturePose;original:boolean}){
+  if(p.question>0)return <g opacity={p.question} transform={`translate(180 ${44-10*p.question}) rotate(12)`}
+    strokeLinecap="round" strokeLinejoin="round">
+    {[['white',8],['#4767af',4]].map(([stroke,width])=><path key={stroke} fill="none"
+      stroke={String(stroke)} strokeWidth={width} d="M-6 -5 C-6 -14 9 -14 6 -4 C5 0 0 0 0 5 M0 12 v.4"/>)}
+  </g>;
   const u=p.heart;
   const r=ease(0,.18,u)*(1+.18*Math.sin(u*20)*Math.exp(-u*2))*(1-ease(.72,1,u));
   return <>
