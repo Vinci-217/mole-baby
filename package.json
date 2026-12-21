@@ -7,9 +7,9 @@
   "license": "MIT",
   "main": "electron/main.cjs",
   "scripts": {
-    "dev": "vite --host 0.0.0.0",
+    "dev": "vite --host 127.0.0.1",
     "build": "tsc -b && node scripts/build-renderer.cjs",
-    "preview": "vite preview --host 0.0.0.0",
+    "preview": "vite preview --host 127.0.0.1",
     "test": "vitest run --maxWorkers=2 && node scripts/run-node-tests.cjs",
     "desktop:dev": "concurrently -k \"vite --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && cross-env ELECTRON_DEV=1 electron .\"",
     "desktop": "npm run build && electron .",
@@ -38,7 +38,7 @@
     "lucide-react": "^0.468.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "semver": "^7.8.5"
+    "semver": "^7.8.6"
   },
   "devDependencies": {
     "@babel/core": "^7.29.7",
@@ -51,10 +51,10 @@
     "cross-env": "^7.0.3",
     "electron": "37.10.3",
     "electron-builder": "^26.0.12",
-    "sharp": "^0.34.5",
+    "sharp": "^0.35.6",
     "typescript": "~5.7.3",
-    "vite": "^6.4.5",
-    "vitest": "^3.0.5",
+    "vite": "^6.4.6",
+    "vitest": "^4.1.12",
     "wait-on": "^8.0.2",
     "yaml": "^2.9.1"
   },
@@ -155,5 +155,13 @@
       "dist/assets/original/daily-frames/**/*",
       "dist/assets/original/reading-books/**/*.webp"
     ]
+  },
+  "overrides": {
+    "electron-updater": {
+      "semver": "$semver"
+    },
+    "app-builder-lib": {
+      "semver": "$semver"
+    }
   }
 }
