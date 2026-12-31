@@ -1,0 +1,48 @@
+{
+  "description": "Application and tray icon: unchanged original red middle-stage Ram with exactly two leaves, transparently cropped, padded and resized. No redrawing or generated body.",
+  "source": "../assets/original/pets/middle-red-idle.png",
+  "sourceSha256": "e89f84e6942d369db8ae634eba351aef2d727410b3101ec990f16f61c718a838",
+  "officialSource": "http://mole.61.com/resource/NPC/lamubone.swf",
+  "provenance": "../assets/original/pets/source-record.json",
+  "sizes": {
+    "ramu.ico": [
+      16,
+      24,
+      32,
+      48,
+      64,
+      128,
+      256
+    ],
+    "ramu.png": 256,
+    "tray.png": 32,
+    "ramu.icns": [
+      16,
+      32,
+      64,
+      128,
+      256,
+      512,
+      1024
+    ],
+    "tray-mac.png": 18,
+    "tray-mac@2x.png": 36
+  },
+  "macConversion": "Format conversion and Lanczos resizing of the existing ramu.png; no new artwork. 512/1024 representations are upscaled from the 256px source.",
+  "macFiles": {
+    "ramu.icns": "b659f4afb8b86786bd761e96555afc1a4df4b68ea2a55c08f87c8d633bbb0651",
+    "tray-mac.png": "1e43d4d317b662132a72b502e52ee2a1f8ab1105f14c8e5347780598b9c1f32f",
+    "tray-mac@2x.png": "43294540649aa5ffd26fc3819b3cfe60827bf054ade079bec8718d1ecf5a7ec9"
+  },
+  "macMenuBarRendering": {
+    "mode": "macOS native template image",
+    "implementation": "electron/tray-icon.cjs calls NativeImage.setTemplateImage(true)",
+    "art": "Unchanged original two-leaf Ram alpha silhouette; PNG bytes and application icon are unchanged.",
+    "pointSize": 18,
+    "scaleFactors": [
+      1,
+      2
+    ],
+    "tint": "AppKit supplies the appearance and highlighted-state tint."
+  }
+}

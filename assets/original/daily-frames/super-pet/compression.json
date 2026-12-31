@@ -1,0 +1,24 @@
+[
+  {
+    "file": "mask-0.webp",
+    "sourcePngSha256": "f84cd9ef84f129afbede749af7d5b095212e24ca5f70cdedff32ed62de639bf2",
+    "sha256": "3615c1b6923574c807aaa5fb6785460250a75baa5ee0f365bf31f75076d2cfb8",
+    "before": 676497,
+    "after": 444784,
+    "exactMask": true,
+    "maxVisibleRgbError": 0,
+    "exactStoredAlpha": true,
+    "alphaRestoredFromLosslessMask": false
+  },
+  {
+    "file": "neutral-0.webp",
+    "sourcePngSha256": "2ac7fe143377a522c4c827417692a23de457747a36f705c0e3bbe5b71a9d1d94",
+    "sha256": "3911dd57b1d7f642b311edaa03686fe9d8e3cd4a1a695965399767b44d2f0099",
+    "before": 1072094,
+    "after": 506038,
+    "exactMask": false,
+    "maxVisibleRgbError": 1,
+    "exactStoredAlpha": false,
+    "alphaRestoredFromLosslessMask": true
+  }
+]

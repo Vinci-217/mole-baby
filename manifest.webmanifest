@@ -1,0 +1,26 @@
+{
+  "id": "./",
+  "name": "拉姆小屋",
+  "short_name": "拉姆",
+  "description": "在小屋里照料拉姆、换装、玩耍和记录日常。",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fff5d9",
+  "theme_color": "#f6d28d",
+  "icons": [
+    {
+      "src": "./icons/ramu-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/ramu-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+[
+  {
+    "file": "mask-0.webp",
+    "sourcePngSha256": "e128aa8c5f1fa91aa586da50f0126d1065b6f76af0086ac7d0a687b5af610c0a",
+    "sha256": "8f64d27920ece9fcd8399dfd89052e3a5e49f2d0c744ad104f8096b8afed1cc9",
+    "before": 237266,
+    "after": 73530,
+    "exactMask": true,
+    "maxVisibleRgbError": 0,
+    "exactStoredAlpha": true,
+    "alphaRestoredFromLosslessMask": false
+  },
+  {
+    "file": "mask-1.webp",
+    "sourcePngSha256": "a7687b1b461402011d1c1460590d7ed4301195defb853dd70888c46e57e0fbfc",
+    "sha256": "77386e27200402e1e7cfdeee194feb2a3f6d4083cdf1f2fcc77c686f2ba59d63",
+    "before": 37522,
+    "after": 15840,
+    "exactMask": true,
+    "maxVisibleRgbError": 0,
+    "exactStoredAlpha": true,
+    "alphaRestoredFromLosslessMask": false
+  },
+  {
+    "file": "neutral-0.webp",
+    "sourcePngSha256": "fb3d133f3ff2f44688382ca83e9bd209c1a096c746af158115ac9149a2120882",
+    "sha256": "ad767652b682e09eeb040861b7a8bd09dfe929c29fcf929dc59b65b41bdc608b",
+    "before": 340123,
+    "after": 174752,
+    "exactMask": false,
+    "maxVisibleRgbError": 1,
+    "exactStoredAlpha": false,
+    "alphaRestoredFromLosslessMask": true
+  },
+  {
+    "file": "neutral-1.webp",
+    "sourcePngSha256": "b17ac59702fa65c71c153bbe89500e413545a00811f33dfc7b7d3ce15b935002",
+    "sha256": "7b2d4959b83979c0d343b25904a98aca2cc9fbad7446ad126397faf910b399e7",
+    "before": 56380,
+    "after": 21466,
+    "exactMask": false,
+    "maxVisibleRgbError": 1,
+    "exactStoredAlpha": false,
+    "alphaRestoredFromLosslessMask": true
+  }
+]
