@@ -41,7 +41,16 @@ async function newPlayer(){
   let pet=await saved(page),adopted=false;
   if(!pet){
    await expect(page.getByRole('button',{name:'选择蓝色拉姆',exact:true})).toBeVisible();
-   await expect(page.locator('.web-app-help.is-compact')).toBeVisible();
+   const install=page.getByRole('button',{name:'添加到主屏幕',exact:true});
+   const restore=page.getByRole('button',{name:'找回旧存档',exact:true});
+   await expect(install).toHaveAttribute('aria-expanded','false');
+   await install.click();
+   await expect(page.locator('#adoption-install')).toBeVisible();
+   await restore.click();
+   await expect(page.locator('#adoption-install')).toBeHidden();
+   await expect(page.getByRole('button',{name:'导入存档',exact:true})).toBeVisible();
+   await restore.click();
+   await expect(page.locator('#adoption-restore')).toBeHidden();
    await page.getByRole('button',{name:'选择蓝色拉姆',exact:true}).click();await page.getByRole('button',{name:'给它起名',exact:true}).click();await page.locator('#pet-name').fill('网页体验测试');await page.getByRole('button',{name:'带拉姆回家！',exact:true}).click();adopted=true;
   }
   await expect(page.locator('.cottage-scene')).toBeVisible();await expect(page.locator('.desktop-preview')).toHaveCount(0);
@@ -50,7 +59,38 @@ async function newPlayer(){
   const manifest=await page.evaluate(async()=>{const response=await fetch(document.querySelector('link[rel=manifest]').href);return response.json()});assert.equal(manifest.display,'standalone');assert.equal(manifest.start_url,'./');
   for(const icon of manifest.icons){const response=await page.request.get(new URL(icon.src,base+'manifest.webmanifest').href);assert(response.ok());assert(response.headers()['content-type'].includes('image/png'))}
   await page.screenshot({path:path.join(out,label+'-house-phone.png')});
-  await roomTab(page,'设置');await page.locator('.web-app-help:not(.is-compact) summary').click();
+  await roomTab(page,'状态');
+  const profile=page.locator('.room-pet-profile');
+  const rules=profile.getByRole('button',{name:'状态规则',exact:true});
+  const history=profile.getByRole('button',{name:'变化记录',exact:true});
+  await expect(profile.getByRole('progressbar')).toHaveCount(6);
+  await expect.poll(()=>profile.locator('.room-pet-stats img').evaluateAll(images=>images.filter(img=>img.naturalWidth>0).length)).toBe(6);
+  const panel=page.locator('.game-panel');
+  const panelBox=await panel.boundingBox();
+  const mood=profile.getByRole('progressbar',{name:'心情',exact:true});
+  const beforeMood=await mood.evaluate(e=>e.value);
+  if(adopted){
+   await profile.getByRole('button',{name:'回应心情',exact:true}).click();
+   await expect(profile.locator('.room-pet-mood-reply')).not.toBeEmpty();
+   await expect(profile.locator('.room-pet-mood-reply')).not.toContainText(/bibo/i);
+   await expect(mood).toHaveJSProperty('value',beforeMood);
+   await profile.getByRole('button',{name:'摸摸拉姆',exact:true}).click();
+   await expect(profile.locator('.room-pet-mood-reply')).toBeEmpty();
+   await expect.poll(()=>mood.evaluate(e=>e.value)).toBeGreaterThan(beforeMood);
+  }
+  await rules.click();
+  await expect(profile.getByRole('table')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(rules).toBeFocused();
+  await history.click();
+  await expect(rules).toHaveAttribute('aria-expanded','false');
+  await expect(profile.getByRole('table')).toHaveCount(0);
+  await expect(profile.locator('.status-history')).toBeVisible();
+  await profile.getByRole('button',{name:'关闭详情'}).click();
+  await expect(profile.locator('.status-history')).toBeHidden();
+  await roomTab(page,'设置');
+  assert.deepEqual(await panel.boundingBox(),panelBox,'Status and settings must share a fixed frame');
+  await page.locator('.web-app-help summary').click();
   await expect(page.getByText('苹果主屏幕版与 Safari 的存档各自独立。',{exact:false})).toBeVisible();
   await expect(page.getByRole('switch',{name:'桌面散步',exact:true})).toHaveCount(0);
   const exported=path.join(out,label+'-web-save.json'),downloaded=page.waitForEvent('download');await page.getByRole('button',{name:'导出存档',exact:true}).click();const download=await downloaded;await download.saveAs(exported);

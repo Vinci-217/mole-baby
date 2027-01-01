@@ -1,12 +1,87 @@
-.room-pet-profile{max-width:640px;margin:auto;color:#79583b}.room-pet-card{display:flex;align-items:center;gap:28px;background:#f9f3e6;padding:20px;border-radius:18px}.room-pet-portrait{width:120px;height:130px;flex-shrink:0}.room-pet-card form{display:flex;gap:10px}.room-pet-card input{width:150px;border:1px solid #e3cda4;border-radius:8px;background:#fffcf5;font:18px inherit;padding:7px;color:#79583b}.room-pet-card p{font-size:14px;margin:10px 0}.room-pet-card span{font-size:13px;color:#9c805c}.room-pet-stats{display:grid;grid-template-columns:1fr 1fr;gap:20px;padding:25px 5px}.room-pet-stats label{display:flex;gap:12px;align-items:center;font-size:14px}.room-pet-stats progress{flex:1;width:80px;height:9px;accent-color:#a6bb6a}.room-pet-stats b{font-size:13px;width:24px;font-weight:400}.pet-diary{color:#79583b;max-width:640px;margin:auto}.pet-diary h3{font-size:19px}.pet-diary article{border-bottom:1px solid #ebdeca;padding:18px 0}.pet-diary time{color:#ad8e65;font-size:13px}.pet-diary ul{padding-left:18px;font-size:14px;line-height:1.9}.pet-diary>p{padding:30px 0}@media(max-width:600px){.room-pet-card{gap:12px;padding:12px}.room-pet-card input{width:110px}.room-pet-portrait{width:90px;height:98px}.room-pet-stats{grid-template-columns:1fr}}
-
-.room-status-help{margin-bottom:14px}.room-status-help .pocket-rules{margin:12px 0;padding:12px;background:#faf4e7;border-radius:10px}
-.room-pet-card>div:last-child{flex:1;min-width:0}
-.room-pet-card form{min-width:0;gap:6px;align-items:center}
-.room-pet-card form input{flex:1;min-width:0;width:150px}
-.room-pet-card form>.game-button{flex:0 0 auto}
-.room-pet-card p,.room-pet-card span{overflow-wrap:anywhere}
-.room-pet-portrait{position:relative;overflow:hidden}
-.room-pet-mood-action{margin-top:8px}
-.room-pet-mood-reply:not(:empty){background:#f9f3e6;border-radius:10px;margin-top:8px;padding:8px 12px;font-size:13px;line-height:1.5}
-@media(max-width:600px){.room-pet-card form>.game-button{min-width:0;min-height:30px;padding:4px 8px;font-size:11px}}
+.room-pet-profile{max-width:640px;margin:auto;color:#79583b}
+.room-pet-card{display:flex;align-items:center;gap:14px;background:#f9f3e6;padding:6px 24px 6px 10px;border-radius:18px}
+.room-pet-portrait{width:112px;height:120px;flex-shrink:0;position:relative;overflow:hidden}
+.room-pet-summary,.room-pet-editor{flex:1;min-width:0;overflow-wrap:anywhere}
+.room-pet-card p{font-size:14px;line-height:1.6;color:#91683e;margin:2px 0 0}
+.room-pet-name,.room-pet-cancel{display:inline-flex;align-items:center;gap:9px;background:transparent;border:0;color:inherit;padding:0;min-height:36px;font:inherit;cursor:pointer}
+.room-pet-name{max-width:100%;font-size:21px;font-weight:700;text-align:left}
+.room-pet-name svg{flex:none;color:#a5773d}
+.room-pet-name:hover svg,.room-pet-cancel:hover{color:#b65500}
+.room-pet-editor{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 12px;padding-block:8px}
+.room-pet-editor input{min-width:0;width:100%;border:1px solid #e3cda4;border-radius:8px;background:#fffcf5;font-size:16px;padding:7px;color:#79583b}
+.room-pet-editor>div{display:flex;align-items:center;gap:12px}
+.room-pet-cancel{font-size:14px;padding-inline:3px}
+.room-pet-editor p{grid-column:1/-1;font-size:13px}
+.room-pet-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;padding:25px 5px}
+.room-pet-stats label{display:flex;gap:9px;align-items:center;font-size:14px}
+.room-pet-stats img{width:20px;height:20px;object-fit:contain}
+.room-pet-stats progress{flex:1;min-width:0;height:10px;accent-color:#a6bb6a}
+.room-pet-stats b{font-size:13px;width:24px;font-variant-numeric:tabular-nums;text-align:right}
+.pet-diary{color:#79583b;max-width:640px;margin:auto}.pet-diary h3{font-size:19px}.pet-diary article{border-bottom:1px solid #ebdeca;padding:18px 0}.pet-diary time{color:#ad8e65;font-size:13px}.pet-diary ul{padding-left:18px;font-size:14px;line-height:1.9}.pet-diary>p{padding:30px 0}
+.room-pet-card{min-height:148px;padding:10px 30px 10px 12px}
+.room-adopted{display:inline-flex;align-items:center;white-space:nowrap;background:#fffcf5;border:1px solid #ecd5ad;
+  padding:4px 10px 4px 8px;margin-top:8px;border-radius:8px;font-size:13px;color:#8b603c}
+.room-adopted svg{width:26px;height:19px;color:#d47527;padding-right:7px;border-right:1px dashed #e2c393;margin-right:7px}
+.room-adopted time{font-weight:600;margin-left:4px;font-variant-numeric:tabular-nums}
+.room-touch{position:absolute;inset:0;border:none;background:transparent;cursor:pointer;z-index:2;border-radius:10px}
+.room-touch:focus-visible{outline-offset:-2px}
+.room-pet-gain{position:absolute;top:4px;right:3px;z-index:3;pointer-events:none;color:#658334;font-size:14px;font-weight:700}
+.room-icon-action{position:relative;display:flex;justify-content:center;align-items:center;flex:none;cursor:pointer;
+  width:48px;height:48px;padding:0;border:0;background:none;border-radius:10px}
+.room-icon-action:disabled,.room-touch:disabled{cursor:default}
+.room-icon-action img{display:block;flex:none;width:82%;height:auto;max-width:none;pointer-events:none}
+.room-icon-action:hover img{filter:brightness(1.05) drop-shadow(0 2px 1px #c8872e4f)}
+.room-icon-action:active img{filter:brightness(.94)}
+.room-icon-action img.status-rules-icon{width:148.15%;transform:translate(-13.125%,-6.2%)}
+.room-icon-action img.status-history-icon{width:135.34%;transform:translate(-9.236%,-5.64%)}
+.room-pet-stats{padding-block:33px;gap:27px 30px}
+.room-pet-stats progress{appearance:none;border:0;border-radius:10px;overflow:hidden;background:#f1eadb}
+.room-pet-stats progress::-webkit-progress-bar{background:#f1eadb}
+.room-pet-stats progress::-webkit-progress-value{background:#a8bd73;border-radius:10px}
+.room-pet-stats progress::-moz-progress-bar{background:#a8bd73;border-radius:10px}
+.room-pet-mood-reply:not(:empty){margin:6px 0 -2px auto;width:fit-content;max-width:100%;padding:7px 11px;background:#fffdf7;
+  border:1px solid #e5b578;border-radius:12px;font-size:13px;line-height:1.5}
+.room-status-buttons{display:flex;align-items:center;justify-content:center;gap:24px}
+.room-status-buttons::before,.room-status-buttons::after{content:"";height:1px;background:#f0e4cf;flex:1}
+.room-status-help{position:fixed;inset:0;margin:auto;padding:0;border:1px solid #e7c68e;border-radius:18px;max-height:85%;
+  background:#fffcf5;color:#79583b;width:min(355px,calc(100% - 32px));box-shadow:0 6px 20px #76512224}
+.room-status-help::backdrop{background:#63492755}
+.room-status-help>div{padding:16px 18px}
+.room-status-help h3{text-align:center;margin:0 0 14px;font-size:17px}
+.room-help-close{position:absolute;right:12px;top:12px;width:29px;height:29px;border-radius:50%;background:#efe2cc;
+  color:#99744d;font:bold 22px/1 sans-serif;padding:0;border:0;cursor:pointer}
+.room-status-help .pocket-rules,.room-status-help .status-history{margin:0;font-size:13px;line-height:1.6}
+.room-status-help table{border-collapse:collapse;width:100%;text-align:center;background:white}
+.room-status-help thead{background:#f8e9cc}
+.room-status-help th,.room-status-help td{padding:6px 0;border-bottom:1px solid #f3e8d4}
+.room-status-help .status-history ol{list-style:none;padding:0;max-height:none}
+.room-status-help .status-history li{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 12px}
+.room-status-help .status-history time{font-size:12px}
+.room-status-help .status-history li:last-child{margin-bottom:0;border:0;padding-bottom:0}
+@media(min-width:701px) and (min-height:650px){
+ .room-pages .room-pet-profile{padding-top:11px}
+}
+@media(max-width:700px){
+ .room-pet-card{padding:10px;gap:6px;min-height:123px;border-radius:15px}
+ .room-pet-portrait{width:clamp(70px,21vw,90px);height:96px}
+ .room-pet-name{font-size:18px;min-height:28px}
+ .room-pet-card p{font-size:13px}
+ .room-adopted{font-size:12px;padding:4px 6px}
+ .room-adopted svg{height:16px;width:21px;margin-right:5px;padding-right:5px}
+ .room-pet-editor{grid-template-columns:1fr;padding:0}
+ .room-pet-editor>div{gap:8px}
+ .room-pet-editor .game-button.small,.room-pet-mood-action .game-button.small{min-width:64px;padding:4px 6px}
+ .room-pet-stats{grid-template-columns:1fr;gap:17px;padding:22px 5px}
+ .room-status-buttons{gap:15px}
+ .room-icon-action{width:44px;height:44px}
+ .room-pet-mood-action .room-icon-action{width:41px}
+}
+@media(max-width:355px){
+ .room-pet-portrait{width:57px;height:75px}
+ .room-pet-card{padding:6px;gap:4px}
+ .room-adopted{font-size:11px;padding:4px}
+}
+@media(max-height:620px){
+ .room-pet-card{min-height:106px}
+ .room-pet-stats{padding-block:14px;row-gap:12px}
+}

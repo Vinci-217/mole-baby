@@ -371,8 +371,6 @@
 
 .furniture-quick-actions button:focus-visible, .room-decoration-dock :is(button, input, select):focus-visible { outline: 2px solid #6c8250; outline-offset: 1px; }
 
-.room-dock { gap: 3px !important; }
-.room-dock > button { min-width: 0 !important; }
 
 @media (max-width: 700px) {
   .room-decoration-dock { width: calc(100% - 12px); }

@@ -38,3 +38,19 @@ export function loadFrameClip(spec: FrameClipSpec): Promise<FrameClip> {
   clips.set(folder, pending);
   return pending;
 }
+
+/** Fixed envelope of painted tiles, in fractions of the animation canvas. */
+export function clipPaintBounds(clip: FrameClip) {
+  let left=Infinity, top=Infinity, right=-Infinity, bottom=-Infinity;
+  for (const pose of clip.poses) {
+    for (const [tile,x,y] of pose) {
+      const [,,,width,height]=clip.rectangles[tile];
+      left=Math.min(left,x);
+      top=Math.min(top,y);
+      right=Math.max(right,x+width);
+      bottom=Math.max(bottom,y+height);
+    }
+  }
+  if (right<=left || bottom<=top) return;
+  return {x:left/clip.width,y:top/clip.height,width:(right-left)/clip.width,height:(bottom-top)/clip.height};
+}

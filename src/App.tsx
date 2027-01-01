@@ -69,7 +69,7 @@ import AndroidSettings from './components/AndroidSettings';
 import RoomMusicBox from './components/RoomMusicBox';
 import RoomWalker from './components/RoomWalker';
 import {isWebApp} from './web-app';
-import WebAppHelp from './components/WebAppHelp';
+import WebAppHelp,{WebAdoptionActions} from './components/WebAppHelp';
 import {roomPetScale} from './room-pet-size';
 import {isRamBodyPoint} from './ram-hit-test';
 import { useRoomMedia } from './room-media';
@@ -130,14 +130,14 @@ function readSave() {
  }catch{return null}
 }
 function readPrefs(): Preferences { try { const p = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}'); return { desktopChat:p.desktopChat===true, workScale:workViewScale(p.workScale), roomPetScale:roomPetScale(p.roomPetScale), roomWander:p.roomWander!==false, gameSound:typeof p.gameSound==='boolean'?p.gameSound:p.sound!==false, sound: p.sound !== false, soundVolume: typeof p.soundVolume === 'number' && Number.isFinite(p.soundVolume) ? Math.max(0,Math.min(1,p.soundVolume)) : .45, lively: p.lively !== false, randomMagic:p.randomMagic===true, idleIntervalSeconds: validIdleIntervalSeconds(p.idleIntervalSeconds), outings: p.outings !== false, reminders: p.reminders !== false, reminderMinutes: validReminderMinutes(p.reminderMinutes), reminderSound: p.reminderSound !== false, timerDirection: p.timerDirection==='countup'?'countup':'countdown', presence: p.presence !== false, presenceMinutes: [10,20,40].includes(p.presenceMinutes)?p.presenceMinutes:20 }; } catch { return { desktopChat:false, workScale:WORK_SCALE_DEFAULT, roomPetScale:1, roomWander:true, gameSound:true, sound: true, soundVolume: .45, lively: true, randomMagic:false, idleIntervalSeconds: DEFAULT_IDLE_INTERVAL_SECONDS, outings: true, reminders: true, reminderMinutes: 40, reminderSound: true, timerDirection:'countdown', presence: true, presenceMinutes: 20 }; } }
-function GameDialog({ title, children, onClose, wide = false }: { title: string; children: ReactNode; onClose: () => void; wide?: boolean }) {
+function GameDialog({ title, children, onClose, tabs }: { title: string; children: ReactNode; onClose: () => void; tabs?: ReactNode }) {
   const dialog = useRef<HTMLDivElement>(null); const close = useRef(onClose); close.current = onClose;
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null; dialog.current?.focus();
     const key = (e: KeyboardEvent) => { const stack = document.querySelectorAll('[role=dialog]'); if (stack[stack.length - 1] !== dialog.current) return; if (e.key === 'Escape') close.current(); if (e.key === 'Tab') { const items = dialog.current?.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled):not([type=hidden]),textarea:not(:disabled),select:not(:disabled),summary,a[href],[tabindex="0"]'); if (!items?.length) return; const first = items[0], last = items[items.length - 1]; if (e.shiftKey && (document.activeElement === first || document.activeElement === dialog.current)) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); } } };
     document.addEventListener('keydown', key); return () => { document.removeEventListener('keydown', key); previous?.focus(); };
   }, []);
-  return <div className="game-overlay" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}><section ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className={`game-panel ${wide ? 'wide-panel' : ''}`}><header className="panel-header"><h2>{title}</h2><button className="round-close" onClick={onClose} aria-label="关闭面板">×</button></header><div className="panel-paper">{children}</div></section></div>;
+  return <div className="game-overlay" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}><section ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className={`game-panel ${tabs ? 'wide-panel room-pages' : ''}`}><header className="panel-header"><h2>{title}</h2><button className="round-close" onClick={onClose} aria-label="关闭面板">×</button></header>{tabs}<div key={title} className="panel-paper">{children}</div></section></div>;
 }
 
 export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
@@ -152,15 +152,6 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
   const [unreadableSave,setUnreadableSave]=useState(()=>{try{return !pet&&localStorage.getItem(SAVE_KEY)!==null}catch{return true}});
   const [prefs, setPrefs] = useState<Preferences>(readPrefs);
   const [panel, setPanel] = useState<Panel>(null);
-  const roomPanelTabs = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const tabs = roomPanelTabs.current;
-    if (panel !== 'chat' || !tabs || tabs.scrollWidth <= tabs.clientWidth) return;
-    const selected = tabs.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!selected) return;
-    const offset = selected.getBoundingClientRect().left - tabs.getBoundingClientRect().left;
-    tabs.scrollLeft += offset - (tabs.clientWidth - selected.clientWidth) / 2;
-  }, [panel]);
   const books=useBookDownloads(panel==='decor'||panel==='settings'||panel==='chat');
   const [furniturePlayback,setFurniturePlayback]=useState<RoomFurniturePlayback|null>(null);
   const [furnitureAnimation,setFurnitureAnimation]=useState<RoomFurniturePlayback|null>(null);
@@ -757,7 +748,7 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
     const saved=petRef.current;if(document.hidden||!saved||interactionBusy)return
     clearInvitation();const response=moodResponse(saved,currentMemory);animate(response.action);if(response.action==='mood-joy')playInteractionPreview('sparkle',prefs.sound);speak(response.line,9500)
     setMemory(m=>m?recordEvent(m,{kind:'mood-check',detail:'你关心我现在的心情，我用真实的状态回应了你。'}):m)
-    return ramuVoice(petSpeech(saved,response.line));
+    return response.line;
   }
   function watchButterfly(invited=false){
     if(document.hidden||!petRef.current||petRef.current.sleeping||Date.now()<careUntil.current||Date.now()<dizzyUntil.current)return false;
@@ -897,7 +888,7 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
       catch{setSaveError(true);notify('哎呀，新颜色没存进去，药水还在呢。先备份存档，再看看存储空间吧！');return false}
       void window.desktop?.flushSave?.().catch(()=>{setSaveError(true);notify('新颜色记在这台电脑里啦，帮我到小屋备份一下存档吧。')});
     }
-    petRef.current = result.state; setPet(result.state,result.message);
+    petRef.current = result.state; setPet(result.state,nextAction==='pet'&&result.ok?'摸摸':result.message);
     if(nextAction==='buy'&&result.ok)setToast('');
     else{notify(result.message);speak(result.message);}
     if (result.ok) {
@@ -1451,10 +1442,12 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
         : <><div className="adoption-selected"><Ram color={color} stage={0}/></div><div className="adoption-name"><label htmlFor="pet-name">它的名字</label><input ref={adoptionFocus} id="pet-name" maxLength={12} value={name} onChange={e => setName(e.target.value)} onInput={e => setName(e.currentTarget.value)} placeholder="给拉姆起个名字" required autoFocus/></div></>}
       <button type="submit" className="game-button adopt-cta" disabled={adoptionStep === 'name' && !name.trim()}>{adoptionStep === 'color' ? '给它起名' : '带拉姆回家！'}</button>
       {adoptionStep === 'name' && <button type="button" className="adoption-back" onClick={() => setAdoptionStep('color')}>重新选颜色</button>}
-      {webEdition&&<WebAppHelp compact/>}<details className="adoption-save-help"><summary>以前养过拉姆？检查存档或导入备份</summary><SaveManager onImport={importSave} feedback={saveFeedback} onFeedback={setSaveFeedback}/></details>
+      {webEdition ? <WebAdoptionActions>
+        <SaveManager onImport={importSave} feedback={saveFeedback} onFeedback={setSaveFeedback}/>
+      </WebAdoptionActions> : <details className="adoption-save-help"><summary>以前养过拉姆？检查存档或导入备份</summary><SaveManager onImport={importSave} feedback={saveFeedback} onFeedback={setSaveFeedback}/></details>}
     </form></section></div>}
-    {panel && panel!=='decor' && panel!=='notes' && panel!=='bookshelf' && panel!=='music-box' && pet && <GameDialog title={titles[panel]} wide={['shop','growth','games','settings','wardrobe','status','food','memories','school'].includes(panel)} onClose={() => setPanel(null)}>
-      <nav ref={roomPanelTabs} className="paper-tabs" aria-label="小屋页面">{(['status','food','shop','wardrobe','games','growth','school','chat','memories','settings'] as const).map(p => <button key={p} onClick={() => setPanel(p)} className={panel === p ? 'active' : ''} aria-current={panel === p ? 'page' : undefined}>{({status:'状态',food:'背包',shop:'商店',games:'游戏',growth:'成长',memories:'回忆',chat:'聊天',decor:'布置',wardrobe:'衣橱',school:'学院',settings:'设置'})[p]}</button>)}</nav>
+    {panel && panel!=='decor' && panel!=='notes' && panel!=='bookshelf' && panel!=='music-box' && pet && <GameDialog title={titles[panel]} onClose={() => setPanel(null)}
+      tabs={<RoomDock panel={panel} onSelect={setPanel}/>}>
       {toast && toast !== bubble && <p className="panel-feedback" role="status">{ramuVoice(toast)}</p>}
       {panel === 'shop' && <DeferredView><ShopBook key={shopCategory} pet={current} onBuy={buy} initialCategory={shopCategory}/></DeferredView>}
       {panel === 'wardrobe' && <DeferredView><Wardrobe pet={current} onBuy={id=>changeOutfit('buy',id)} onWear={id=>changeOutfit('wear',id)}/></DeferredView>}
@@ -1472,7 +1465,12 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
         <StageSettings pet={current} onChange={chooseGrowth}/>
         <SettingsSection title="怎样慢慢长大"><p className="settings-hint">自动成长累计状态良好时的清醒时间。断网和关闭应用期间也会累计，重新打开时最多补算 24 小时。种子到初级约 1 天，初级到中级约 3 天，之后两个阶段分别约 7 天。睡眠或状态不足时暂停。</p><p className="settings-hint">可自由选择五个阶段及全部神力形态。固定形态暂停自然成长；切回自动成长会继续原有的自然进度。手动选后期外观不会提前增加自然成长时间，课程与装扮收藏仍会保留。</p></SettingsSection>
       </div>}
-      {panel === 'status' && <RoomPetPanel key={current.createdAt} pet={current} memory={currentMemory} portraitRef={roomRamSurface.portrait}
+      {panel === 'status' && <RoomPetPanel key={current.createdAt} pet={current} portraitRef={roomRamSurface.portrait}
+        onPet={()=>{
+          const before=petRef.current?.stats.happiness;
+          if(before===undefined || !doCare('pet') || !petRef.current)return;
+          return Math.max(0,Math.floor(petRef.current.stats.happiness)-Math.floor(before));
+        }}
         onRename={renamePet} onWake={()=>doCare('sleep')} onMood={respondMood} moodBusy={interactionBusy}/>}
       {panel === 'food' && pocket}
       {panel === 'chat' && chatContent}

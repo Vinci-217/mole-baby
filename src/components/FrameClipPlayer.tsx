@@ -2,13 +2,13 @@ import {useEffect,useRef,useState,type ReactNode} from 'react'
 import type {PetColor} from '../game'
 import type {RamForm} from '../original-actions'
 import {frameClipFolder,frameClipRect,type FrameClipSpec} from '../frame-clip-spec'
-import {loadFrameClip} from '../frame-clips'
+import {clipPaintBounds,loadFrameClip} from '../frame-clips'
 import {prepareFrameAtlases} from '../frame-atlases'
 import {createPetSoundClock} from '../pet-audio'
 import {itemSoundScore,socialSoundScore} from '../pet-sound-score'
 import type {ItemMotion} from '../item-motion'
 import {OFFICIAL_LOAD_TIMEOUT} from '../official-clips'
-import {useDrawingSurface} from '../original-viewport'
+import {useDrawingSurface,type PortraitFrameFit} from '../original-viewport'
 import {isPlaybackVisible,onPlaybackVisibilityChange} from '../playback-visibility'
 /** Every pose comes from the supplied SWF frame table. No live deformation,
  * prop interpolation, leaf replacement or ActionScript playback is involved. */
@@ -20,7 +20,8 @@ export default function FrameClipPlayer({spec,form,color,fromColor,itemMotion,so
  const geometry=retainPaint&&paintedGeometry?paintedGeometry:{width:spec.width,height:spec.height,layout}
  const previousPaint=useRef(false)
  const ref=useRef<HTMLCanvasElement>(null),end=useRef(onEnd),voice=useRef(sound);end.current=onEnd;voice.current=sound
- const firstPaintReady=useDrawingSurface(ref,`${frameClipFolder(spec)}:${form}`)
+ const portraitFit=useRef<PortraitFrameFit|undefined>(undefined)
+ const firstPaintReady=useDrawingSurface(ref,`${frameClipFolder(spec)}:${form}`,undefined,true,portraitFit)
  const paint=useRef(onFirstPaint);paint.current=onFirstPaint
  const playback=useRef({paused,refresh:()=>{}});playback.current.paused=paused
  useEffect(()=>playback.current.refresh(),[paused])
@@ -56,6 +57,9 @@ export default function FrameClipPlayer({spec,form,color,fromColor,itemMotion,so
    const [current,old]=await Promise.all([prepareFrameAtlases(clip.pages,color,rasterScale,loading.signal),
     fromColor&&fromColor!==color?prepareFrameAtlases(clip.pages,fromColor,rasterScale,loading.signal):null])
    if(!live||finished)return
+   // Fit the whole gesture once. Transparent atlas margins must not shrink the pet in the card.
+   const frameBounds=spec.assetRoot==='daily-frames'&&spec.id==='pet'?clipPaintBounds(clip):undefined
+   portraitFit.current=frameBounds?{frame:frameBounds,largest:frameBounds}:undefined
    clearTimeout(deadline)
    let position=0,remaining=0,hasPainted=false,lastSource=-1,lastPose=-1,lastPalette:typeof current|undefined
    const frameMs=1000/clip.fps,totalFrames=spec.frames*cycles

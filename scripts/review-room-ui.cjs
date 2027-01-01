@@ -44,9 +44,18 @@ async function pocketLayout(p,compact){
   await expect.poll(pixels,{timeout:8000}).not.toBe(firstFrame);
   await p.getByRole('button',{name:'回应心情',exact:true}).click();
   await expect(portrait).toHaveAttribute('data-action','mood-joy');
-  await expect(p.locator('.room-pet-mood-reply')).toContainText('bibo');
-  const profile=await p.locator('.room-pet-card').evaluate(e=>({right:e.getBoundingClientRect().right,save:e.querySelector('form button').getBoundingClientRect().right}));assert.ok(profile.save<=profile.right-8,'Name form fits inside the status card');await p.screenshot({path:path.join(out,`room-status-${viewport.width}.png`)});
-  await p.locator('.paper-tabs').getByRole('button',{name:'背包',exact:true}).click();await pocketLayout(p,false);const nav=await p.locator('.paper-tabs button').evaluateAll(xs=>xs.map(x=>x.getBoundingClientRect().toJSON()));assert.ok(nav.every(x=>x.height<=28&&Math.abs(x.y-nav[0].y)<2),'Room tabs remain a small single row');await p.getByRole('button',{name:'关闭面板',exact:true}).click();
+  await expect(p.locator('.room-pet-mood-reply')).toContainText(/心情亮亮|小开心|轻轻晃/);
+  const profile=p.locator('.room-pet-card'),edit=profile.locator('.room-pet-name');
+  await expect(profile.getByRole('textbox')).toHaveCount(0);
+  await edit.click();
+  const field=profile.getByRole('textbox',{name:'拉姆的新名字'});
+  await field.fill('   ');
+  await expect(profile.getByRole('button',{name:'保存',exact:true})).toBeDisabled();
+  assert.ok(await profile.evaluate(e=>e.scrollWidth<=e.clientWidth),'Name form fits inside the status card');
+  await field.press('Escape');
+  await expect(edit).toBeFocused();
+  await p.screenshot({path:path.join(out,`room-status-${viewport.width}.png`)});
+  await p.locator('.paper-tabs').getByRole('button',{name:'背包',exact:true}).click();await pocketLayout(p,false);const nav=await p.locator('.paper-tabs button').evaluateAll(xs=>xs.map(x=>x.getBoundingClientRect().toJSON()));assert.ok(nav.every(x=>x.height>=44&&x.height<=46&&Math.abs(x.y-nav[0].y)<2),'Room icons remain a single row with full-height tap targets');await p.getByRole('button',{name:'关闭面板',exact:true}).click();
   await p.getByRole('button',{name:'小屋留言板',exact:true}).click();const board=p.getByRole('dialog',{name:'小屋留言板',exact:true});await expect(board).toBeVisible();assert.equal(await board.locator('.paper-tabs').count(),0);await expect(board.locator('.message-card-content')).toHaveCount(6);const artwork=await board.locator('.message-board-original-art').evaluate(async im=>{await im.decode();return {src:im.src,width:im.naturalWidth}});assert.ok(artwork.src.includes('message-board/window.'));assert.equal(artwork.width,1540);
   await p.screenshot({path:path.join(out,`official-board-${viewport.width}.png`)});
   // The original full board scrolls horizontally on phones; controls remain

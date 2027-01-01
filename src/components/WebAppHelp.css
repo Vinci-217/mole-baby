@@ -1,1 +1,49 @@
-.web-app-help{margin:10px 0;color:#83663d;font:12px/1.8 system-ui,sans-serif;text-align:left}.web-app-help summary{cursor:pointer;font-weight:600;color:#865526}.web-app-help p{margin:8px 0}.web-app-help.is-compact{max-width:440px;margin:13px auto 0;font-size:11px}.web-cache-status{padding:7px 10px;border-radius:7px;background:#f6edda}.web-edition .classic-footer{padding-bottom:max(8px,env(safe-area-inset-bottom))}
+.web-app-help{margin:10px 0;color:#83663d;font:12px/1.8 system-ui,sans-serif;text-align:left}.web-app-help summary{cursor:pointer;font-weight:600;color:#865526}.web-app-help p{margin:8px 0}.web-cache-status{padding:7px 10px;border-radius:7px;background:#f6edda}.web-edition .classic-footer{padding-bottom:max(8px,env(safe-area-inset-bottom))}
+
+.web-adoption-actions {
+  margin: 15px auto 0;
+  padding-bottom: 6px;
+  text-align: center;
+}
+.adoption-buttons {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.adoption-buttons .game-button.blue {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  width: 142px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 0 1px;
+  font-size: 13px;
+  letter-spacing: .5px;
+  white-space: nowrap;
+}
+.adoption-buttons img {width: 19px; height: 19px; object-fit: contain}
+.adoption-buttons .game-button.blue:is(:active,[aria-expanded=true]) {
+  background-image: url('/assets/original/ui/button-blue-pressed.png');
+  padding: 3px 0 0;
+}
+#adoption-install, #adoption-restore {margin-top: 10px; font-size: 13px; line-height: 1.7; color: #865526}
+#adoption-install p {margin: 2px 0}
+#adoption-install p:last-child {font-size: 12px}
+#adoption-restore .save-manager {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 142px));
+  justify-content: center;
+  gap: 8px;
+}
+#adoption-restore :is(.settings-actions,.local-save-inspector) {display: contents}
+#adoption-restore .game-button.small {width: min(112px, 100%); padding-inline: 5px; justify-self: center}
+#adoption-restore .local-save-inspector button {grid-area: 1 / 2}
+#adoption-restore :is(p,.save-operation-feedback) {grid-column: 1 / -1; margin: 0}
+#adoption-restore .settings-hint {color: inherit}
+@media (max-width: 410px) {
+  .adoption-buttons {gap: 2px}
+  .adoption-buttons .game-button.blue {gap: 3px; letter-spacing: 0; font-size: 12px}
+  .adoption-buttons img {width: 16px; height: 16px}
+}

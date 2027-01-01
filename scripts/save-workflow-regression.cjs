@@ -57,7 +57,7 @@ async function browserChecks(browser){
  const context=await browser.newContext({viewport:safari?{width:390,height:844}:{width:1000,height:850},acceptDownloads:true}),page=await context.newPage(),errors=[];
  page.on('pageerror',error=>errors.push(error.message));
  try{
-  await page.goto(base);await page.locator('.adoption-save-help summary').click();
+  await page.goto(base);await page.locator('.adoption-save-help summary, .adoption-buttons [aria-controls=adoption-restore]').click();
   await page.getByRole('button',{name:'检查本地存档',exact:true}).click();
   await expect(page.locator('.local-save-inspector [role=status]')).toContainText('未找到');
   for(const text of ['{broken','','null','{}','x'.repeat(1_000_001)]){

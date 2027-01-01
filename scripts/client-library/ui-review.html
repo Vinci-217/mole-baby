@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>拉姆 · 控件参考册</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#faf7ee;color:#553922;font:14px/1.55 system-ui,sans-serif}
+main{max-width:1080px;margin:auto;padding:28px 18px}h1{font-size:26px;margin:0}p{margin:6px 0;color:#775e43}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:#faf7ee;padding:14px 0;position:sticky;top:0;z-index:1}
+input,select,button{font:inherit;color:inherit;border:1px solid #ead9ba;border-radius:10px;background:white;padding:9px}
+input{flex:1 1 220px;min-width:100px}button,select{cursor:pointer}button:hover,button:focus-visible{border-color:#b56621;background:#ffefcc}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:10px}
+#list button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;overflow-wrap:anywhere}
+small{font-size:12px;color:#836240}#list img{height:72px;object-fit:contain;width:100%}#list b{max-width:100%;font-size:13px}
+dialog{border:1px solid #e4cba2;border-radius:18px;padding:20px;max-width:min(740px,94vw);color:inherit;overflow-wrap:anywhere}
+dialog::backdrop{background:#3b27175c}dialog button{float:right;padding:4px 12px}h2{font-size:18px;margin:4px 0 16px}
+#examples{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:6px}
+figure{margin:0;padding:9px;text-align:center;background:#fcf7ee;border-radius:10px}figure img{width:100%;height:114px;object-fit:contain}
+#details{white-space:pre-line;font-size:13px;line-height:1.9;margin-top:15px}
+</style>
+<main>
+<h1>拉姆 · 控件参考册</h1>
+<p>点开卡片查看出处和各状态。按钮名称沿用原悬停提示，命中区只说明可点击范围。</p>
+<header>
+<input type="search" placeholder="搜索联谊、教学档案、编号或文件名" aria-label="查找">
+<select id="category" aria-label="类别"><option value="">全部</option><option>按钮</option><option>面板</option><option>小屋</option><option>道具</option></select>
+<select id="state" aria-label="按钮状态"><option>常态</option><option>悬停</option><option>按下</option><option>命中区</option></select>
+<small id="total" role="status"></small></header>
+<div id="list"></div>
+<dialog aria-labelledby="title"><button autofocus>关闭</button><h2 id="title"></h2><div id="examples"></div><div id="details"></div></dialog>
+</main>
+<script>
+const data=/*ROWS*/;
+const $=s=>document.querySelector(s);
+function node(tag,text){const el=document.createElement(tag);el.textContent=text;return el}
+function photo(src){const el=new Image();el.alt='';el.src=src;return el}
+function detail(item){
+  $('#title').textContent=(item.label||item.name)+' · '+item.id;
+  $('#examples').replaceChildren();
+  item.pictures.forEach((src,i)=>{
+    const fig=node('figure','');
+    fig.append(photo(src),node('figcaption',item.pictures.length===1?'项目文件':$('#state').options[i].text));
+    $('#examples').append(fig)
+  });
+  $('#details').textContent=[
+    '项目路径　'+item.path,'来源记录　'+(item.receipt||'尚未匹配导出回执'),
+    '来源　'+(item.origin||'待核实'),
+    item.category==='按钮'?'JPEXS 26.4.0 · 2× · DefineButton2 #'+item.id:(item.method||'项目 PNG'),
+    ...(item.archiveMatches?['社区存档同内容路径　'+(item.archiveMatches.join('、')||'未匹配')]:[]),
+    'SHA-256　'+item.sha256
+  ].join('\n');
+  $('dialog').showModal();
+}
+function draw(){
+  const term=$('input').value.trim().toLowerCase(),type=$('#category').value;
+  const items=data.filter(x=>(!type||x.category===type)&&[x.id,x.name,x.label,x.origin,x.path].join(' ').toLowerCase().includes(term));
+  $('#total').textContent=items.length+' 项';
+  $('#list').replaceChildren(...items.map(x=>{
+    const b=node('button',''),i=$('#state').selectedIndex;
+    b.append(photo(x.pictures[i]||x.pictures[0]),node('b',x.label||x.name),
+      node('small',x.category+' · '+x.id+(x.verified===false?' · 待核':x.empty?' · 常态透明':'')));
+    b.onclick=()=>detail(x);return b
+  }));
+}
+$('dialog button').onclick=()=>$('dialog').close();
+for(const el of document.querySelectorAll('input,select'))el.oninput=draw;
+draw();
+</script></html>

@@ -3,7 +3,7 @@ import {describe, expect, it} from 'vitest';
 import {findSharedFrameAtlases, shareFrameAtlasUrls} from '../scripts/frame-atlas-assets';
 import {dailyFrameSpec} from './daily-frames';
 import {frameClipFolder} from './frame-clip-spec';
-import {loadFrameClip, type FrameClip} from './frame-clips';
+import {clipPaintBounds, loadFrameClip, type FrameClip} from './frame-clips';
 import {frameAtTime} from './frame-timing';
 import {roomFurnitureAction} from './room-furniture-actions';
 import {uploadedSpec} from './uploaded-actions';
@@ -47,4 +47,18 @@ describe('frame clip library', () => {
     expect(frameAtTime(1000, 48, 24)).toBe(24);
     expect(frameAtTime(2000, 48, 24)).toBe(47);
   });
+});
+
+it('fits the petting hand and the pot without counting the empty canvas margins',async()=>{
+  const clip=await loadFrameClip(dailyFrameSpec('seed','pet')!);
+  const bounds=clipPaintBounds(clip)!;
+  expect(bounds.width).toBeLessThan(.6);
+  expect(bounds.height).toBeLessThan(.55);
+  for(const pose of clip.poses)for(const [tile,x,y] of pose){
+    const [,,,width,height]=clip.rectangles[tile];
+    expect(x/clip.width).toBeGreaterThanOrEqual(bounds.x);
+    expect(y/clip.height).toBeGreaterThanOrEqual(bounds.y);
+    expect((x+width)/clip.width).toBeLessThanOrEqual(bounds.x+bounds.width+1e-6);
+    expect((y+height)/clip.height).toBeLessThanOrEqual(bounds.y+bounds.height+1e-6);
+  }
 });

@@ -1,0 +1,92 @@
+.classic-app.ramu-v6 .game-panel.room-pages {
+  width:min(816px,100%);
+  height:min(576px,100%);
+  --room-inset:24px;
+  background:#fff;
+}
+.classic-app.ramu-v6 .game-panel.room-pages>.panel-paper {
+  flex:1;
+  padding:12px var(--room-inset) 20px;
+  scrollbar-gutter:stable both-edges;
+}
+.room-pages .ram-chat {display:flex;flex-direction:column;height:100%}
+.room-pages .ram-chat>* {flex:none}
+.room-pages .ram-chat .ram-chat-log {flex:1;min-height:96px;height:auto}
+
+.classic-app.ramu-v6 .game-panel.room-pages>.paper-tabs.room-nav,
+.classic-app.ramu-v6 .room-dock.room-nav {
+  display:flex; flex:none; flex-wrap:nowrap; align-items:center; overflow:visible;
+  gap:6px; margin:0 var(--room-inset); padding:9px 0;
+  --nav-size:35px; --nav-button:46px;
+}
+.classic-app.ramu-v6 .room-dock.room-nav {
+  --nav-size:40px; --nav-button:54px;
+  bottom:max(5.5%,env(safe-area-inset-bottom)); left:50%; right:auto; transform:translateX(-50%);
+  margin:0; min-width:0; max-width:none; width:min(924px,calc(100% - 34px)); height:auto;
+  padding:9px 11px; border-radius:20px; border:1px solid #d29d61; background:#fffdf8;
+  box-shadow:0 3px 0 #97612532,0 5px 14px #7041101a;
+}
+.classic-app.ramu-v6 .room-nav.room-dock>button,
+.classic-app.ramu-v6 .game-panel .paper-tabs.room-nav>button {
+  display:grid; place-items:center; position:relative; flex:1 1 0; min-width:0; width:auto;
+  min-height:0; height:var(--nav-button); padding:0; margin:0; overflow:visible;
+  background:#faf5ec; border-radius:12px; border:0; box-shadow:none; cursor:pointer;
+  transform:none; touch-action:manipulation;
+}
+.classic-app.ramu-v6 .room-nav.room-dock>button:hover,
+.classic-app.ramu-v6 .room-pages .paper-tabs.room-nav>button:hover {background:#f9e7c7}
+.classic-app.ramu-v6 .room-pages .paper-tabs.room-nav>button.active {
+  background:#ffdf9e;
+  box-shadow:inset 0 0 0 1px #f3be65,inset 0 -3px #f9c465;
+}
+.room-nav-icon {
+  display:flex; justify-content:center; align-items:center;
+  width:var(--nav-size); height:var(--nav-size); overflow:hidden;
+  pointer-events:none; filter:drop-shadow(0 1px .5px #93501529);
+}
+.room-nav button:active .room-nav-icon {transform:translateY(1px)}
+.classic-app .room-nav button .room-nav-icon img {
+  flex:none; display:block; max-width:none; width:var(--icon-scale,99%); height:var(--icon-scale,99%); object-fit:contain;
+}
+.nav-status,.nav-games {--icon-scale:84%}
+.nav-wardrobe {--icon-scale:95%}
+.nav-settings {--icon-scale:104%}
+.classic-app .room-nav button .nav-memories img {width:153%;height:auto;transform:translate(-17.683%,-4.167%)}
+/* Original sheet is 1254px square. Viewports are centered on the ink, not on grid cells. */
+.nav-food,.nav-shop,.nav-chat,.nav-school {
+  background-image:url('../assets/room-nav/navigation.png');
+  background-repeat:no-repeat;
+  background-size:calc(1254 / var(--view) * 100%);
+  background-position:calc((var(--cx) - var(--view) / 2) / (1254 - var(--view)) * 100%) calc((var(--cy) - var(--view) / 2) / (1254 - var(--view)) * 100%);
+}
+.nav-food {--cx:312;--cy:288;--view:359}
+.nav-shop {--cx:914;--cy:283;--view:360}
+.nav-chat {--cx:914;--cy:938;--view:380}
+.nav-school {--cx:308;--cy:944;--view:461}
+.room-nav button:focus-visible,.room-icon-action:focus-visible {outline:2px solid #377ba7;outline-offset:1px}
+.room-nav button::after,.room-icon-action::after {
+  content:attr(data-label); display:none; position:absolute; left:50%; bottom:calc(100% + 4px);
+  transform:translateX(-50%); z-index:5; pointer-events:none; white-space:nowrap;
+  font:12px/1.5 sans-serif; color:white; padding:4px 8px; border-radius:7px; background:#69472b; text-shadow:none;
+}
+@media(hover:hover){
+ .room-nav button:hover::after,.room-icon-action:not([aria-expanded=true]):hover::after {display:block}
+}
+.room-nav button:focus-visible::after,.room-icon-action:not([aria-expanded=true]):focus-visible::after {display:block}
+@media(max-width:700px),(max-height:600px) {
+ .classic-app.ramu-v6 .game-panel.room-pages {height:min(602px,100%);--room-inset:10px}
+ .classic-app.ramu-v6 .game-panel.room-pages>.panel-paper {padding-block:10px}
+}
+@media(max-width:700px){
+ .classic-app.ramu-v6 .game-panel.room-pages>.paper-tabs.room-nav {
+   --nav-size:clamp(20px,7.4vw,33px); --nav-button:44px; gap:2px; margin-inline:6px; padding:8px 0;
+ }
+ .classic-app.ramu-v6 .room-dock.room-nav {
+   --nav-size:clamp(19px,6.8vw,36px);--nav-button:44px;
+   width:calc(100% - 12px);padding:6px 5px;gap:2px;border-radius:15px;
+ }
+ .classic-app.ramu-v6 .room-nav.room-dock>button,
+ .classic-app.ramu-v6 .game-panel .paper-tabs.room-nav>button {border-radius:8px}
+ .room-nav button:first-child::after{left:0;transform:none}
+ .room-nav button:last-child::after{left:auto;right:0;transform:none}
+}
