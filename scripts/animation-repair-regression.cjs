@@ -47,7 +47,7 @@ async function exercise(page){
  expected=imported;
  await worn(page);
  console.log('Loaded QA record',native?'Electron':'Chromium',await page.evaluate(()=>{const p=JSON.parse(localStorage.getItem('ramu-house-save-v1'));return {growth:p.growth,evolution:p.evolution,education:p.education}}));
- await playMenu(page,'活动');await page.getByRole('button',{name:'摸摸拉姆',exact:true}).click();
+ await playMenu(page,'活动');await page.getByRole('button',{name:'回应心情',exact:true}).click();
  await expect(page.locator('[data-petting-adaptation=project]')).toBeVisible();
  await expect(page.locator('.desktop-character>.ram-sprite')).toHaveAttribute('data-action','idle',{timeout:8000});
  checks.push('clothed petting completes and unlocks interaction');

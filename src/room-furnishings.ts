@@ -1,3 +1,4 @@
+import {DIARY_ID} from './ram-diary'
 import type {GameState} from './game'
 import {COURSES,learned,type CourseId} from './pet-school'
 import originalFurniture from '../public/assets/original/furniture/catalog.json'
@@ -49,7 +50,7 @@ const exists=(id:string)=>archivedFurniture.has(id)||Boolean(standardFurnitureBy
 // The official message board is a free wall furnishing. It stays in the
 // warehouse for every existing save, so adding this feature never rewrites an
 // old room inventory or forces the board onto a wall.
-const isFreeRoomFurniture=(id:string)=>id==='message-board'||id===READING_SHELF_ID;
+const isFreeRoomFurniture=(id:string)=>id===DIARY_ID||id==='message-board'||id===READING_SHELF_ID;
 export const isRoomInteractiveFurniture=(id:string)=>id===MUSIC_BOX_ID||isFreeRoomFurniture(id)||
  Boolean(roomFurnitureAction(id)||roomFurnitureRemark(id));
 export const canOwn=(pet:Pick<GameState,'room'|'education'>,id:string)=>isFreeRoomFurniture(id)?true:id.startsWith('certificate-')?learned(pet,id.slice(12) as CourseId):Boolean(pet.room?.owned.includes(id))

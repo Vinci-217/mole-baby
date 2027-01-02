@@ -1,5 +1,3 @@
-import {relatedChatItems} from './ram-chat-memory';
-
 const sources={
   scenes:'本项目原页游场景与音乐核对记录（research/v6-scenes-music.md）',
   books:'本项目原页游书架索引（reading-books/catalog.json）',
@@ -65,8 +63,6 @@ const facts:readonly ManorFact[]=[
   ['摩尔庄园3魔幻列车大冒险','电影','淘米作品目录收录的第三部庄园电影，故事主题围绕一趟奇妙的列车冒险。','taomee','魔幻列车 大电影 电影第三部'],
 ];
 
-export function manorKnowledge(query:string){
-  const found=relatedChatItems([...facts],query,([name,world,detail,,aliases])=>[name,world,aliases,detail].join(' '),7);
-  const selection=[...new Set([...found,facts[0],facts[1]])];
-  return selection.map(([name,world,detail,source])=>({name,world,detail,source:sources[source]}));
-}
+// Stable reference data, independent of what the player typed.
+export const manorKnowledge=facts.map(([name,world,detail,source])=>({name,world,detail,source}));
+export const manorSources=sources;

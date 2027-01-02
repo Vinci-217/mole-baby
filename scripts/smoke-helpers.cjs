@@ -49,8 +49,8 @@ async function enterBackpack(page){
 async function applyGrowthSettings(page,{mode}={}){
  const settings=page.getByRole('region',{name:'当前成长阶段',exact:true});
  if(mode)await settings.getByRole('button',{name:mode==='fixed'?'固定形态':'自动成长',exact:true}).click();
- const apply=settings.getByRole('button',{name:'应用成长设置',exact:true});if(!await apply.isEnabled())return;
- await apply.click();const confirmation=page.getByRole('alertdialog',{name:'确认切换成长设置？',exact:true});
+ const confirmation=settings.getByRole('group',{name:'确认切换成长设置',exact:true});
+ if(!await confirmation.isVisible())return;
  await confirmation.getByRole('button',{name:'确认切换',exact:true}).click();await expect(confirmation).toHaveCount(0);
 }
 async function enterHome(page) {
@@ -454,10 +454,11 @@ async function verifyComfortMotion(page) {
       if(growth===0)expect(['none','matrix(1, 0, 0, 1, 0, 0)'].includes(await ram.locator('.seed-body-original').evaluate(n=>getComputedStyle(n).transform))).toBe(true);
       await page.getByRole('button',{name:'叫醒拉姆',exact:true}).click();await expect(ram).toHaveAttribute('data-action','wake');await expect(ram).not.toHaveAttribute('data-action','wake',{timeout:4000});
       await openActions(page);await page.getByTestId('pet-actions').getByRole('button',{name:'玩耍',exact:true}).click();const panel=page.getByTestId('companion-panel');
-      await panel.getByRole('button',{name:'摸摸拉姆',exact:true}).click();await expect(canvas).toHaveAttribute('data-sheet',growth===0?'seed':'affection');
+      await panel.getByRole('button',{name:'回应心情',exact:true}).click();await expect(canvas).toHaveAttribute('data-sheet',growth===0?'seed':'affection');
       await expect.poll(()=>ram.evaluate(n=>parseFloat(n.style.getPropertyValue('--social-angle'))),{intervals:[30],timeout:2500}).toBeGreaterThan(growth>=840?.2:1.5);
       const opaque=await canvas.evaluate(c=>{const a=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let count=0;for(let i=3;i<a.length;i+=4)if(a[i]>200)count++;return count;});expect(opaque).toBeGreaterThan(100);
       await expect(ram).not.toHaveAttribute('data-action','pet',{timeout:4000});
+      await openActions(page);await page.getByTestId('pet-actions').getByRole('button',{name:'玩耍',exact:true}).click();
       await panel.getByRole('button',{name:'一起玩球',exact:true}).click();
       let duration=4200;
       if(growth===0){await expect.poll(()=>ram.locator('.social-ball-contact').evaluate(n=>Number(getComputedStyle(n).opacity)),{intervals:[25],timeout:4000}).toBeGreaterThan(.7)}

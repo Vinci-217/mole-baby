@@ -65,7 +65,7 @@ function createRamChatConnection({directory,safeStorage,platform=process.platfor
  }
  const complete=async (id,messages,searchText)=>{
   const reply=await run(id,messages,true,searchText);
-  return reply.sources||reply.searchUnavailable?reply:reply.content;
+  return reply.sources?reply:reply.content;
  };
  async function test(){const api=await loadTransport();await run(randomUUID(),api.CHAT_TEST_MESSAGES,false);return true;}
  return {info,save,clear,complete,cancel,test,cancelAll};

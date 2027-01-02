@@ -18,7 +18,8 @@ export default function Ram(props:RamProps){
  const requested=effectiveRamAction(props);
  const look=costumePlayback(props.stage,props.evolution,props.costume);
  const original=isOfficialAction(requested)?originalActionClip(requested):undefined;
- const study=requested==='read-alone'||requested==='focus'?'read':originalStudyActivity(original);
+ const course=requested==='school-language'||requested==='school-english'||requested==='school-magic';
+ const study=course||requested==='read-alone'||requested==='focus'?'read':originalStudyActivity(original);
  const source=study?originalStudyClip(look.actualForm,study):original&&originalActionVariant(original,look.actualForm);
  const action=source?`${study==='read'||!requested.startsWith('official-')?'ambient':'official'}-${source.id}`:study?'still':requested;
  const eventKey=JSON.stringify([props.companionId,props.stage,props.evolution,props.costume,props.color,action,props.actionId,props.itemId]);
@@ -41,7 +42,7 @@ export default function Ram(props:RamProps){
  // Keep artwork, CSS and clocks on the same priority decision. A pointer
  // can remain held through sleep or dizziness without applying a second pose.
  const interrupted=action==='sleep'||action==='dizzy'||action==='drag';
- const resolved={...props,action,onActionEnd,
+ const resolved={...props,action,onActionEnd,loopStudy:course,
   sleeping:action==='sleep',dragging:action==='drag',shaking:action==='dizzy'&&props.shaking,
   dragTilt:action==='drag'&&Number.isFinite(props.dragTilt)?props.dragTilt:0,
   peeking:!interrupted&&props.peeking,edgeEntry:interrupted?undefined:props.edgeEntry,

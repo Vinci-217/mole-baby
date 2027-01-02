@@ -29,3 +29,10 @@ test('shutdown ignores pending answers and prevents new native dialogs',async()=
  const pending=prompts.offerDownload();await new Promise(resolve=>setImmediate(resolve));prompts.dispose();answer({response:0});
  assert.equal(await pending,false);assert.equal(await prompts.download(),false);assert.equal(downloads,0);assert.equal(shown,1);
 });
+
+test('startup dialog shows the detected changes before asking for consent',async()=>{
+ const f=fixture();f.setState({releaseNotes:'新增看书\n调整小屋'});
+ await f.prompts.offerDownload();
+ assert.match(f.dialogs[0].detail,/新增看书\n调整小屋\n\n是否下载更新/);
+ assert.equal(f.downloads,0);
+});

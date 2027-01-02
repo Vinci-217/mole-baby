@@ -41,6 +41,7 @@ export default function RoomPetPanel({pet,onPet,portraitRef,onRename,onWake,onMo
     if(open)details.current?.showModal();
   },[open]);
   const [reply,setReply] = useState('');
+  const replyId = useId();
   const [gain,setGain] = useState<number|null>(null);
   useEffect(()=>{
     if(!reply && gain===null)return;
@@ -67,6 +68,7 @@ export default function RoomPetPanel({pet,onPet,portraitRef,onRename,onWake,onMo
 
   return <section className="room-pet-profile">
     <div className="room-pet-card">
+      <div id={replyId} role="status" className="room-pet-mood-reply">{reply}</div>
       <div className="room-pet-portrait" ref={portraitRef}>
         <button type="button" className="room-touch" aria-label="摸摸拉姆" disabled={moodBusy||draft!==null} onClick={touch}/>
         <span className="room-pet-gain" role="status">{gain===null?'':gain?'+'+gain:'已满'}</span>
@@ -86,7 +88,7 @@ export default function RoomPetPanel({pet,onPet,portraitRef,onRename,onWake,onMo
           {pet.sleeping
             ? <button type="button" className="game-button small" onClick={onWake}>叫醒拉姆</button>
             : <button type="button" className="room-icon-action" disabled={moodBusy&&!reply}
-                aria-label="回应心情" data-label="回应心情" aria-expanded={Boolean(reply)} onClick={respond}>
+                aria-label="回应心情" data-label="回应心情" aria-controls={replyId} aria-expanded={Boolean(reply)} onClick={respond}>
                 <img src={statusIcons.happiness} alt=""/>
               </button>}
         </div>
@@ -109,7 +111,6 @@ export default function RoomPetPanel({pet,onPet,portraitRef,onRename,onWake,onMo
         </div>
       </form>}
     </div>
-    <div role="status" className="room-pet-mood-reply">{reply}</div>
     <div className="room-pet-stats">
       {STATUS_FIELDS.map(([key,label])=>{
         const points=statusPoints(pet.stats[key]);
@@ -139,7 +140,7 @@ export default function RoomPetPanel({pet,onPet,portraitRef,onRename,onWake,onMo
         <button type="button" className="room-help-close" aria-label="关闭详情" onClick={()=>details.current?.close()}>×</button>
         <h3 id={titleId}>{open==='rules'?'状态规则':'变化记录'}</h3>
         {open==='rules'&&<StatusRules compact/>}
-        {open==='history'&&<div className="status-history"><StatusEntries pet={pet}/></div>}
+        {open==='history'&&<div className="status-history" tabIndex={0} aria-label="最近三天的变化"><StatusEntries pet={pet} empty="最近三天暂无变化"/></div>}
       </div>
     </dialog>}
   </section>;

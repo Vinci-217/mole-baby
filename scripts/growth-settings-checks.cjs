@@ -30,7 +30,7 @@ async function verifyGrowthSettings(page,desktop){
   const tabs=backpack.getByRole('tablist',{name:'物品分类',exact:true}).getByRole('tab');
   const categories=['food','drink','clean','medicine','toy'];
   assert.deepEqual(await tabs.evaluateAll(items=>items.map(i=>i.dataset.category)),categories);
-  for(const category of categories){await backpack.locator('[role=tab][data-category='+category+']').click();await expect(backpack.locator('.pocket-slot')).toHaveCount(16)}
+  for(const category of categories){await backpack.locator('[role=tab][data-category='+category+']').click();await expect(backpack.locator('.pocket-slot')).toHaveCount(12)}
   await page.getByTestId('companion-panel').getByRole('button',{name:'关闭小窗',exact:true}).click();
   await enterHome(page);let normal;
   if(desktop)normal=await desktop.evaluate(({BrowserWindow})=>{const b=BrowserWindow.getAllWindows()[0].getBounds();return[b.width,b.height]});
@@ -52,28 +52,28 @@ async function verifyGrowthSettings(page,desktop){
   else assert.equal(await page.evaluate(()=>Boolean(document.fullscreenElement)),false);
   if(desktop&&await desktop.evaluate(()=>process.platform==='win32'))await require('./windows-window-chrome.cjs').verifyWindowsChrome(page,desktop);
   await enterHome(page);await roomTab(page,'设置');
-  const titles=await page.locator('.settings-panel>section').evaluateAll(items=>items.map(s=>s.querySelector('h3')?.textContent));
+  const titles=await page.locator('.settings-panel>.preference-group>section').evaluateAll(items=>items.map(s=>s.querySelector('h3')?.textContent));
   const bookDownloads=await page.evaluate(()=>Boolean(window.desktop?.bookDownloads));
-  assert.deepEqual(titles,['拉姆信息','聊天 API','陪伴与桌面','音效','专注计时','动画与素材',...(bookDownloads?['图书素材']:[]),'存档与送别',...(desktop?['软件与帮助']:[])]);
+  assert.deepEqual(titles,['拉姆信息','陪伴与桌面','音效','专注计时','聊天 API','拉姆的日记','动画与素材',...(bookDownloads?['图书素材']:[]),...(desktop?['软件与帮助']:[]),'存档与备份','送别']);
+  await page.getByRole('button',{name:'资源与帮助',exact:true}).click();
   await expect(page.getByRole('region',{name:'动画与素材',exact:true}).getByRole('button',{name:'导出动画日志',exact:true})).toBeEnabled();
   await expect(stagePanel()).toHaveCount(0);await roomTab(page,'成长');
   await expect(stagePanel().getByRole('region',{name:'成长进度',exact:true})).toContainText('5天 13小时');
   const baseline=(await save()).growth;
   await stagePanel().getByRole('button',{name:'固定形态',exact:true}).click();assert.equal((await save()).growthLocked,false);
-  await stagePanel().getByRole('button',{name:'应用成长设置',exact:true}).click();const confirm=page.getByRole('alertdialog',{name:'确认切换成长设置？',exact:true});
-  await expect(confirm).toContainText('已有成长进度、颜色、物品和回忆都会保留');assert.equal((await save()).growthLocked,false);
-  await page.keyboard.press('Escape');await expect(confirm).toHaveCount(0);await expect(stagePanel()).toBeVisible();assert.equal((await save()).growthLocked,false);
-  await stagePanel().getByRole('button',{name:'应用成长设置',exact:true}).click();await confirm.getByRole('button',{name:'取消',exact:true}).click();assert.equal((await save()).growthLocked,false);
-  await applyGrowthSettings(page);assert.equal((await save()).growthLocked,true);assert.equal((await save()).growth,baseline);
+  const confirm=stagePanel().getByRole('group',{name:'确认切换成长设置',exact:true});
+  await expect(confirm).toContainText('设为固定形态');assert.equal((await save()).growthLocked,false);
+  await confirm.getByRole('button',{name:'取消',exact:true}).click();await expect(confirm).toHaveCount(0);await expect(stagePanel()).toBeVisible();assert.equal((await save()).growthLocked,false);
+  await applyGrowthSettings(page,{mode:'fixed'});assert.equal((await save()).growthLocked,true);assert.equal((await save()).growth,baseline);
   await page.clock.fastForward(3600000);assert.equal((await save()).growth,baseline);
   await page.reload();await enterHome(page);await roomTab(page,'成长');assert.equal((await save()).growthLocked,true);
   await applyGrowthSettings(page,{mode:'auto'});assert.equal((await save()).growth,baseline);assert.equal((await save()).growthLocked,false);
   await page.clock.fastForward(3600000);const grown=(await save()).growth;assert.ok(grown>baseline);
   for(let n=0;n<2;n++){await page.reload();await enterHome(page);await roomTab(page,'成长');assert.equal((await save()).growthLocked,false);assert.ok((await save()).growth>=grown)}
 
-  const identity=await save();await stagePanel().getByRole('button',{name:'切换到初级拉姆',exact:true}).click();await stagePanel().getByRole('button',{name:'应用成长设置',exact:true}).click();
-  await expect(confirm).toContainText('已有成长进度、颜色、物品和回忆都会保留');await confirm.getByRole('button',{name:'取消',exact:true}).click();assert.equal((await save()).growth,grown);
-  await applyGrowthSettings(page,{mode:'fixed'});assert.equal((await save()).growth,60);assert.equal((await save()).growthLocked,true);assert.ok((await save()).highestGrowth>=grown);
+  const identity=await save();await stagePanel().getByRole('button',{name:'切换到初级拉姆',exact:true}).click();
+  await expect(confirm).toContainText('设为固定形态');await confirm.getByRole('button',{name:'取消',exact:true}).click();assert.equal((await save()).growth,grown);
+  await stagePanel().getByRole('button',{name:'切换到初级拉姆',exact:true}).click();await applyGrowthSettings(page);assert.equal((await save()).growth,60);assert.equal((await save()).growthLocked,true);assert.ok((await save()).highestGrowth>=grown);
   for(const key of ['createdAt','name','color','inventory','coins'])assert.deepEqual((await save())[key],identity[key]);
   await page.clock.fastForward(3600000);assert.equal((await save()).growth,60);await applyGrowthSettings(page,{mode:'auto'});assert.ok(Math.abs((await save()).growth-grown)<.001);await page.clock.fastForward(3600000);assert.ok(Math.abs((await save()).growth-(grown+240/168))<.001);
   await roomTab(page,'学院');const language=page.locator('.school-course-grid article').filter({has:page.getByRole('heading',{name:'语言课',exact:true})});
@@ -100,8 +100,9 @@ async function verifyGrowthSettings(page,desktop){
   await page.getByTestId('companion-panel').getByRole('button',{name:'关闭小窗',exact:true}).click();await enterHome(page);
   await painted('.scene-character canvas.ram-classic-frame');await page.getByRole('button',{name:'全屏查看小屋',exact:true}).click();await expect(page.getByRole('button',{name:'退出小屋全屏',exact:true})).toBeVisible();await screenshot('fullscreen');await page.keyboard.press('Escape');
   await roomTab(page,'成长');await stagePanel().scrollIntoViewIfNeeded();await painted('.stage-settings canvas.ram-classic-frame');await screenshot('growth');
-  await stagePanel().getByRole('button',{name:'固定形态',exact:true}).click();await stagePanel().getByRole('button',{name:'应用成长设置',exact:true}).click();await screenshot('confirmation');await page.keyboard.press('Escape');
+  await stagePanel().getByRole('button',{name:'固定形态',exact:true}).click();await screenshot('confirmation');await confirm.getByRole('button',{name:'取消',exact:true}).click();
   await roomTab(page,'设置');
+  await page.getByRole('button',{name:'音效与计时',exact:true}).click();
   for(const name of ['音效','专注计时']){await page.getByRole('region',{name,exact:true}).scrollIntoViewIfNeeded();await screenshot(name==='音效'?'sound':'timer')}
   assert.equal(await page.locator('.settings-panel').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
   if(!desktop){

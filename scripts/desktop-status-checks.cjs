@@ -29,7 +29,7 @@ async function verifyDesktopStatus(page,desktop,{label='browser',out=path.resolv
   await panel.screenshot({path:path.join(out,label+'-panel.png'),omitBackground:true});
   await panel.getByRole('button',{name:'状态值变化规则',exact:true}).click();await expect(panel.getByRole('heading',{name:'状态值怎样变化？',exact:true})).toBeVisible();
   const f=await panel.locator('footer').boundingBox(),p=await panel.boundingBox();assert.ok(f.y+f.height<=p.y+p.height-2,'help must not displace the footer');
-  await panel.getByRole('button',{name:'返回状态',exact:true}).click();await expect(panel.getByRole('progressbar')).toHaveCount(6);await enterBackpack(page);await expect(panel.locator('.pocket-slot')).toHaveCount(16);await panel.getByRole('button',{name:'关闭小窗',exact:true}).click();
+  await panel.getByRole('button',{name:'返回状态',exact:true}).click();await expect(panel.getByRole('progressbar')).toHaveCount(6);await enterBackpack(page);await expect(panel.locator('.pocket-slot')).toHaveCount(12);await panel.getByRole('button',{name:'关闭小窗',exact:true}).click();
   const healthy={hunger:95,thirst:95,cleanliness:95,happiness:95,health:100,energy:95};
   for(const[patch,text]of [[{hunger:20},'肚子饿了'],[{thirst:20},'口渴了'],[{cleanliness:20},'需要清洁'],[{health:30},'生病了']]){await setup({...healthy,...patch});await expect(caption).toHaveText(text)}
   await setup({...healthy,energy:55},true);await expect(name).toHaveText('小红');await expect(caption).toHaveText('睡梦中 · 叫醒');await page.locator('.compact-pet').screenshot({path:path.join(out,label+'-sleep.png'),omitBackground:true});await caption.click();await expect.poll(async()=>(await save()).sleeping).toBe(false);

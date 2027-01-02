@@ -1,39 +1,39 @@
 import {useEffect,useState} from 'react';
 import {EVOLUTIONS,SELECTABLE_EVOLUTIONS,getStage,STAGES,type GrowthSelection,type GameState,type Stage} from '../game';
+import {LockKeyhole,Sprout} from 'lucide-react';
 import Ram from './Ram';
 import GrowthProgress from './GrowthProgress';
-import ConfirmDialog from './ConfirmDialog';
 import './SettingsPanel.css';
 
 const selectionOf=(pet:GameState):GrowthSelection=>({mode:pet.growthLocked?'fixed':'auto',stage:getStage(pet.growth,pet.evolution),evolution:pet.evolution});
 export default function StageSettings({pet,onChange}:{pet:GameState;onChange:(selection:GrowthSelection)=>void}){
- const current=selectionOf(pet),[draft,setDraft]=useState<GrowthSelection>(()=>selectionOf(pet)),[confirm,setConfirm]=useState(false);
+ const current=selectionOf(pet),[draft,setDraft]=useState<GrowthSelection>(()=>selectionOf(pet));
  const changed=draft.mode!==current.mode||draft.stage!==current.stage||(draft.stage===4&&draft.evolution!==current.evolution);
- useEffect(()=>{setDraft(selectionOf(pet));setConfirm(false)},[pet.createdAt,pet.growthLocked,current.stage,pet.evolution]);
+ useEffect(()=>{setDraft(selectionOf(pet))},[pet.createdAt,pet.growthLocked,current.stage,pet.evolution]);
  const stageName=draft.stage===4?EVOLUTIONS.find(f=>f.id===draft.evolution)?.name:STAGES[draft.stage].name;
  return <section className="stage-settings settings-section" aria-label="当前成长阶段">
-  <header className="settings-section-heading"><h3>当前成长阶段</h3><span className="growth-mode-badge">{pet.growthLocked?'固定形态':'自动成长'}</span></header>
-  <GrowthProgress pet={pet}/>
-  <div className="growth-mode-choices" role="group" aria-label="选择成长模式">
-   <button type="button" aria-label="自动成长" aria-pressed={draft.mode==='auto'} onClick={()=>setDraft({...selectionOf(pet),mode:'auto'})}><b>自动成长</b><small>继续积累健康清醒时间</small></button>
-   <button type="button" aria-label="固定形态" aria-pressed={draft.mode==='fixed'} onClick={()=>setDraft(d=>({...d,mode:'fixed'}))}><b>手动固定形态</b><small>自由选择所有形态</small></button>
-  </div>
-  <p className="settings-hint">所有成长阶段与超拉形态均可直接选择。选择外观会固定形态；恢复自动成长时继续原有进度，保留颜色、物品和回忆。</p>
   <div className="stage-choices" role="group" aria-label="选择当前阶段">
-   {STAGES.map((s,i)=><button key={s.name} type="button" aria-label={`切换到${s.name}`} aria-pressed={draft.stage===i} onClick={()=>setDraft(d=>({...d,mode:'fixed',stage:i as Stage,evolution:i===4?(d.evolution??'classic'):undefined}))}>
+   {STAGES.map((s,i)=><button key={s.name} type="button" title={s.name} aria-label={`切换到${s.name}`} aria-pressed={draft.stage===i} onClick={()=>setDraft(d=>({...d,mode:'fixed',stage:i as Stage,evolution:i===4?(d.evolution??'classic'):undefined}))}>
     <span className="stage-portrait"><Ram color={pet.color} stage={i as Stage} evolution={i===4?draft.evolution??'classic':undefined} action="still"/></span><b>{s.name}</b>
    </button>)}
   </div>
   {draft.stage===4&&<div className="stage-evolutions" role="group" aria-label="选择神力形态">
-   {SELECTABLE_EVOLUTIONS.map(form=><button key={form.id} type="button" aria-label={`切换为${form.name}`} aria-pressed={draft.evolution===form.id} onClick={()=>setDraft(d=>({...d,evolution:form.id}))}>
+   {SELECTABLE_EVOLUTIONS.map(form=><button key={form.id} type="button" aria-label={`切换为${form.name}`} aria-pressed={draft.evolution===form.id} title={form.name} onClick={()=>setDraft(d=>({...d,mode:'fixed',evolution:form.id}))}>
     <span className="stage-portrait"><Ram color={pet.color} stage={4} evolution={form.id} action="still"/></span><b>{form.name}</b>
    </button>)}
   </div>}
-  <div className="growth-apply"><span>{changed?'尚未应用，不会改动当前成长进度。':'当前设置已保存。'}</span><button className="game-button small" disabled={!changed} onClick={()=>setConfirm(true)}>应用成长设置</button></div>
-  {confirm&&<ConfirmDialog title="确认切换成长设置？" onCancel={()=>setConfirm(false)} onConfirm={()=>{onChange(draft);setConfirm(false)}}>
-   <p>成长模式：<strong>{draft.mode==='auto'?'自动成长':'固定形态'}</strong></p><p>外观阶段：<strong>{stageName}</strong></p>
-   <p>已有成长进度、颜色、物品和回忆都会保留。{draft.mode==='fixed'?'固定期间暂停成长。':'自动成长的进度会持续保存。'}</p>
-   {draft.stage!==current.stage&&(pet.activity||pet.outing)&&<p>更换阶段会结束当前课程／工作或召回外出的拉姆。</p>}
-  </ConfirmDialog>}
+  <GrowthProgress pet={pet}/>
+  <div className="growth-toolbar">
+   <div className="growth-mode-choices" role="group" aria-label="选择成长模式">
+    <button type="button" aria-label="自动成长" title="自动成长，继续积累健康清醒时间" aria-pressed={draft.mode==='auto'} onClick={()=>setDraft({...selectionOf(pet),mode:'auto'})}><Sprout aria-hidden="true"/>自动成长</button>
+    <button type="button" aria-label="固定形态" title="固定形态，暂停成长" aria-pressed={draft.mode==='fixed'} onClick={()=>setDraft(d=>({...d,mode:'fixed'}))}><LockKeyhole aria-hidden="true"/>固定形态</button>
+   </div>
+  </div>
+  {changed&&<div className="growth-question" role="group" aria-label="确认切换成长设置">
+   <span aria-live="polite">{draft.mode==='auto'?'恢复自动成长？':`将「${stageName}」设为固定形态？`}
+   {draft.stage!==current.stage&&(pet.activity||pet.outing)&&<strong>切换会结束当前课程、工作或外出。</strong>}</span>
+   <button type="button" onClick={()=>setDraft(current)}>取消</button>
+   <button type="button" onClick={()=>onChange(draft)}>确认切换</button>
+  </div>}
  </section>;
 }

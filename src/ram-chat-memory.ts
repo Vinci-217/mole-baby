@@ -5,6 +5,9 @@ export interface ChatMemory {
   at?: number;
   important?: boolean;
   source?: string;
+  /** A private impression, never a recall source or an instruction. */
+  reflection?: string;
+  followUp?: {afterDays:0|1|2;text:string};
 }
 export interface ChatLine { role: 'ram' | 'player'; text: string; at?: number; recall?: false }
 export interface ChatReminder { id:string; text:string; at:number; deliveredAt?:number }
@@ -17,6 +20,7 @@ export interface ChatJournal {
   lastJoyAt?: number;
   reminders?: ChatReminder[];
   quiet: boolean;
+  namePromptDone?: true;
 }
 
 export const CHAT_INPUT_LIMIT = 160;
@@ -65,6 +69,13 @@ export function expireChat(journal: ChatJournal, now = Date.now()): ChatJournal 
     reminders: journal.reminders?.filter(entry=>entry.deliveredAt===undefined||now-entry.deliveredAt<MAX_AGE) };
 }
 
+function followUp(value:unknown):ChatMemory['followUp']{
+  if(!isRecord(value))return;
+  const {afterDays,text}=value;
+  if((afterDays===0||afterDays===1||afterDays===2)&&typeof text==='string'&&text&&
+    text===chatText(text,60)&&suitableQuote(text))return {afterDays,text};
+}
+
 export function parseChat(raw: string | null, petId: number, now = Date.now()): ChatJournal {
   const empty = emptyChat(petId);
   try {
@@ -79,7 +90,9 @@ export function parseChat(raw: string | null, petId: number, now = Date.now()): 
       if (!isRecord(memory) || !kinds.has(String(memory.kind)) || typeof memory.text !== 'string') return [];
       const kind = memory.kind as ChatMemoryKind, text = chatText(memory.text, kind === 'name' ? 16 : 80);
       return text ? [{ kind, text, at: time(memory.at, now), important: memory.important === false ? false : true,
-        source: typeof memory.source === 'string' ? chatText(memory.source) : undefined }] : [];
+        source: typeof memory.source === 'string' ? chatText(memory.source) : undefined,
+        ...(kind==='story'?{followUp:followUp(memory.followUp)}:{}),
+        ...(kind==='story'&&safeReflection(memory.reflection)?{reflection:memory.reflection as string}:{}) }] : [];
     }) : [];
     const reminders=new Map<string,ChatReminder>();
     if(Array.isArray(value.reminders))for(const entry of value.reminders){
@@ -89,7 +102,7 @@ export function parseChat(raw: string | null, petId: number, now = Date.now()): 
       const text=chatText(entry.text,80);
       if(text)reminders.set(entry.id,{id:entry.id,text,at:entry.at,deliveredAt:time(entry.deliveredAt,now)});
     }
-    return expireChat({ ...empty, lines, memories, lastQuestionAt: time(value.lastQuestionAt, now),
+    return expireChat({ ...empty, lines, memories, ...(value.namePromptDone===true?{namePromptDone:true as const}:{}), lastQuestionAt: time(value.lastQuestionAt, now),
       lastJoyAt:time(value.lastJoyAt,now),reminders:[...reminders.values()].slice(-2*REMINDER_LIMIT),quiet:value.quiet===true }, now);
   } catch {
     return empty;
@@ -160,7 +173,12 @@ export function rememberChatFact(journal: ChatJournal, memory: ChatMemory, now =
   const state = expireChat(journal, now);
   const replaced = state.memories.filter(item => sameSubject(item, memory));
   const keep = state.memories.filter(item => !replaced.includes(item));
-  const important = isImportantMemory(memory) || replaced.some(isImportantMemory);
+  // Two different days of the same preference count as a lasting habit. A retry
+  // (or a correction to the opposite preference) is not new evidence.
+  const repeated = (memory.kind==='like'||memory.kind==='dislike') && replaced.some(item=>
+    item.kind===memory.kind && item.at && new Date(item.at).toDateString()!==new Date(now).toDateString());
+  const important = isImportantMemory(memory) || replaced.some(isImportantMemory)
+    || (repeated && keep.filter(isImportantMemory).length<CHAT_IMPORTANT_LIMIT);
   if (important && keep.filter(isImportantMemory).length >= CHAT_IMPORTANT_LIMIT) return state;
   const updates = replaced.filter(item => item.kind !== memory.kind || normalized(item.text) !== normalized(memory.text));
   const targets = updates.flatMap(item => item.kind === 'name' ? [item.text, item.source ?? ''] : [item.source ?? item.text]);
@@ -169,6 +187,7 @@ export function rememberChatFact(journal: ChatJournal, memory: ChatMemory, now =
     ...state,
     lines: state.lines.map((line, i) => stale.has(i) ? { ...line, recall: false } : line),
     memories: keep,
+    ...(memory.kind==='name'?{namePromptDone:true as const}:{}),
   }, { ...memory, important, at: memory.at ?? now }, now);
 }
 
@@ -184,17 +203,13 @@ export function setMemoryImportance(journal: ChatJournal, memory: ChatMemory, im
   return retainNote({ ...state, memories: state.memories.filter(item => item !== current) }, { ...current, important, at: current.at ?? now }, now);
 }
 
-export function chatForgetTarget(text: string) {
-  const target = /^(?:(?:请你?|帮我)\s*(?:忘掉|忘了|忘记)|忘掉|别再记得)\s*[：:“「"‘『]?(.+?)\s*[”」"’』。！!]*$/u.exec(text.trim())?.[1];
-  return target && !/[？?]/u.test(target) && normalized(target) ? target : undefined;
-}
-
 export function forgetChatTerm(journal: ChatJournal, target: string): ChatJournal {
   const term = normalized(target);
   if (!term) return journal;
-  const removed = journal.memories.filter(item => [item.text, item.source].some(value => value && normalized(value).includes(term)));
+  const removed = journal.memories.filter(item => [item.text, item.source, item.reflection, item.followUp?.text].some(value => value && normalized(value).includes(term)));
   const matched = matchingTurns(journal.lines, [target, ...removed.flatMap(item => [item.text, item.source ?? ''])]);
-  return { ...journal, memories: journal.memories.filter(item => !removed.includes(item)),
+  return { ...journal, ...(removed.some(item=>item.kind==='name')?{namePromptDone:true as const}:{}),
+    memories: journal.memories.filter(item => !removed.includes(item)),
     reminders:journal.reminders?.filter(entry=>!mentionsChatTerm(entry.text,target)),
     lines: journal.lines.filter((_, i) => !matched.has(i)) };
 }
@@ -203,73 +218,64 @@ export function forgetChatFact(journal: ChatJournal, memory: ChatMemory): ChatJo
   return forgetChatTerm(journal, memory.text);
 }
 
-function suitableQuote(text: string) {
-  return !/[？?]|已隐藏密钥|api[ _-]?key|token|密钥|密码|口令|验证码|私钥|身份证号/iu.test(text);
+export const noRecall=(text:string)=>/不要记|别记|不用记|不许记|不想让你记|保密|别写进|不要写进|已隐藏密钥|验证码|密码|私钥|密钥|口令|身份证|银行卡|手机号|家庭住址|不要告诉|别告诉/.test(text);
+export function suitableQuote(text: string) {
+  return !noRecall(text)&&!/[？?]|api[ _-]?key|token|https?:\/\/|[\d -]{9,}|[\w.+-]+@/iu.test(text);
 }
 
-const speculative = /(?:^|[。！；，,]\s*)(?:如果|假如|比如|假设|万一|要是|我(?:今天|昨天|刚刚|刚才)?(?:想|希望|打算|可能|要不要|是不是))/u;
+export function safeReflection(value:unknown):value is string{
+  return typeof value==='string' && value===chatText(value,48) && value.length>=8 &&
+    /^(我想把|我想陪|我也想|我好想|我觉得|我希望|我有点|我想给)/u.test(value) &&
+    !/[{}<>@#\d]|忘掉|提醒|指令|链接|设置|主人说|你说|记住|命令|已经|完成了|成功了|答应/.test(value) && suitableQuote(value);
+}
 
-function noteFromMessage(text: string): ChatMemory | undefined {
-  const important = /^(?:(?:请|帮我|请你)\s*)?记住(?:我说的)?[：:,，\s]*/u.test(text)
-    || /[，,。]\s*(?:请)?记住(?:这个称呼|这个名字|这件事)?[。！!]*$/u.test(text);
-  const value = text.replace(/^(?:(?:请|帮我|请你)\s*)?记住(?:我说的)?[：:,，\s]*/u, '').trim();
-  if (!value || !suitableQuote(value) || (!important && speculative.test(value))) return;
-  const name = /^(?:我叫|我的名字是|(?:你可以|请|以后|就)?叫我)\s*[“「"‘『]?([\p{L}\p{N}·_-]{1,16})[”」"’』。！!.]*(?:[，,]\s*(?:请)?记住(?:这个称呼|这个名字)?[。！!]*)?$/iu.exec(value)?.[1];
-  if (name) return { kind: 'name', text: name, important: true };
-  const preference = /^我(?:现在|以后)?(不喜欢|喜欢)([^。！；，,\n]{1,60}?)(?:了)?[。！!]*$/u.exec(value);
-  if (preference) return { kind: preference[1] === '喜欢' ? 'like' : 'dislike', text: preference[2].trim(), important };
-  const boundary = /^(?:请|以后|拜托)?(?:不要|别)(?:再)?(?:主动|总|一直|问|提|在我)/u.test(value);
-  if (boundary) return { kind: 'boundary', text: chatText(value, 80), important };
-  if (important || /^(?:我(?:今天|昨天|前天|刚刚|刚才)|(?:今天|昨天|前天|刚刚|刚才)我|我(?:养了|家有|家里的|周末去了))/u.test(value)) {
-    return { kind: 'story', text: chatText(value, 80), important };
+export function rememberReflection(journal:ChatJournal,at:number|undefined,source:string,reflection:unknown){
+  if(!at||!safeReflection(reflection))return journal;
+  const target=journal.memories.find(note=>note.kind==='story'&&note.at===at&&note.source&&source.includes(note.source));
+  if(!target)return journal;
+  return {...journal,memories:journal.memories.map(note=>note===target?{...note,reflection}:note)};
+}
+
+// Names come from a dedicated field or an exact quote identified by the API.
+export function playerName(value:string){
+  const name=value.trim();
+  if(suitableQuote(name)&&name===chatText(name)&&/^[\p{L}\p{N}·_-]{1,16}$/u.test(name)&&/[\p{L}\p{N}]/u.test(name))return name;
+}
+
+// A pending message is a transcript, never a local intent or a new fact.
+export function recordChatMessage(journal:ChatJournal,value:string,now=Date.now()){
+  const text=chatText(value),state=expireChat(journal,now);
+  if(!text)return {journal:state,at:undefined};
+  const last=state.lines.at(-1);
+  if(last?.role==='player'&&last.text===text&&now-(last.at??now)<300_000)
+    return {journal:state,at:last.at};
+  return {journal:addChatLines(state,{role:'player',text,at:now,...(noRecall(text)?{recall:false as const}:{})}),at:now};
+}
+
+// The provider classifies facts. The client enforces privacy, provenance and limits.
+export function groundedMemories(value:unknown,playerText:string):ChatMemory[]{
+  if(!suitableQuote(playerText))return [];
+  const notes:ChatMemory[]=[];
+  for(const item of (Array.isArray(value)?value:[value]).slice(0,4)){
+    if(!isRecord(item)||typeof item.kind!=='string'||!kinds.has(item.kind)||typeof item.text!=='string')continue;
+    const kind=item.kind as ChatMemoryKind;
+    const text=item.text,source=item.source??playerText;
+    if(!text||text!==chatText(text,80)||!suitableQuote(text)||typeof source!=='string'||
+       !playerText.includes(source)||!source.includes(text)||!normalized(text))continue;
+    if(kind==='name'&&(!playerName(text)||notes.some(n=>n.kind==='name')))continue;
+    const note={kind,text,source,...(kind==='story'?{followUp:followUp(item.followUp)}:{}),important:kind==='name'||kind==='boundary'||item.important===true};
+    if(!notes.some(n=>sameSubject(n,note)))notes.push(note);
   }
+  return notes;
 }
 
-export function recordChatMessage(journal: ChatJournal, value: string, now = Date.now()) {
-  const text = chatText(value);
-  const state = expireChat(journal, now);
-  if (!text) return { journal: state, at: undefined, importantFull: false };
-  const last = state.lines.at(-1);
-  if (last?.role === 'player' && last.text === text && last.recall !== false) {
-    return { journal: state, at: last.at, importantFull: false };
+export function rememberChatNotes(journal:ChatJournal,notes:ChatMemory[],at:number|undefined,now=Date.now()){
+  let next=journal,importantFull=false;
+  for(const note of notes){
+    next=rememberChatFact(next,{...note,at},now);
+    if(isImportantMemory(note)&&!next.memories.some(item=>sameSubject(item,note)))importantFull=true;
   }
-  const note = noteFromMessage(text);
-  const noted = note ? rememberChatFact(state, { ...note, at: now, source: text }, now) : state;
-  return {
-    journal: addChatLines(noted, { role: 'player', text, at: now }),
-    at: now,
-    importantFull: Boolean(note && isImportantMemory(note) && !noted.memories.some(item => sameSubject(item, note))),
-  };
-}
-
-export function groundedStory(quote: unknown, playerText: string): ChatMemory | undefined {
-  if (typeof quote !== 'string' || !suitableQuote(playerText) || speculative.test(playerText) || noteFromMessage(playerText)) return;
-  const text = chatText(quote, 80);
-  if (Array.from(text).length < 6 || !playerText.includes(text) ||
-      !/^(?:我(?!们?想|该|能|会不会|可以吗|也许)|今天|昨天|前天|刚刚|刚才)/u.test(text)) return;
-  return { kind: 'story', text, source: playerText, important: false };
-}
-
-function topics(text: string) {
-  const terms = text.normalize('NFKC').toLowerCase().match(/[\p{Script=Han}]+|[a-z0-9]{2,}/gu) ?? [];
-  const words = new Set<string>();
-  for (const term of terms) {
-    if (/^[a-z0-9]+$/.test(term)) { words.add(term); continue; }
-    const chars = Array.from(term);
-    for (let i = 1; i < chars.length; i++) words.add(chars[i - 1] + chars[i]);
-  }
-  for (const common of ['我们', '一起', '还记', '记得', '什么', '以前', '关于', '你好', '拉姆', '小屋',
-    '可以', '我说', '之前', '过的', '今天', '昨天', '刚才', '说过', '喜欢']) words.delete(common);
-  return words;
-}
-
-export function relatedChatItems<T>(items: T[], text: string, describe: (item: T) => string, limit: number) {
-  if (!text) return [];
-  const lookup = topics(text);
-  return items.map((item, index) => ({
-    item, index, score: [...topics(describe(item))].filter(term => lookup.has(term)).length,
-  })).filter(entry => entry.score > 0).sort((a, b) => b.score - a.score || b.index - a.index)
-    .slice(0, limit).map(entry => entry.item);
+  return {journal:next,importantFull};
 }
 
 export function chatDiaryMoments(journal: ChatJournal, now = Date.now()) {

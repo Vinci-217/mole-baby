@@ -65,7 +65,7 @@ describe('time and sleep', () => {
     expect(care(rested, 'sleep', undefined, NOW + 3 * 60_000).state.sleeping).toBe(false);
     const nextDay=tick(sleeping,NOW+24*HOUR);
     expect(nextDay.sleeping).toBe(false);
-    expect(nextDay.stats.energy).toBeGreaterThan(0);expect(nextDay.stats.energy).toBeLessThanOrEqual(85);
+    expect(nextDay.stats.energy).toBeGreaterThan(0);expect(nextDay.stats.energy).toBeLessThanOrEqual(100);
   });
 
   it('awards the same elapsed growth for one long interval or many short ones', () => {
@@ -92,7 +92,7 @@ describe('autonomous rest',()=>{
     const p={...fresh(),stats:{...fresh().stats,energy:22}};
     const asleep=tick(p,NOW+HOUR);expect(asleep.sleeping).toBe(true);expect(asleep.stats.energy).toBe(20);
     const resting=tick(asleep,NOW+HOUR+60_000);expect(resting.sleeping).toBe(true);expect(resting.stats.energy).toBe(30);
-    const awake=tick(resting,NOW+HOUR+7*60_000);expect(awake.sleeping).toBe(false);expect(awake.stats.energy).toBeCloseTo(84.983333,5);
+    const awake=tick(resting,NOW+HOUR+8.5*60_000);expect(awake.sleeping).toBe(false);expect(awake.stats.energy).toBeCloseTo(99.983333,5);
     expect(p.sleeping).toBe(false);
   });
   it('gives a manually woken pet an online grace period and lets a long absence fully restore energy',()=>{
@@ -318,8 +318,13 @@ describe('original item catalogue', () => {
     });
   });
 
-  it('makes drawing and teasing available without ownership and preserves old inventory', () => {
-    const state={...fresh(),growth:60,coins:2000};
+  it('locks every drawing variant until graduation even with an old inventory',()=>{
+    const state={...fresh(),growth:60,inventory:{'drawing-kit':1}};
+    for(const id of ['drawing-kit','tuya1','tuya2','tuya3','tuya4'])
+      expect(care(state,'use',id,NOW)).toMatchObject({ok:false,state});
+  });
+  it('makes learned drawing and teasing available without ownership and preserves old inventory', () => {
+    const state={...fresh(),growth:60,coins:2000,education:{lessons:{drawing:1},graduated:{drawing:NOW}}};
     for(const id of ['drawing-kit','tuya1','tuya2','tuya3','tuya4','180011','180012','180013']){
       const item=getItem(id)!;
       expect(SHOP_ITEMS).not.toContain(item);
@@ -365,7 +370,7 @@ describe('original item catalogue', () => {
     const toys=inventoryItems(inventory).filter(item=>item.category==='toy'&&inventory[item.id as keyof typeof inventory]>0);
     expect(toys.map(item=>item.id).sort()).toEqual(['180004','180023','180026','180097']);
     expect(inventory['drawing-kit']).toBe(7);
-    for(const source of ['180011','180012','180013','tuya1','tuya2','tuya3','tuya4'])expect(care({...fresh(),growth:60,inventory},'use',source,NOW).ok).toBe(true);
+    for(const source of ['180011','180012','180013','tuya1','tuya2','tuya3','tuya4'])expect(care({...fresh(),growth:60,inventory},'use',source,NOW).ok).toBe(!source.startsWith('tuya'));
   });
 
   it('applies the listed item effects and consumes exactly one item', () => {

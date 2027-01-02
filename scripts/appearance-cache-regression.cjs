@@ -48,7 +48,9 @@ async function main(){
   }
   // Reset module memory, retaining IndexedDB. Deny the original neutral/mask
   // images: every base stage must now render from its lossless disk cache.
-  await page.route(/\/assets\/(?:classic\/|original\/(?:grounded|flight)\/|original\/seed\/body)/,route=>route.abort('internetdisconnected'));
+  // The Vite renderer imports flight/runtime.json as a module on reload.
+  await page.route(/\/assets\/(?:classic\/|original\/(?:grounded|flight)\/|original\/seed\/body)/,route=>
+   /\/flight\/runtime\.json(?:\?|$)/.test(route.request().url())?route.continue():route.abort('internetdisconnected'));
   await page.reload();await page.waitForFunction(()=>Boolean(window.animationSizeReview));
   for(const form of forms){
    const began=Date.now();await choose({form,action:'still'});const canvas=subject.locator('canvas[data-loaded=true]').first();

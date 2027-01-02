@@ -66,7 +66,7 @@ async function verifyTransparentHover(page,desktop,options={}){
   await expect(pocket).toBeVisible();await expect(hint).toHaveCount(0);await noTitles();
   await pocket.getByRole('button',{name:'关闭小窗',exact:true}).click();
   await openActions(page);await page.getByTestId('pet-actions').getByRole('button',{name:'玩耍',exact:true}).click();
-  await noTitles();await page.getByRole('button',{name:'摸摸拉姆',exact:true}).hover();await page.waitForTimeout(1200);
+  await noTitles();await page.getByRole('button',{name:'回应心情',exact:true}).hover();await page.waitForTimeout(1200);
   await page.screenshot({path:path.join(out,'play-hover.png'),omitBackground:true});
   await page.getByTestId('companion-panel').getByRole('button',{name:'关闭小窗',exact:true}).click();
   await captureClearTop('after-play-close');

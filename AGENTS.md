@@ -42,9 +42,11 @@
 
 项目提供 `npm run release` 作为统一发版入口。它只负责本地质量门禁和把当前提交推到发布分支；GitHub Actions 负责各平台打包、签名校验、上传附件和创建 Release。
 
+每个新版本先在 `RELEASE_NOTES.md` 首节填写与 package.json 对应的 `# vX.Y.Z · 标题`，每项更新单独用一行 `- 内容`。运行 `npm run release -- --notes`，将发布原文和客户端展示内容交给用户逐条审阅。必须取得用户对该版本文字的明确手动确认，不能代替用户确认。版本号或文案改动后重新确认。文案确认和授权发版是两件事。
+
 1. 用户明确确认发版后，先提交本轮改动，再运行 `npm run release -- --check`。
 2. 检查包括稳定三段式版本号、工作树状态、`git diff --check`、TypeScript、完整测试、生产构建和 Android XAPK 契约测试。
-3. 检查通过且得到本轮发布授权后运行 `npm run release -- --push`；脚本会推送到 `release/v<package.version>`，不会直接创建 Tag 或 GitHub Release。
+3. 检查通过且得到本轮发布授权后运行 `npm run release -- --push --confirm-notes=<本次确认码>`；脚本会推送到 `release/v<package.version>`，不会直接创建 Tag 或 GitHub Release。
 4. 推送后核对发布分支提交，得到本轮发布授权后手动运行 `gh workflow run windows-build.yml --repo Vinci-217/mole-baby --ref release/v<package.version>`。在发布分支运行会发布正式版。使用 `gh run list --repo Vinci-217/mole-baby` 和 `gh run watch <run-id> --repo Vinci-217/mole-baby --exit-status` 等待全部平台完成。任何平台失败都必须读取对应 Job 日志并修复后重跑，不能跳过失败发布。
 5. 成功后核对 GitHub Release、Windows 安装包和 ZIP、macOS DMG 和 ZIP、Android APK 和 XAPK、SHA256、更新清单与覆盖升级存档兼容性。
 

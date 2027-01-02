@@ -81,6 +81,8 @@ contextBridge.exposeInMainWorld('desktop', Object.freeze({
   openMacSettings: kind=>ipcRenderer.invoke('desktop:open-mac-settings',kind),
   openMacGuide: ()=>ipcRenderer.invoke('desktop:open-mac-guide'),
   getState: () => ipcRenderer.invoke('desktop:get-state'),
+  startDesktopGame:mode=>ipcRenderer.invoke('desktop:start-game',mode),
+  endDesktopGame:position=>ipcRenderer.invoke('desktop:end-game',position),
   openSizeEditor:()=>ipcRenderer.invoke('desktop:open-size-editor'),
   startPetResize:corner=>ipcRenderer.invoke('desktop:start-pet-resize',corner),
   stopPetResizeDrag:()=>ipcRenderer.invoke('desktop:stop-pet-resize-drag'),

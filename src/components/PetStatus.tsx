@@ -19,7 +19,7 @@ export function StatusRules({compact=false}:{compact?:boolean}){
   {compact ? <>
    <p>饱食、水分、清洁都 ≥ 20，健康每小时 +{HEALTH_RECOVERY_PER_HOUR}，否则 −{HEALTH_LOSS_PER_HOUR}。</p>
    <p>离线也能恢复精力，满 {WAKE_ENERGY} 自动醒来。离线最多计 24 小时。</p>
-  </> : <><p>饱食、水分、清洁都不低于 20 时，健康每小时 +{HEALTH_RECOVERY_PER_HOUR}。任意一项低于 20 时每小时 −{HEALTH_LOSS_PER_HOUR}，最低为 1。</p><p>离开期间和睡觉时每分钟恢复 {restPerMinute} 点精力，最高 100。重新打开时会显示本次恢复量。精力达到 {WAKE_ENERGY} 后自然醒来，也可以手动叫醒。小游戏结束后，拉姆才会因精力不足入睡。</p><p>其他状态离线最多结算 24 小时。用品按标注恢复，满值部分不累积。</p></>}
+  </> : <><p>饱食、水分、清洁都不低于 20 时，健康每小时 +{HEALTH_RECOVERY_PER_HOUR}。任意一项低于 20 时每小时 −{HEALTH_LOSS_PER_HOUR}，最低为 1。</p><p>离开期间和睡觉时每分钟恢复 {restPerMinute} 点精力，最高 100。重新打开时会显示本次恢复量。精力超过 90 时不能入睡，睡到 {WAKE_ENERGY} 后自然醒来，也可以手动叫醒。小游戏结束后，拉姆才会因精力不足入睡。</p><p>其他状态离线最多结算 24 小时。用品按标注恢复，满值部分不累积。</p></>}
  </section>;
 }
 
@@ -31,8 +31,11 @@ export function StatusHistory({pet}:{pet:GameState}){
 }
 
 export function StatusEntries({pet,empty='暂无记录'}:{pet:GameState;empty?:string}){
- if(!pet.statHistory?.length)return <p>{empty}</p>;
- return <ol>{[...pet.statHistory].reverse().map((row,index)=>
+ const today=new Date();
+ const from=new Date(today.getFullYear(),today.getMonth(),today.getDate()-2).getTime();
+ const rows=pet.statHistory?.filter(row=>row.at>=from&&row.at<=today.getTime());
+ if(!rows?.length)return <p>{empty}</p>;
+ return <ol>{rows.reverse().map((row,index)=>
   <li key={`${row.at}-${index}`}>
    <time>{new Date(row.at).toLocaleString('zh-CN')}</time>
    <strong>{row.reason}</strong>

@@ -5,7 +5,6 @@
 .companion-layout.panel-open.panel-left .compact-pet{left:340px}
 .companion-layout .desktop-character{position:absolute;left:30px;top:71px;bottom:auto;width:100px;height:108.34px;margin:0;padding:0;border:0;background:transparent;filter:none;cursor:grab;touch-action:none;transform:none}
 .companion-layout .desktop-character:active{cursor:grabbing;translate:none}
-.companion-layout.is-reading .desktop-character,.companion-layout.is-reading .desktop-character:active{cursor:default}
 .companion-layout .desktop-character:focus-visible{outline:1px dashed #d79842;outline-offset:1px;border-radius:10px}
 .companion-layout .compact-pet-name{position:absolute;left:10px;right:10px;top:174px;padding:1px 3px;min-height:20px;text-align:center;font-size:10px;font-weight:400;color:#795b33;text-shadow:0 1px #fff;opacity:0;transition:opacity .12s}
 .companion-layout .compact-pet:hover .compact-pet-name,.companion-layout .actions-open .compact-pet-name{opacity:1}
@@ -169,7 +168,6 @@ html.pet-mode,html.pet-mode body,html.pet-mode #root{width:100vw;height:100vh;ov
 .companion-layout.is-edge-docked.edge-bottom{clip-path:inset(0 0 61px 0)}
 .companion-layout.is-edge-docked .compact-bubble,.companion-layout.is-edge-docked .compact-pet-name{opacity:0;pointer-events:none}
 .companion-layout .compact-pet-name{font-size:12px;line-height:18px}
-.companion-layout .compact-pet-name.sleeping-badge{font-size:11px}
 .companion-layout .compact-bubble{top:0;font-size:12px;line-height:1.5;max-height:66px;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3}
 /* The bound crown extends above its body cell. Keep drag replies above it. */
 .companion-layout .compact-pet:has(.ram-sprite[data-stage="2"]:is(.is-dragging,[data-pull-phase="release"])) .compact-bubble{min-height:28px;max-height:28px;padding:4px 6px;-webkit-line-clamp:1}
@@ -218,7 +216,7 @@ html.pet-mode,html.pet-mode body,html.pet-mode #root{width:100vw;height:100vh;ov
 
 /* Do not retain a faded compositor layer above the transparent desktop pet. */
 .companion-layout .compact-bubble{box-shadow:none;transition:none}
-.companion-layout .panel-play{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#d6bd8b transparent}
+.companion-layout .panel-play{overflow:hidden}
 .companion-layout .panel-play>header{position:sticky;top:0;z-index:2;background:#fffdf7;flex-shrink:0}
 .companion-layout .desktop-play{flex:none;grid-template-rows:repeat(3,49px);min-height:159px}
 .desktop-element-group{flex-shrink:0;padding:4px 0 10px}.desktop-element-group h3{font-size:12px;font-weight:500;margin:4px 0 7px;color:#927349}
@@ -226,7 +224,6 @@ html.pet-mode,html.pet-mode body,html.pet-mode #root{width:100vw;height:100vh;ov
 
 /* Two persistent caption lines still fit in the original 160×240 desktop. */
 .companion-layout .compact-pet-name{top:179px;height:18px;min-height:18px;padding:0;font-size:12px;line-height:18px;opacity:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.companion-layout .compact-pet-name.sleeping-badge{font-size:12px}
 .companion-layout .compact-pet-condition{position:absolute;top:197px;left:10px;right:10px;height:14px;padding:0;border:0;background:none;color:#887052;font:10px/14px 'Microsoft YaHei','Noto Sans CJK SC',sans-serif;text-align:center;text-shadow:0 1px 2px #fff,0 0 3px #fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;translate:none}
 .companion-layout .compact-pet-condition[data-attention=true]{color:#985d36}
 .companion-layout .compact-pet-condition:hover{text-decoration:underline;text-underline-offset:2px}

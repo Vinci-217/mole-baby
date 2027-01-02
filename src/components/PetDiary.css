@@ -10,3 +10,30 @@
 .pet-diary details article:last-child{border-bottom:0}
 .pet-diary details article p{font-size:13px;line-height:1.8;margin:8px 0 0}
 .pet-diary summary:focus-visible{outline-offset:3px;border-radius:5px}
+
+.room-pages .diary-sections{gap:12px;margin:8px auto}
+.diary-sections nav{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.diary-sections nav.has-bubbles{grid-template-columns:repeat(3,minmax(0,1fr))}
+.diary-sections nav.has-bubbles canvas{width:42px!important;height:42px!important}
+.diary-sections .bubble-history{color:#79583b;font-size:14px;max-height:min(45vh,340px);overflow:auto;font-variant-numeric:tabular-nums}
+.bubble-history header{display:flex;align-items:center;justify-content:center;gap:14px;padding:10px 0 14px}
+.bubble-history header strong{font-size:16px}
+.bubble-history header b{color:#a95413;background:#ffedbc;border-radius:14px;padding:4px 8px}
+.bubble-history table{width:100%;font-size:13px;text-align:center;border-spacing:0}
+.bubble-history th{position:sticky;top:0;color:#87603c;background:#f9ecd4}
+.bubble-history th,.bubble-history td{padding:9px 4px;border-bottom:1px solid #ecdfc9}
+.bubble-history td:nth-child(2){font-weight:700;color:#376f82}
+.bubble-history td:last-child{font-weight:700;color:#a36723}
+@media(max-width:500px){
+ .diary-sections nav.has-bubbles button{padding:8px 1px}
+ .diary-sections .bubble-history header{gap:6px;font-size:12px}
+ .bubble-history header strong{font-size:13px}
+ .bubble-history table{font-size:12px}
+}
+.diary-sections nav button{display:flex;justify-content:center;align-items:center;gap:14px;padding:14px 8px;border-radius:15px;border:1px solid #ecdabe;background:#fffaf1;font-size:16px;font-weight:700;text-align:left;color:#714921}
+.diary-sections nav button[aria-pressed=true]{background:#ffedbc;border-color:#e7b65f;box-shadow:inset 0 -3px #f6d690}
+.diary-sections nav img{width:46px;height:46px;object-fit:contain}
+.diary-sections nav small{display:block;font-size:12px;font-weight:400;margin-top:4px;color:#89653c}
+.room-pages .diary-sections .pet-diary{padding:0 18px;border:0;background:none}
+.room-pages .diary-sections .pet-diary>p{margin:0;text-align:center;padding:54px 0;color:#947453;font-size:14px}
+@media(max-width:500px){.diary-sections nav{gap:8px}.diary-sections nav button{font-size:13px;gap:6px;flex-direction:column;text-align:center}.diary-sections nav img{width:36px;height:36px}}

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="-44 -44 88 88" width="176" height="176" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+    <g id="sail">
+      <path d="M0 0V-35m1 14h8m-8-7h10" fill="none" stroke="#bc7e52" stroke-width="2.6"/>
+      <path d="M1-37l14-1-6 25-8 1Z" fill="#fff9e1" stroke="#d99962" stroke-width="1.5"/>
+      <path d="M1-22l10-1M1-30l12-1" stroke="#f3c689" stroke-width="2"/>
+    </g>
+</defs>
+    <g transform="rotate(-31)">
+      <use xlink:href="#sail"/><use xlink:href="#sail" transform="rotate(90)"/>
+      <use xlink:href="#sail" transform="rotate(180)"/><use xlink:href="#sail" transform="rotate(270)"/>
+      <circle r="5.5" fill="#ef955e" stroke="#b77647" stroke-width="2"/>
+      <circle r="2" fill="#ffec99"/>
+    </g>
+</svg>

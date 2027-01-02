@@ -4,6 +4,10 @@ const {parseBlockMap,readBlockMapResponse,downloadDifferential,downloadFull}=req
 const {planUpdate,fullDownloadMessage}=require('./update-plan.cjs');
 const {downloadWindowsDifference}=require('./windows-update-download.cjs');
 const ACTIVE=new Set(['checking','downloading','installing']);
+function releaseNotesFor(info){
+ const notes=Array.isArray(info.releaseNotes)?info.releaseNotes.find(item=>item?.version===info.version)?.note:info.releaseNotes;
+ return typeof notes==='string'&&notes.length<=3000&&!/<[^>]+>/.test(notes)?notes.trim()||null:null;
+}
 function stableNewer(next,current){return Boolean(semver.valid(next)&&!semver.prerelease(next)&&semver.gt(next,current))}
 function readPreferences(file){try{const v=JSON.parse(fs.readFileSync(file,'utf8'));return{enabled:v.enabled!==false,downloadPolicy:v.downloadPolicy==='full'?'full':'auto'}}catch{return{enabled:true,downloadPolicy:'auto'}}}
 function checksumEntry(text,name){const line=text.split(/\r?\n/).find(line=>line.endsWith(`  ${name}`));if(!line||!new RegExp(`^[a-f0-9]{64}  `).test(line))throw Error('Update checksum missing');return line.slice(0,64)}
@@ -18,7 +22,7 @@ function createUpdates(options){
  const supported=['win32','darwin'].includes(platform),disabled=Boolean(options.disabled)||!supported;
  const preferences=readPreferences(configFile),initiallyEnabled=preferences.enabled;
  const automaticInstall=platform==='win32'?Boolean(options.installed):platform==='darwin'&&options.macSigned===true;
- let state={downloadPolicy:preferences.downloadPolicy,downloadMode:null,transferredBytes:0,totalBytes:0,fullSize:0,reusedBytes:0,fallbackReason:null,status:disabled?'disabled':'idle',currentVersion:version,version:null,percent:0,enabled:initiallyEnabled,automaticInstall,checkedAt:null,message:disabled?'当前环境不运行软件更新。':initiallyEnabled?'启动后会检查更新，下载和安装均需你确认。':'启动时检查已关闭，仍可手动检查更新。'};
+ let state={downloadPolicy:preferences.downloadPolicy,downloadMode:null,transferredBytes:0,totalBytes:0,fullSize:0,reusedBytes:0,fallbackReason:null,status:disabled?'disabled':'idle',currentVersion:version,version:null,releaseNotes:null,percent:0,enabled:initiallyEnabled,automaticInstall,checkedAt:null,message:disabled?'当前环境不运行软件更新。':initiallyEnabled?'启动后会检查更新，下载和安装均需你确认。':'启动时检查已关闭，仍可手动检查更新。'};
  let engine=null,downloadedFile=null,checkPromise=null,downloadPromise=null,startTimer=null,retryTimer=null,disposed=false,lastAutomaticCheck=0,manualInfo=null,approvedDownloadVersion=null;
  const shutdown=new AbortController();
  const engineCancellation=new(require('builder-util-runtime').CancellationToken)();
@@ -63,7 +67,7 @@ function createUpdates(options){
   engine.on('update-available',info=>{
    if(!checking())return;
    if(!stableNewer(info.version,version)){publish({status:'current',checkedAt:Date.now(),message:'已经是最新版本。'});return}
-   publish({status:'available',version:info.version,checkedAt:Date.now(),percent:0,message:'发现新版本，请确认是否下载更新。'});onAvailable({...state});
+   publish({status:'available',version:info.version,releaseNotes:releaseNotesFor(info),checkedAt:Date.now(),percent:0,message:'发现新版本，请确认是否下载更新。'});onAvailable({...state});
   });
   let progressAt=0;
   engine.on('download-progress',p=>{if(disposed||!approvedDownloadVersion||state.status!=='downloading'||!Number.isFinite(p.percent))return;if(Date.now()-progressAt<400&&p.percent<100)return;progressAt=Date.now();publish({status:'downloading',downloadMode:state.downloadMode==='differential'?'differential':'full',percent:Math.max(0,Math.min(99,Math.floor(p.percent))),transferredBytes:Number.isFinite(p.transferred)?p.transferred:state.transferredBytes,totalBytes:Number.isFinite(p.total)?p.total:state.totalBytes,reusedBytes:state.downloadMode==='differential'&&p.total?Math.max(0,state.fullSize-p.total):0,message:p.message??(state.downloadMode==='differential'?'正在下载更新的变化部分…':state.fallbackReason?fullDownloadMessage(state.fallbackReason):'正在后台下载完整更新包…')})});
@@ -141,7 +145,23 @@ function createUpdates(options){
   ensureActive();
   let blockmapDigest;try{blockmapDigest=checksumEntry(content,name+'.blockmap')}catch{}
   manualInfo={name,url:`${root}/${name}`,digest:checksumEntry(content,name),blockmapDigest};
-  publish({status:'available',version:next,checkedAt:Date.now(),percent:0,message:'发现新版本，请确认是否下载更新。'});onAvailable({...state});
+  // Older releases can lack the feed or its checksum. Keep the verified DMG path usable.
+  let releaseNotes=null;
+  try{
+   const expected=checksumEntry(content,'latest-mac.yml');
+   const url=root+'/latest-mac.yml',metadata=await request(url,{},6000);
+   try{
+    if(metadata.response.ok){
+     const raw=await metadata.response.text();
+     if(raw.length<=65536&&crypto.createHash('sha256').update(raw).digest('hex')===expected){
+      const info=require('electron-updater/out/providers/Provider').parseUpdateInfo(raw,'latest-mac.yml',new URL(url));
+      if(info.version===next)releaseNotes=releaseNotesFor(info);
+     }
+    }
+   }finally{metadata.finish()}
+  }catch{ /* Optional description. */ }
+  ensureActive();
+  publish({status:'available',version:next,releaseNotes,checkedAt:Date.now(),percent:0,message:'发现新版本，请确认是否下载更新。'});onAvailable({...state});
  }
  function check(manual=true){
   if(disabled||disposed)return Promise.resolve(false);
@@ -151,7 +171,7 @@ function createUpdates(options){
   lastAutomaticCheck=Date.now();
   checkPromise=Promise.resolve().then(async()=>{try{if(disposed||!manual&&!state.enabled)return false;
    manualInfo=null;downloadedFile=null;approvedDownloadVersion=null;
-   publish({status:'checking',version:null,percent:0,downloadMode:null,transferredBytes:0,totalBytes:0,fullSize:0,reusedBytes:0,fallbackReason:null,message:'正在检查 GitHub 最新正式版…'});
+   publish({status:'checking',version:null,releaseNotes:null,percent:0,downloadMode:null,transferredBytes:0,totalBytes:0,fullSize:0,reusedBytes:0,fallbackReason:null,message:'正在检查 GitHub 最新正式版…'});
    if(platform==='darwin'&&!options.macSigned)await checkMac();else await loadEngine().checkForUpdates();
    return !disposed&&state.status!=='error';
   }catch(error){fail(error);return false}finally{checkPromise=null}});return checkPromise;

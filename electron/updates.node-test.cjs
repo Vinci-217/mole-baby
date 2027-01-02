@@ -126,3 +126,35 @@ test('changing download policy cannot alter an in-flight authorized transfer',as
  assert.throws(()=>f.updates.setDownloadPolicy('full'),/更新进行中/);assert.equal(f.updates.getState().downloadPolicy,'auto');
  f.engine.emit('update-downloaded',{version:'1.1.0',downloadedFile:'installer.exe'});finish(['installer.exe']);assert.equal(await pending,true);f.updates.setDownloadPolicy('full');assert.equal(f.updates.getState().downloadPolicy,'full');
 });
+
+test('new version changes survive download and never leak into another check',async t=>{
+ const f=fixture(t),notes='第一项\n第二项';
+ f.engine.checkForUpdates=async()=>f.engine.emit('update-available',{version:'1.1.0',releaseNotes:notes});
+ await f.updates.check();
+ assert.equal(f.updates.getState().releaseNotes,notes);
+ await f.updates.download(true);
+ assert.equal(f.updates.getState().releaseNotes,notes);
+ const other=fixture(t);
+ other.engine.checkForUpdates=async()=>other.engine.emit('update-available',{version:'1.1.0',releaseNotes:[{version:'1.1.0',note:notes},{version:'1.0.0',note:'old'}]});
+ await other.updates.check();assert.equal(other.updates.getState().releaseNotes,notes);
+ other.engine.checkForUpdates=async()=>other.engine.emit('update-not-available',{version:'1.0.0'});
+ await other.updates.check();assert.equal(other.updates.getState().releaseNotes,null);
+});
+test('manual Mac updates read only the checksummed notes for the exact DMG version',async t=>{
+ const content='version: 1.1.0\nreleaseNotes: 小屋更新\n';
+ for(const valid of [true,false]){
+  const f=fixture(t,{platform:'darwin',fetch:async url=>{
+   if(url.endsWith('/latest')){
+    const response=new Response('');
+    Object.defineProperty(response,'url',{value:'https://github.com/Vinci-217/mole-baby/releases/tag/v1.1.0'});
+    return response;
+   }
+   if(url.endsWith('SHA256SUMS.txt'))return new Response('a'.repeat(64)+'  mole-baby-1.1.0-mac-x64.dmg\n'+crypto.createHash('sha256').update(content).digest('hex')+'  latest-mac.yml\n');
+   assert.ok(url.endsWith('/v1.1.0/latest-mac.yml'));
+   return new Response(valid?content:content+' ');
+  }});
+  await f.updates.check();
+  assert.equal(f.updates.getState().status,'available');
+  assert.equal(f.updates.getState().releaseNotes,valid?'小屋更新':null);
+ }
+});

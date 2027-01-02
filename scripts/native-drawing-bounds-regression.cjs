@@ -12,9 +12,9 @@ async function main(){
   await enterHome(page);await roomTab(page,'设置');
   const {pet,snapshot}=require('./animation-repair-fixture.cjs')(path.join(root,'artifacts/animation-repair'));
   const memory=JSON.parse(snapshot['ramu-companion-memory-v1:'+pet.createdAt]);
-  // Retain the QA pet's identity, source growth, ownership and memories. Only
+  // Retain the QA pet's identity, source growth, ownership and memories. Unlock drawing and
   // put its outfit away to inspect the previously clipped uncostumed source.
-  await page.locator('input[type=file][accept="application/json,.json"]').setInputFiles({name:'qa-drawing.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({...pet,wearing:undefined,lastTick:Date.now(),companionMemory:memory}))});
+  await page.locator('input[type=file][accept="application/json,.json"]').setInputFiles({name:'qa-drawing.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({...pet,education:{lessons:{...pet.education?.lessons,drawing:1},graduated:{...pet.education?.graduated,drawing:Date.now()}},wearing:undefined,lastTick:Date.now(),companionMemory:memory}))});
   await toDesktop(page);
   await page.evaluate(async()=>{await window.desktop.wander(false);await window.desktop.setEdgeHiding(false);await window.desktop.movePet(-700,-100)});
   const before=await page.evaluate(()=>JSON.parse(localStorage.getItem('ramu-house-save-v1')));

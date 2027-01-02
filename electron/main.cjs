@@ -85,6 +85,9 @@ let rendererURL = '';
 let petMode = false;
 let normalBounds = null;
 let petBounds = null;
+// During play the transparent host covers one work area. The saved pet
+// rectangle remains its small logical anchor, never the temporary host.
+let desktopGame = null;
 let normalAlwaysOnTop = false;
 let changingMode = false;
 let saveTimer = null;
@@ -137,6 +140,7 @@ function getDesktopState() {
   const petWorkArea=petMode&&mainWindow&&!mainWindow.isDestroyed()?screen.getDisplayMatching(currentPetBounds()).workArea:null;
   return {
     petMode,
+    desktopGame: desktopGame?.mode ?? null,
     roomFullscreen:Boolean(mainWindow&&!mainWindow.isDestroyed()&&roomFullscreen.isFullscreen()),
     windowVisible: Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized()),
     roomMinimized: Boolean(!petMode && mainWindow && !mainWindow.isDestroyed() && mainWindow.isMinimized()),
@@ -192,14 +196,14 @@ function canWander() {
 }
 
 function canMoveOnDesktop() {
-  return Boolean(!petResizing && mainWindow && !mainWindow.isDestroyed() && canAnimateDesktop({
+  return Boolean(!desktopGame && !petResizing && mainWindow && !mainWindow.isDestroyed() && canAnimateDesktop({
     visible: mainWindow.isVisible() && !mainWindow.isMinimized(), petMode,
     petCanMove, panel: companionPanel, dragging, interacting,
   }));
 }
 
 function canHideAtEdge() {
-  return Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible()
+  return Boolean(!desktopGame && mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible()
     && !mainWindow.isMinimized() && !petResizing && petMode && hasPet && !companionPanel && !petEffectBounds && !dragging && !interacting);
 }
 
@@ -366,7 +370,7 @@ function artworkWindowBounds(base){
  return effectWindowBounds(base,screen.getDisplayMatching(base).workArea,physical,!edgeSide);
 }
 function placePetAt(target,force=false){
-  if(!mainWindow||mainWindow.isDestroyed()||quitting)return;
+  if(desktopGame||!mainWindow||mainWindow.isDestroyed()||quitting)return;
   const point=nativePosition(target);
   if(!point){stopMovement();scheduleWander();return;}
   target={...target,...point};
@@ -393,14 +397,78 @@ function placePetAt(target,force=false){
   if(petArtworkBounds)petArtworkAnchor={x:target.x,y:target.y};
   petBounds={...PET_SIZE,x:target.x,y:target.y};
   if(previousOffset.x!==petOffset.x||previousOffset.y!==petOffset.y||screen.getDisplayMatching(previous).id!==screen.getDisplayMatching(petBounds).id)publishState();
+  return true;
 }
+
+// Called by the same trusted renderer that owns the pet. There is no global
+// mouse or keyboard hook. The renderer handles target clicks and Escape.
+function startDesktopGame(mode){
+  if(!['walk','bubbles','butterfly'].includes(mode))throw new TypeError('Unknown desktop game');
+  if(desktopGame||!petMode||!hasPet||!rendererReady||changingMode||quitting||dragging||
+    petResizing||petEffectBounds||mouseThrough||!mainWindow||mainWindow.isDestroyed()||
+    !mainWindow.isVisible()||mainWindow.isMinimized())return null;
+  const anchor=currentPetBounds();
+  const area={...screen.getDisplayMatching(anchor).workArea};
+  if(!validBounds(area))return null;
+  stopMovement();
+  revealPet();
+  pointerPress=null;
+  companionPanel=false;panelLayout='compact';panelGeometry=null;panelPetAnchor=null;
+  desktopGame={mode,anchor,area};
+  changingMode=true;
+  try{
+    // The butterfly is a short, noninteractive performance. Reserve only
+    // the flight path near the pet and leave other applications clickable.
+    const animation=mode==='butterfly';
+    const bounds=animation?effectWindowBounds(anchor,area,{
+      x:-240*petScale,y:-150*petScale,width:640*petScale,height:430*petScale
+    },true):area;
+    changeMousePassthrough(false);
+    applyMinimum(bounds,true);
+    mainWindow.setBounds(bounds,false);
+    const actual=mainWindow.getBounds();
+    petOffset={x:anchor.x-actual.x,y:anchor.y-actual.y};
+    if(!animation)mainWindow.focus();
+  }catch(error){
+    console.warn('Unable to open desktop game:',error.message);
+    endDesktopGame();
+    return null;
+  }finally{changingMode=false;}
+  if(!desktopGame)return null;
+  publishState();
+  return {x:petOffset.x/petScale,y:petOffset.y/petScale};
+}
+
+function endDesktopGame(position){
+  if(!desktopGame)return;
+  const {anchor,area,mode}=desktopGame;
+  desktopGame=null;
+  if(!mainWindow||mainWindow.isDestroyed()||quitting)return;
+  // The host and anchors are in display DIPs. The renderer supplies CSS
+  // coordinates relative to the game, so convert them exactly once.
+  const origin=mainWindow.getBounds();
+  const target=mode!=='butterfly'&&nativePosition(position)
+    ?fitPetBounds({x:origin.x+position.x*petScale,y:origin.y+position.y*petScale},area)
+    :clampBounds(anchor,PET_SIZE);
+  // Never leave a full-screen input surface behind if a display disappears
+  // during the first setBounds call. Retry against the surviving display.
+  if(!placePetAt(target,true)&&!placePetAt(clampBounds(anchor,PET_SIZE),true)){
+    mainWindow.hide();
+  }
+  wanderAnchor={...currentPetBounds()};
+  changeMousePassthrough(false);
+  publishState();
+  scheduleSave();
+  scheduleWander();
+}
+
 function preparePetDrag(){
-  if(!petMode||mouseThrough||petEffectBounds)return false;
+  if(desktopGame||!petMode||mouseThrough||petEffectBounds)return false;
   pointerPress={point:screen.getCursorScreenPoint(),base:currentPetBounds()};return true;
 }
 function startPetDrag(paintedOffset){
   if(paintedOffset!==undefined&&(!paintedOffset||Array.isArray(paintedOffset)||typeof paintedOffset.x!=='number'||typeof paintedOffset.y!=='number'||!Number.isFinite(paintedOffset.x)||!Number.isFinite(paintedOffset.y)||Math.abs(paintedOffset.x)>82||Math.abs(paintedOffset.y)>92))throw new TypeError('Painted pet offset must be a finite bounded screen-coordinate vector');
-  if(!petMode||mouseThrough||petEffectBounds)return false;
+  if(desktopGame||!petMode||mouseThrough||petEffectBounds)return false;
   const offset=paintedOffset?{x:paintedOffset.x*petScale,y:paintedOffset.y*petScale}:(edgeSide?edgeOffset(edgeSide,edgePose,petAppearance):{x:0,y:0});draggingFromEdge=Boolean(edgeSide)||Boolean(offset.x||offset.y);
   if(companionPanel)changeCompanionPanel(false);
   const base=currentPetBounds();revealPet();dragging=true;stopMovement();
@@ -418,6 +486,7 @@ function dragPetToCursor(){
   placePetAt(target);return true;
 }
 function endPetDrag(){
+  if(desktopGame)return false;
   const clickOnly=pointerPress&&!dragging;
   dragPetToCursor();clearInterval(dragPoll);dragPoll=null;pointerPress=null;cursorDrag=null;
   if(clickOnly)return true;
@@ -434,7 +503,7 @@ function movePet(dx, dy) {
     || Math.abs(dx) > 10000 || Math.abs(dy) > 10000) {
     throw new TypeError('Pet movement must use finite screen-coordinate deltas');
   }
-  if (!petMode || petEffectBounds) return false; // Keep a running spell anchored.
+  if (desktopGame || !petMode || petEffectBounds) return false;
   revealPet();
   if (companionPanel) changeCompanionPanel(false);
   stopMovement();
@@ -482,7 +551,7 @@ function changePetCanMove(enabled) {
 
 function changeMousePassthrough(ignore) {
   if (typeof ignore !== 'boolean') throw new TypeError('Mouse passthrough must be a boolean');
-  const enabled = petMode && !petResizing && (mouseThrough||ignore);
+  const enabled = petMode && !petResizing && (desktopGame ? desktopGame.mode==='butterfly' : mouseThrough||ignore);
   if (enabled === mousePassthrough) return;
   // Forward mouse movement so the renderer can make the pet interactive again
   // when the cursor returns from transparent pixels. X11 forwarding differs
@@ -500,6 +569,7 @@ function changeAlwaysOnTop(enabled,petOnly=false){
 }
 function changeMouseThrough(enabled){
  if(typeof enabled!=='boolean')throw new TypeError('Mouse through must be a boolean');
+ if(enabled)endDesktopGame();
  mouseThrough=enabled;
  if(enabled&&companionPanel)changeCompanionPanel(false);
  if(enabled){clearInterval(dragPoll);dragPoll=null;cursorDrag=null;pointerPress=null;dragging=false;interacting=false;stopMovement();}
@@ -510,6 +580,7 @@ function changePetDetailsOnHover(enabled){
  petDetailsOnHover=enabled;saveWindowState();publishState();
 }
 function currentPetBounds(){
+ if(desktopGame)return {...desktopGame.anchor};
  if(petMode&&petEffectBounds&&petEffectAnchor)return {...PET_SIZE,...petEffectAnchor};
  if(petMode&&companionPanel&&panelPetAnchor)return {...PET_SIZE,...panelPetAnchor};
  if(petMode&&petArtworkBounds&&petArtworkAnchor&&!companionPanel)return {...PET_SIZE,...petArtworkAnchor};
@@ -531,7 +602,7 @@ function syncPetWindowAnchor(){
   if(alignCompanionPanel(mainWindow.getBounds()))publishState();
   return;
  }
- const anchor=petEffectBounds?petEffectAnchor:petArtworkBounds?petArtworkAnchor:null;
+ const anchor=desktopGame?.anchor??(petEffectBounds?petEffectAnchor:petArtworkBounds?petArtworkAnchor:null);
  if(!anchor)return;
  const actual=mainWindow.getBounds(),next={x:anchor.x-actual.x,y:anchor.y-actual.y};
  if(next.x===petOffset.x&&next.y===petOffset.y)return;
@@ -539,7 +610,7 @@ function syncPetWindowAnchor(){
 }
 function changePetEffectBounds(effect){
  if(effect!==null&&(!effect||Array.isArray(effect)||['x','y','width','height'].some(key=>typeof effect[key]!=='number'||!Number.isFinite(effect[key]))||Math.abs(effect.x)>4096||Math.abs(effect.y)>4096||effect.width<=0||effect.height<=0||effect.width>4096||effect.height>4096))throw new TypeError('Invalid pet effect bounds');
- if(!petMode||JSON.stringify(effect)===JSON.stringify(petEffectBounds))return getDesktopState();
+ if(desktopGame||!petMode||JSON.stringify(effect)===JSON.stringify(petEffectBounds))return getDesktopState();
  if(effect&&companionPanel)changeCompanionPanel(false);
  stopMovement();
  if(effect)revealPet();
@@ -562,6 +633,7 @@ function changePetEffectBounds(effect){
  * and the saved logical pet anchor keep their normal behaviour. */
 function changePetArtworkBounds(bounds){
  if(bounds!==null&&(!bounds||Array.isArray(bounds)||['x','y','width','height'].some(key=>typeof bounds[key]!=='number'||!Number.isFinite(bounds[key]))||Math.abs(bounds.x)>4096||Math.abs(bounds.y)>4096||bounds.width<=0||bounds.height<=0||bounds.width>4096||bounds.height>4096))throw new TypeError('Invalid pet artwork bounds');
+ if(desktopGame)return getDesktopState();
  if(bounds===null)petArtworkResetRequested=true;else petArtworkResetRequested=false;
  if(JSON.stringify(bounds)===JSON.stringify(petArtworkBounds))return getDesktopState();
  const base=petMode?currentPetBounds():null;
@@ -584,7 +656,7 @@ function changeCompanionPanel(open, layout = 'compact') {
   if (typeof open !== 'boolean') throw new TypeError('Companion panel visibility must be a boolean');
   if (!['compact', 'classic', 'profile','chat'].includes(layout)) throw new TypeError('Unknown companion layout');
   const nextLayout = open && layout === 'chat' ? 'chat' : 'compact';
-  if (!petMode || (open === companionPanel && nextLayout === panelLayout)) return getDesktopState();
+  if (desktopGame || !petMode || (open === companionPanel && nextLayout === panelLayout)) return getDesktopState();
   if (open) { changePetEffectBounds(null);revealPet(); }
   stopMovement();
   const base = currentPetBounds();
@@ -609,7 +681,7 @@ function changeCompanionPanel(open, layout = 'compact') {
 
 function changePetScale(scale,anchor=null){
  if(typeof scale!=='number'||!Number.isFinite(scale)||scale<.5||scale>3)throw new TypeError('拉姆大小须在 0.5 到 3 倍之间');
- if(petEffectBounds||dragging)throw new Error('请等当前动作结束后再调整大小');
+ if(desktopGame||petEffectBounds||dragging)throw new Error('请等当前动作结束后再调整大小');
  const base=petMode?currentPetBounds():petBounds,oldSize=PET_SIZE,open=companionPanel,layout=panelLayout;
  if(open)changeCompanionPanel(false);
  stopMovement();revealPet();applyPetMetrics(Math.round(scale*100)/100);
@@ -624,6 +696,7 @@ function changePetScale(scale,anchor=null){
 let petResizing=false,petResizeTimer=null,petResizeOriginal=null;
 async function openSizeEditor(){
  if(!mainWindow||mainWindow.isDestroyed()||quitting||!hasPet)return false;
+ endDesktopGame();
  if(petEffectBounds||dragging)return false;
  if(!petMode)await changePetMode(true);
  changeCompanionPanel(false);revealPet();stopMovement();
@@ -777,6 +850,7 @@ function settleNativeMode(value){
 }
 function changePetMode(enabled) {
   if (typeof enabled !== 'boolean') throw new TypeError('Pet mode must be a boolean');
+  if(!enabled)endDesktopGame();
   roomResizer.end();if(petResizing)finishPetResize(true);
   if(enabled&&(roomFullscreen.isFullscreen()||roomFullscreen.isChanging()))return roomFullscreen.set(false).then(()=>changePetMode(enabled));
   if (enabled === petMode) return settleNativeMode(petMode);
@@ -846,6 +920,7 @@ function iconPath(filename) {
 
 function hideToTray() {
   if (!mainWindow || mainWindow.isDestroyed()) return;
+  endDesktopGame();
   roomResizer.end();
   if(roomFullscreen.isFullscreen()||roomFullscreen.isChanging()){void roomFullscreen.set(false).then(()=>hideToTray()).catch(error=>console.error(error.message));return;}
   dragging = false;clearInterval(dragPoll);dragPoll=null;pointerPress=null;cursorDrag=null;
@@ -883,6 +958,7 @@ function showFromTray(home = false) {
 function showWindow(view) {
   if (quitting) return;
   if (!mainWindow || mainWindow.isDestroyed()) { createWindow(); return; }
+  endDesktopGame();
   if (!rendererReady) { void startupRecovery?.show(); return; }
   if (view === 'desktop' && (roomFullscreen.isFullscreen() || roomFullscreen.isChanging())) {
     void roomFullscreen.set(false).then(() => showWindow(view)).catch(error => console.error(error.message));
@@ -900,7 +976,7 @@ function showWindow(view) {
 function markRendererReady(adopted) {
   if (typeof adopted !== 'boolean') return;
   hasPet = adopted;
-  if(!adopted)updateTrayStatus(null);
+  if(!adopted){endDesktopGame();updateTrayStatus(null);}
   refreshTrayMenu();
   // React calls this after painting its first correctly sized mode. It also
   // updates adoption state later, without reopening a window hidden to tray.
@@ -914,8 +990,9 @@ function markRendererReady(adopted) {
 function refreshTrayMenu() {
   if (!tray || tray.isDestroyed() || !mainWindow || mainWindow.isDestroyed() || quitting) return;
   const movable = hasPet && petCanMove;
-  const key=JSON.stringify([hasPet,petScale,petMode,petCanMove,wandering,edgeHiding,mouseThrough,petDetailsOnHover,petAlwaysOnTop,mainWindow.isAlwaysOnTop(),updates?.getState().status,Math.floor((updates?.getState().percent??0)/5),updates?.getState().enabled]);if(key===trayMenuKey)return;trayMenuKey=key;
+  const key=JSON.stringify([hasPet,petScale,petMode,desktopGame?.mode,petCanMove,wandering,edgeHiding,mouseThrough,petDetailsOnHover,petAlwaysOnTop,mainWindow.isAlwaysOnTop(),updates?.getState().status,Math.floor((updates?.getState().percent??0)/5),updates?.getState().enabled]);if(key===trayMenuKey)return;trayMenuKey=key;
   tray.setContextMenu(Menu.buildFromTemplate([
+    ...(desktopGame?[{label:desktopGame.mode==='butterfly'?'结束蝴蝶动画':'退出桌面游戏',click:()=>endDesktopGame()}]:[]),
     { label: hasPet ? '显示拉姆' : '领养拉姆', click: () => showFromTray() },
     { label: '进入小屋', enabled: hasPet, click: () => showFromTray(true) },
     { label: `大小变换（${Math.round(petScale*100)}%）`,enabled:hasPet,click:openSizeEditor },
@@ -961,7 +1038,7 @@ function startUpdates(){
   macSigned:applicationMetadata.macUpdateSigned===true,
   fetch:(url,options)=>requestBookPack(net,url,options),openPath:file=>shell.openPath(file),
   engineFactory:()=>{const engine=require('electron-updater').autoUpdater;engine.setFeedURL(require('./update-source.cjs').productionUpdateSource(windowsEdition?.edition==='legacy'?windowsEdition.channel:undefined));return engine},
-  prepareInstall:prepareUpdateInstall,isBusy:()=>messageBoard.isOpen()||petResizing||updateRendererBusy||!hasPet||!petMode||companionPanel||dragging||interacting,
+  prepareInstall:prepareUpdateInstall,isBusy:()=>messageBoard.isOpen()||Boolean(desktopGame)||petResizing||updateRendererBusy||!hasPet||!petMode||companionPanel||dragging||interacting,
   onChange:state=>{if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send('updates:state',state);refreshTrayMenu()},
   onAvailable:()=>{void updatePrompts.offerDownload()},
   onReady:()=>{void updatePrompts.offerInstall()},
@@ -1066,6 +1143,8 @@ function registerIPC() {
   handle('desktop:set-interacting', changeInteracting);
   handle('desktop:reveal-pet', revealPet);
   handle('desktop:get-state', getDesktopState);
+  handle('desktop:start-game', startDesktopGame);
+  handle('desktop:end-game', endDesktopGame);
   handle('desktop:move-pet', movePet);
   handle('desktop:start-pet-drag', startPetDrag);
   handle('desktop:end-pet-drag', endPetDrag);
@@ -1080,6 +1159,7 @@ function registerIPC() {
 }
 
 function createWindow() {
+  desktopGame = null;
   petMode = false;
   wandering = wanderPreference;
   dragging = false;
@@ -1141,10 +1221,11 @@ function createWindow() {
   });
   window.setMenu(null);
   window.on('show',()=>publishState());
-  window.on('hide',()=>publishState());
+  window.on('hide',()=>{endDesktopGame();publishState()});
   window.on('move',()=>{syncPetWindowAnchor();scheduleSave()});
   window.on('resize',()=>{syncPetWindowAnchor();scheduleSave()});
-  window.on('blur',()=>{roomResizer.end();stopPetResizeDrag()});
+  window.on('blur',()=>{if(desktopGame?.mode!=='butterfly')endDesktopGame();roomResizer.end();stopPetResizeDrag()});
+  window.on('unresponsive',()=>endDesktopGame());
   window.on('hide',()=>{roomResizer.end();if(petResizing)finishPetResize(false)});
   window.on('enter-full-screen',()=>roomResizer.end());
   window.on('closed',()=>{roomResizer.end();stopPetResizeDrag()});
@@ -1159,6 +1240,7 @@ function createWindow() {
     saveWindowState();
   });
   window.on('closed', () => {
+    desktopGame=null;
     clearInterval(dragPoll);pointerPress=null;cursorDrag=null;
     stopMovement();
     clearTimeout(edgeTimer);
@@ -1168,10 +1250,10 @@ function createWindow() {
   window.webContents.on('did-finish-load', () => {
     if (!window.isDestroyed()) publishState(true);
   });
-  window.webContents.on('render-process-gone', () => { rendererReady=false; });
+  window.webContents.on('render-process-gone', () => { rendererReady=false;endDesktopGame(); });
   window.webContents.on('did-start-navigation', (_event, _url, isInPlace, isMainFrame) => {
     if(isMainFrame&&!isInPlace)ramChat.cancelAll();
-    if (isMainFrame && !isInPlace) rendererReady=false;
+    if (isMainFrame && !isInPlace) {rendererReady=false;endDesktopGame();}
   });
   window.webContents.on('will-navigate', (event, target) => {
     if (!isOurURL(target)) event.preventDefault();
@@ -1244,6 +1326,7 @@ if (!app.requestSingleInstanceLock()) {
     createTray();
     const keepWindowVisible = () => {
       if (!mainWindow || mainWindow.isDestroyed()) return;
+      endDesktopGame();
       stopMovement();
       revealPet();
       const base = petMode ? clampBounds(currentPetBounds(), PET_SIZE) : null;
@@ -1263,6 +1346,7 @@ if (!app.requestSingleInstanceLock()) {
       scheduleWander();
     };
     screen.on('display-removed', keepWindowVisible);
+    screen.on('display-added', ()=>endDesktopGame());
     screen.on('display-metrics-changed', keepWindowVisible);
     app.on('activate', () => {
       showFromTray();

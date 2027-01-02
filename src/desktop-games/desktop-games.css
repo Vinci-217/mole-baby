@@ -1,0 +1,55 @@
+.companion-layout[data-desktop-game] .compact-pet {
+  left:var(--game-x,var(--classic-pet-x))!important;top:var(--game-y,var(--classic-pet-y))!important;
+  pointer-events:none;transition:none;transform:none;
+}
+.companion-layout[data-desktop-game] .desktop-character {pointer-events:none}
+.companion-layout .desktop-game-layer {
+  position:absolute;inset:0;z-index:20;overflow:hidden;user-select:none;touch-action:none;
+}
+/* A clear pixel would send walk clicks and near misses to the desktop.
+   Release the hit surface as soon as the timed round ends. */
+[data-desktop-game="walk"] .desktop-game-layer {background:rgba(0,0,0,.004);cursor:crosshair}
+[data-desktop-game="bubbles"] .desktop-game-layer[data-done=false]{background:rgba(0,0,0,.004)}
+.desktop-game-layer :is(.desktop-game-target,.desktop-game-net,.desktop-game-glints,.desktop-game-ripple,.desktop-game-burst,.desktop-game-butterfly,.desktop-game-bubble) {
+  position:absolute;left:0;top:0;padding:0;margin:0;line-height:0;overflow:visible;
+  background:transparent;border:0;border-radius:50%;translate:none;transition:none;will-change:transform;
+}
+.desktop-game-layer canvas {display:block;pointer-events:none}
+.desktop-game-layer .desktop-game-bubble {cursor:pointer}
+.desktop-game-layer .desktop-game-bubble:focus-visible {outline:2px solid white}
+.desktop-game-layer .desktop-game-bubble:disabled {pointer-events:none;opacity:1}
+.desktop-game-layer .desktop-game-bubble[hidden] {display:none}
+.desktop-game-layer .desktop-game-hud {
+  position:absolute;top:16px;left:50%;transform:translateX(-50%);white-space:nowrap;cursor:default;
+  display:flex;align-items:center;gap:9px;padding:6px 7px 6px 12px;font-size:13px;
+  background:#fffdf4;border:1.5px solid #cc995d;border-radius:24px;box-shadow:0 3px 9px #451e0830;
+  color:#6c482a;line-height:1.4;font-variant-numeric:tabular-nums;
+}
+.desktop-game-hud strong {font-size:14px}
+.desktop-game-hud span {padding-left:10px;border-left:1px solid #e6cca4}
+.desktop-game-hud time {color:#997237;font-weight:600}
+.desktop-game-hud b {background:#ffe8ae;color:#8c4a11;border-radius:15px;padding:4px 10px}
+.desktop-game-hud button {
+  display:flex;align-items:center;gap:3px;border:1px solid #e7d3b3;background:#fcf2dd;
+  color:#704623;border-radius:20px;padding:5px 9px;line-height:18px;cursor:pointer;font-weight:600;
+}
+.desktop-game-hud button.game-again {background:#e8f6c8;color:#44622b;border-color:#b8d192}
+.desktop-game-hud button:hover {background:#ffda90}
+@media(max-width:485px){
+  .desktop-game-layer .desktop-game-hud {gap:5px;top:5px;font-size:12px}
+  .desktop-game-hud strong,.desktop-game-hud>img,.desktop-game-hud>svg,.desktop-game-hud>canvas {display:none}
+  .desktop-game-hud span {padding:0;border:0}
+}
+
+.desktop-game-layer .desktop-game-hud[data-low=true]{top:auto;bottom:16px}
+.desktop-game-hud button:focus-visible{outline:2px solid #c97410}
+.desktop-game-layer :is(.desktop-game-burst,.desktop-game-ripple,.desktop-game-glints){z-index:1}
+.desktop-game-layer .desktop-game-hud{z-index:2}
+.desktop-game-layer[data-done=true] > canvas{display:none}
+.desktop-game-layer[data-done=true] .desktop-game-hud{max-width:calc(100% - 16px);width:max-content;box-sizing:border-box}
+.desktop-game-layer[data-done=true] .desktop-game-hud span{white-space:normal;text-wrap:balance}
+.desktop-game-layer[data-done=true] .desktop-game-hud button{flex-shrink:0}
+.panel-play .desktop-play button canvas{pointer-events:none;flex:none}
+[data-desktop-game="butterfly"] .desktop-game-layer {z-index:auto;pointer-events:none}
+[data-desktop-game="butterfly"] .compact-pet {z-index:2}
+[data-desktop-game="butterfly"] .desktop-game-butterfly {z-index:3}

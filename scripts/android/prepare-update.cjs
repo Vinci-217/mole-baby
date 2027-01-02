@@ -30,7 +30,7 @@ with zipfile.ZipFile(out,'w',compression=zipfile.ZIP_STORED,allowZip64=True) as 
     manifest_info=zipfile.ZipInfo('manifest.json',date_time=(2020,1,1,0,0,0));manifest_info.compress_type=zipfile.ZIP_DEFLATED;manifest_info.external_attr=0o100644<<16
     archive.writestr(manifest_info,json.dumps(manifest,ensure_ascii=False,separators=(',',':')).encode('utf-8'))
 `;
- cp.execFileSync('python3',['-c',script,apk,target,JSON.stringify(manifest)],{stdio:'inherit'});
+ cp.execFileSync(process.platform==='win32'?'python':'python3',['-c',script,apk,target,JSON.stringify(manifest)],{stdio:'inherit'});
  if(!fs.statSync(target).size||fs.statSync(target).size<apkSize)throw Error('XAPK 生成结果异常。');
  return {name:xapkName,path:target,apkName,manifest};
 }
@@ -49,6 +49,9 @@ async function prepare(){
  fs.copyFileSync(path.join(assets,'resources.zip'),resources);fs.copyFileSync(path.join(assets,'resources.zip.blockmap'),resources+'.blockmap');fs.copyFileSync(path.join(assets,'resource-index.json'),indexFile);
  const priorFile=arg('--previous'),previous=priorFile?JSON.parse(fs.readFileSync(priorFile,'utf8')):process.argv.includes('--fetch-previous')?await publishedManifest():null;
  const manifest={schema:1,channel:'android-preview',packageName:metadata.applicationId,versionCode:code,versionName:element.versionName,minSdk:26,apk:apkDescriptor,bases:previousBases(previous,metadata.applicationId,code,signature.fingerprint),resources:{...describe(resources),revision:index.revision,minAppCode:code,maxAppCode:code,index:describe(indexFile),blockmap:describe(resources+'.blockmap')}};
+ const copy=require('../release-copy.cjs').readReleaseCopy(root);
+ if(!development&&element.versionName!==copy.version)throw Error('APK 版本与更新说明不一致。');
+ if(element.versionName===copy.version)manifest.releaseNotes=copy.text;
  const manifestName=development?'latest-android-development.json':'latest-android.json';fs.writeFileSync(path.join(out,manifestName),JSON.stringify(manifest,null,2)+'\n');
  const xapk=createXapk(target,out,metadata,element),deliver=[name,name+'.blockmap',xapk.name,resourcesName,resourcesName+'.blockmap',path.basename(indexFile),manifestName];fs.writeFileSync(path.join(out,'SHA256SUMS.txt'),deliver.map(f=>hash(path.join(out,f))+'  '+f).join('\n')+'\n');
  console.log(`${development?'开发演练':'固定签名预览'}更新产物已生成：${out}；未发布。APK ${Math.round(apkDescriptor.size/1024/1024)} MiB，XAPK ${Math.round(fs.statSync(xapk.path).size/1024/1024)} MiB，保留 ${manifest.bases.length} 个历史差量基线。`);

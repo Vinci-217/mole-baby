@@ -29,7 +29,8 @@ export function roomFurnitureAction(id:string):RoomFurnitureAction|undefined {
   return Object.hasOwn(motions,id)?motions[id]:undefined;
 }
 export const roomFurnitureRemark = (id: string) => id === ROOM_MAGIC_MIRROR ? mirrorRemark : undefined;
-export const isRamFurniture = (id: string) => roomFurnitureAction(id)?.includesPet === true || roomFurnitureRemark(id) !== undefined;
+import {DIARY_ID} from './ram-diary';
+export const isRamFurniture = (id: string) => id===DIARY_ID || roomFurnitureAction(id)?.includesPet === true || roomFurnitureRemark(id) !== undefined;
 export function isFurnitureEffect(id: string) {
   return roomFurnitureAction(id)?.includesPet === false;
 }

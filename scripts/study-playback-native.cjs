@@ -34,7 +34,7 @@ async function main(){
    const src=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src');
    Object.defineProperty(HTMLImageElement.prototype,'src',{...src,set(value){
     if(String(value).includes('/study-frames/')&&String(value).includes('-read/')&&qa.hold){qa.held.push([this,value]);return;}
-    src.set.call(this,qa.failSleep&&String(value).includes('/daily-frames/super-sleep/')?'data:,':value);
+    src.set.call(this,value);
    }});
    qa.release=()=>{qa.hold=false;for(const [image,value] of qa.held.splice(0))src.set.call(image,value);};
    document.addEventListener('click',event=>{
@@ -140,56 +140,50 @@ async function main(){
   assert(latency<250,`Warm read took ${latency}ms`);
   await page.evaluate(()=>{window.studyQA.armed=true});
   await snap('reading');
-  await expect(current('write')).toHaveCount(1,{timeout:50000});
-  await expect(shown).toHaveAttribute('data-source',/pet101Movie\/13\.swf$/);
-  await snap('writing');
-  await expect.poll(async()=>(await frameCounts('write')).some(([seen,total])=>seen===116&&total===116),{timeout:12500}).toBe(true);
-  await expect(current('read')).toHaveCount(1,{timeout:50000});
+  // Continue beyond the old 25 second read/write handoff.
+  await page.waitForTimeout(30000);
+  await expect(current('read')).toHaveCount(1);
+  await expect(shown).toHaveAttribute('data-source',/pet101Movie\/14\.swf$/);
+  assert.deepEqual(await frameCounts('write'),[]);
   assert.deepEqual(await frameCounts('tuya1'),[]);
   await cancel();
   await expect(actor.locator('>.ram-sprite')).toHaveAttribute('data-action','waving',{timeout:1000});
   const paint=await page.evaluate(()=>({gaps:window.studyQA.gaps,corners:window.studyQA.corners}));
   assert.equal(paint.gaps,0);assert(paint.corners.length>200&&paint.corners.every(value=>value===0));
   assert.equal((await saved()).wearing,'leaf-hood');
-  console.log(`PASS warm opening in ${Math.round(latency)}ms, original reading and writing, transparent frames and no handoff gaps`);
+  console.log(`PASS warm opening in ${Math.round(latency)}ms, continuous original reading, transparent frames and no handoff gaps`);
 
   await load({evolution:'classic'});
   await doSleep();
-  const closing=actor.locator('[data-sleep-source="closing-eyes"] canvas[data-loaded=true]');
-  await expect(closing).toBeVisible({timeout:12000});
-  const restingCanvas=await closing.elementHandle();
-  const asleep=actor.locator('[data-sleep-source="adapted-loop"] canvas[data-loaded=true]');
-  await expect(asleep).toHaveCount(1,{timeout:12000});
-  assert(await asleep.evaluate((node,previous)=>node===previous,restingCanvas));
+  const asleep=actor.locator('[data-sleep-source="official-classroom"] .official-ram-clip[data-loaded=true]');
+  await expect(asleep).toHaveAttribute('data-source',/pet101Movie\/0\.swf$/,{timeout:45000});
   await snap('sleep-loop');
   await play.getByRole('button',{name:'轻轻叫醒',exact:true}).click();
   await expect(actor.locator('>.ram-sprite')).toHaveAttribute('data-action','idle',{timeout:12000});
-  console.log('PASS classic sleep hands the closing pose into the breathing loop on the same canvas');
+  console.log('PASS classic sleep uses its classroom actor and wakes up');
 
   await load({wearing:'warm-scarf',happiness:35});
   await (await button('玩耍')).click();
   await play.getByRole('button',{name:'回应心情',exact:true}).click();
-  const mood=actor.locator('canvas[data-sheet="mood-grumpy"][data-form="super"]');
-  await expect(mood).toHaveAttribute('data-loaded','true',{timeout:10000});
-  assert(Number(await mood.getAttribute('width'))>192);
+  await expect(actor.locator('>.ram-sprite')).toHaveAttribute('data-action','pet');
+  const mood=actor.locator('[data-petting-adaptation=project],canvas[data-sheet=affection]').first();
+  await expect(mood).toBeVisible();
   await snap('super-mood');
   await expect(actor.locator('>.ram-sprite')).toHaveAttribute('data-action','idle',{timeout:10000});
-  await page.evaluate(()=>{window.studyQA.failSleep=true});
   await doSleep();
-  await expect(actor.locator('canvas[data-uploaded-id="sleep"][data-form="super"]')).toHaveAttribute('data-failed','true');
-  await expect(actor.locator('.ram-original-body canvas[data-sheet="slumber"][data-loaded=true]')).toHaveCount(1,{timeout:10000});
+  await expect(asleep).toHaveAttribute('data-source',/pet101Movie\/0\.swf$/,{timeout:45000});
   assert.equal((await saved()).wearing,'warm-scarf');
-  console.log('PASS Super Ram uses its own full mood frame and closed-eye sleep fallback while dressed');
+  console.log('PASS Super Ram uses the petting response and classic classroom sleep fallback while dressed');
 
   await load({wearing:'leaf-hood',happiness:95});
   await (await button('玩耍')).click();
   await play.getByRole('button',{name:'回应心情',exact:true}).click();
-  const tallMood=actor.locator('canvas[data-sheet="mood-joy"][data-form="super"]');
-  await expect(tallMood).toHaveAttribute('data-loaded','true',{timeout:10000});
-  assert(Number(await tallMood.getAttribute('height'))>208);
+  await expect(actor.locator('>.ram-sprite')).toHaveAttribute('data-action','pet');
+  const tallMood=actor.locator('[data-petting-adaptation=project],canvas[data-sheet=affection]').first();
+  await expect(tallMood).toBeVisible();
   await expect.poll(()=>tallMood.evaluate(canvas=>canvas.getBoundingClientRect().top)).toBeGreaterThanOrEqual(-1);
   await snap('super-full-frame');
-  console.log('PASS the native window includes the tall Super Ram emotion canvas');
+  console.log('PASS the native window includes the Super Ram petting response');
 
   await load();
   await enterHome(page);

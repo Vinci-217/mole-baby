@@ -9,7 +9,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'artifacts/wardrobe-i
   await page.evaluate(snapshot=>{
    if(localStorage.getItem('ramu-house-save-v1'))return;
    for(const [key,value] of Object.entries(snapshot))localStorage.setItem(key,value);
-   const pet=JSON.parse(localStorage.getItem('ramu-house-save-v1'));Object.assign(pet,{lastTick:Date.now(),growth:180,growthLocked:true,wearing:'original-1200041',sleeping:false});delete pet.evolution;delete pet.activity;delete pet.outing;
+   const pet=JSON.parse(localStorage.getItem('ramu-house-save-v1'));Object.assign(pet,{education:{lessons:{...pet.education?.lessons,drawing:1},graduated:{...pet.education?.graduated,drawing:Date.now()}},lastTick:Date.now(),growth:180,growthLocked:true,wearing:'original-1200041',sleeping:false});delete pet.evolution;delete pet.activity;delete pet.outing;
    pet.wardrobe=[...new Set([...pet.wardrobe,'original-1200041'])];pet.stats={hunger:85,thirst:85,cleanliness:85,happiness:85,health:100,energy:85};
    localStorage.setItem('ramu-house-save-v1',JSON.stringify(pet));localStorage.setItem('ramu-house-preferences-v2',JSON.stringify({sound:false,gameSound:false,lively:false,presence:false,outings:false,roomWander:false}));
   },snapshot);

@@ -49,7 +49,10 @@
   // player owns its own AVM, so original exported class names cannot collide.
   // Inactive sources have no audio and no running timeline.
   if(player){
-   if(ready&&visible&&clip?.kind==='outfit'&&engineKey){player.ruffle().volume=0;player.ruffle().suspend();player.style.visibility='hidden';engines.set(engineKey,{player,clip,lastPose});}
+   // A parked classroom sleep loop is already registered. Reuse the same
+   // actor on remount instead of destroying its still-resuming audio context.
+   const sameSleep=looping&&request.value.loop&&request.value.id===id&&clip?.kind==='school'&&/\/lahmMovie\/pet\d+Movie\/0\.swf$/.test(clip.path);
+   if(ready&&visible&&(clip?.kind==='outfit'||sameSleep)&&engineKey){player.ruffle().volume=0;player.ruffle().suspend();player.style.visibility='hidden';engines.set(engineKey,{player,clip,lastPose});}
    else player.remove();
    player=null;
   }

@@ -1,3 +1,4 @@
+import {activeTouches,paintGroundTouch,paintFlightTouch} from '../desktop-games/touch'
 import {dailyFrameSpec} from '../daily-frames';
 import {classicSheetPlan,canPreloadDrag,type ClassicSheet} from '../classic-sheet-plan';
 import FrameClipPlayer from './FrameClipPlayer';
@@ -7,7 +8,7 @@ import OfficialTransformation from './OfficialTransformation';
 import {ambientOriginalClip,originalActionClip,originalItemClip,playbackForm,playsInReducedMotion,usesTransformationSmoke} from '../pet-original-actions';
 import {needGesture} from '../need-gesture';
 import NeedActionCue from './NeedActionCue';
-import {isOfficialAction} from '../official-clips';
+import {isOfficialAction,sleepSources} from '../official-clips';
 import {originalStudyActivity,originalStudyFrames} from '../ram-study';
 import {preloadRestFrames} from '../ram-rest';
 import {uploadedMotion,UPLOADED_TOYS} from '../uploaded-actions';
@@ -217,10 +218,14 @@ function ClassicFrames({ form, color, fromColor, action, actionId, itemMotion, s
       paintSocialCue(canvas, form === 'junior' ? 1 : form === 'middle' ? 2 : form === 'senior' ? 3 : 4, action, elapsed, reduced, ['super','water','wood','fire'].includes(form) ? form as Evolution : undefined)
       const mix=itemMotion?.gesture==='recolor'?colorBlend(elapsed,itemMotion.duration,media.matches):1
       const grounded = pose.sheet!=='slumber' && pose.sheet!=='yawn' && sheets.grounded && usesGroundedPose(form,action) ? groundedMotion(form,action,elapsed,flightClock.current,reduced,eyePosition.current) : null
-      // The original middle-form foliage follows its own slower spring. Read
-      // inline data only; do not measure layout or move the eyes independently.
-      if(grounded&&form==='middle'&&!media.matches)grounded.leafAngle+=Number(canvas.closest<HTMLElement>('.ram-sprite')?.style.getPropertyValue('--pull-leaf')||0)
       const root=canvas.closest<HTMLElement>('.ram-sprite');
+      if(grounded&&!media.matches){
+        if(form==='middle')grounded.leafAngle+=Number(root?.style.getPropertyValue('--pull-leaf')||0)
+        // Only the desktop games set this cue. Reuse the atlas's half blink
+        // and happy eyelids, leaving the normal idle clock untouched.
+        const lids=root?.dataset.gameLids
+        if(lids==='1'||lids==='2')grounded.frame=Number(lids)
+      }
       const drag=isDragForm(form)&&sheets.drag&&(action==='drag'||['idle','waiting'].includes(action)&&root?.dataset.pullPhase==='release')?sampleDragPose(form,Number(root?.style.getPropertyValue('--drag-view')||0),Number(root?.style.getPropertyValue('--drag-distance')||0),media.matches):null;
       const gentle=Boolean(itemMotion),affection=action==='pet'&&(media.matches||elapsed>=180&&elapsed<2200);
       const sheet=drag?'drag':affection?'affection':gentle?'gentle':grounded?'grounded':pose.sheet??'classic', frame=drag?drag.frame:affection?affectionFrame(elapsed,media.matches):gentle?sampleGentleMouth(itemMotion!,elapsed,media.matches):grounded?.frame??pose.frame, row=drag?drag.row:affection||gentle||grounded?0:pose.row
@@ -234,12 +239,14 @@ function ClassicFrames({ form, color, fromColor, action, actionId, itemMotion, s
       canvas.style.objectFit=registration.scaleX===registration.scaleY?'':'fill';
       canvas.dataset.dragOriginX=String(origin[0]);canvas.dataset.dragOriginY=String(origin[1])
       canvas.dataset.registrationX=String(registration.scaleX);canvas.dataset.registrationY=String(registration.scaleY)
-      const signature = `${sheet}:${row}:${frame}:${Math.round(mix*255)}:${grounded?`${grounded.eyeX.toFixed(2)}:${grounded.eyeY.toFixed(2)}:${grounded.leafAngle.toFixed(2)}`:''}`
+      const touch=grounded&&!media.matches&&root?activeTouches.get(root):undefined
+      const signature = `${touch?.t??''}:${sheet}:${row}:${frame}:${Math.round(mix*255)}:${grounded?`${grounded.eyeX.toFixed(2)}:${grounded.eyeY.toFixed(2)}:${grounded.leafAngle.toFixed(2)}`:''}`
       if (signature !== previous) {
         context.clearRect(0, 0, drawWidth, drawHeight)
         const target=sheet==='drag'?sheets.drag!:sheet==='affection'?sheets.affection:sheet==='gentle'?sheets.gentle:sheet==='grounded'?sheets.grounded!:sheet==='yawn'?sheets.yawn:sheet==='slumber'?sheets.slumber:sheet==='care'?sheets.care:sheet==='item'?sheets.item:sheets.classic
         const old=sheets.previous?.[sheet==='drag'?6:sheet==='gentle'?5:sheet==='slumber'?4:sheet==='grounded'?3:sheet==='care'?1:sheet==='item'?2:0]
         const draw=(source:HTMLCanvasElement)=>{
+          if(touch&&!drag&&!affection){paintGroundTouch(context,source,frame,touch);return}
           context.drawImage(source,frame*drawWidth,row*drawHeight,drawWidth,drawHeight,0,0,drawWidth,drawHeight)
           if(grounded&&!affection&&!drag){
             if(frame===0)context.drawImage(source,3*CELL_WIDTH,0,CELL_WIDTH,CELL_HEIGHT,grounded.eyeX,grounded.eyeY,CELL_WIDTH,CELL_HEIGHT)
@@ -420,13 +427,15 @@ const flightActions=new Set(['idle','waiting','still','drag','pet','focus','mood
 function hasFlightRig(form:string,action:string):form is FlightForm{return ['senior','classic','super'].includes(form)&&flightActions.has(action)}
 /** Drag speed changes the senior loop's playback rate. Each selected frame
  * retains the source's body, leaf placements and perspective. */
-function OriginalFlightFrames({form,color,action,actionId,startedAt,onError,onActionEnd,rawDaily=false}:{rawDaily?:boolean;form:FlightForm;color:PetColor;action:string;actionId?:number|string;startedAt:number;onError:()=>void;onActionEnd?:()=>void}){
+function OriginalFlightFrames({form,color,action,actionId,startedAt,onError,onActionEnd,sound,rawDaily=false}:{sound?:boolean;rawDaily?:boolean;form:FlightForm;color:PetColor;action:string;actionId?:number|string;startedAt:number;onError:()=>void;onActionEnd?:()=>void}){
  const ref=useRef<HTMLCanvasElement>(null),phase=useRef(0),fan=useRef(createFanMotion());
+ const voice=useRef(sound);voice.current=sound;
  const end=useRef(onActionEnd),error=useRef(onError);end.current=onActionEnd;error.current=onError;
  usePaintReadiness(ref,`${form}:${color}:${action}:${actionId??0}`);
  useEffect(()=>{
   const canvas=ref.current,context=canvas?.getContext('2d');if(!canvas||!context)return;
   let live=true,request=0,last=0,finished=false,source:HTMLCanvasElement|null=null,previous='',began:number|undefined;
+  const audio=action==='pet'?createPetSoundClock(socialSoundScore(action),()=>voice.current===true):null;
   const media=matchMedia('(prefers-reduced-motion: reduce)'),spec=flight.forms[form];
   const drawCell=(sheet:HTMLCanvasElement,index:number)=>context.drawImage(sheet,index%8*192,Math.floor(index/8)*208,192,208,0,0,192,208);
   const paint=(now:number)=>{
@@ -437,18 +446,26 @@ function OriginalFlightFrames({form,color,action,actionId,startedAt,onError,onAc
    const interactive=form==='senior'&&direction==='down';
    began??=Math.max(startedAt,now)
    const elapsed=Math.max(0,now-began),speed=parseFloat(root?.style.getPropertyValue('--drag-horizontal-speed')||'0');
-   if(interactive)stepFanMotion(fan.current,delta,speed,action==='pet'?elapsed:null,reduced);
-   phase.current+=delta*(interactive&&!rawDaily?1+Math.max(0,fan.current.speed-.28)*.55:1);
+   // Petting continues the original front loop at source fps. Only a drag
+   // changes playback speed, and only the games apply their contact poses.
+   const beat=reduced?1:Number(root?.dataset.gameBeat||1);
+   if(interactive)stepFanMotion(fan.current,delta,speed,reduced);
+   const dragRate=interactive&&!rawDaily&&action==='drag'?1+Math.max(0,fan.current.speed-.28)*.55:1;
+   phase.current+=delta*beat*dragRate;
    const pose=sourceFlightPose(clip,reduced?0:phase.current,flight.fps);
-   const index=interactive&&root?.dataset.crownHidden==='true'?flight.forms.senior.bodyIndex:pose.index,signature=String(index);
+   const touch=!reduced&&action!=='pet'&&direction==='down'&&root?activeTouches.get(root):undefined;
+   const index=interactive&&root?.dataset.crownHidden==='true'?flight.forms.senior.bodyIndex:pose.index;
+   const signature=index+':'+(touch?.t??'');
    if(signature!==previous){
-    context.clearRect(0,0,192,208);drawCell(source,index);
+    context.clearRect(0,0,192,208);
+    if(touch)paintFlightTouch(context,source,index,touch);
+    else drawCell(source,index);
     previous=signature;
    }
-
+   audio?.tick(elapsed);
    paintSocialCue(canvas,form==='senior'?3:4,action,elapsed,reduced,form==='senior'?undefined:form);
    canvas.dataset.loaded='true';canvas.dataset.loadedColor=color;canvas.dataset.frame=String(index);canvas.dataset.sourceFrame=String(pose.sourceFrame);canvas.dataset.frameCount=String(clip.frames.length);canvas.dataset.row=String(Math.floor(index/8));canvas.dataset.direction=direction;
-   if(interactive){canvas.dataset.fanSpeed=fan.current.speed.toFixed(3);canvas.dataset.fanAngle=fan.current.angle.toFixed(3);canvas.dataset.fanBlades=String(flight.forms.senior.bladeCount);canvas.dataset.rotorFrame=String(pose.sourceFrame)}
+   if(interactive){canvas.dataset.fanSpeed=fan.current.speed.toFixed(3);canvas.dataset.fanBlades=String(flight.forms.senior.bladeCount);canvas.dataset.rotorFrame=String(pose.sourceFrame)}
    const duration=getRamActionDuration(action,form);
    if(duration!==null&&elapsed>=duration&&!finished){finished=true;end.current?.()}
    if(!still&&(!media.matches||duration!==null))request=requestAnimationFrame(paint);
@@ -457,7 +474,7 @@ function OriginalFlightFrames({form,color,action,actionId,startedAt,onError,onAc
   void getTintedSheet(form,color,'flight').then(sheet=>{if(live){source=sheet;resume()}}).catch(()=>{if(live)error.current()});
   const stopWatching=onPlaybackVisibilityChange(resume)
   canvas.addEventListener('ram-wardrobe-change',resume);media.addEventListener('change',resume);
-  return()=>{live=false;cancelAnimationFrame(request);canvas.removeEventListener('ram-wardrobe-change',resume);stopWatching();media.removeEventListener('change',resume)};
+  return()=>{live=false;audio?.stop();cancelAnimationFrame(request);canvas.removeEventListener('ram-wardrobe-change',resume);stopWatching();media.removeEventListener('change',resume)};
  },[form,color,action,actionId,startedAt,rawDaily]);
  return <canvas ref={ref} width={192} height={208} className="ram-classic-frame ram-original-flight" data-sheet="flight" data-form={form} data-color={color} aria-hidden="true"/>;
 }
@@ -522,7 +539,7 @@ function ClassicSuperFrames({color,action,actionId,onActionEnd,onError}:{color:P
  return <canvas ref={ref} width={192} height={208} className="ram-classic-frame" data-form="classic" data-color={color} aria-hidden="true"/>;
 }
 
-export default function RamVisual({ rawDaily: _rawDaily=false, color, companionId=0, stage:actualStage, evolution:actualEvolution, action:requestedAction = 'idle', sleeping = false, sleepIntro=false, peeking = false, peekSide = 'right', edgeEntry, fromColor, sound = false, gameSound=sound, soundVolume=.45, className = '', actionId, itemId, gaze, dragTilt = 0, dragging = false, shaking = false, paused=false, onActionPainted, onActionEnd, studyFallback }: RamProps&{studyFallback?:ReactNode}) {
+export default function RamVisual({ rawDaily: _rawDaily=false, color, companionId=0, stage:actualStage, evolution:actualEvolution, action:requestedAction = 'idle', sleeping = false, sleepIntro=false, peeking = false, peekSide = 'right', edgeEntry, fromColor, sound = false, gameSound=sound, soundVolume=.45, className = '', actionId, itemId, gaze, dragTilt = 0, dragging = false, shaking = false, paused=false, onActionPainted, onActionEnd, loopStudy, studyFallback }: RamProps&{studyFallback?:ReactNode}) {
   // Backpack and desktop football share the complete,
   // form-specific source timeline (including the divine/elemental forms).
   const action=effectiveRamAction({action:requestedAction,stage:actualStage,sleeping,dragging,shaking});
@@ -536,7 +553,7 @@ export default function RamVisual({ rawDaily: _rawDaily=false, color, companionI
   if(playClock.current.key!==eventKey)playClock.current={key:eventKey,began:undefined}
   const form: Form = stage === 4 ? evolution ?? 'super' : stage <= 1 ? 'junior' : stage === 2 ? 'middle' : 'senior'
   const football=stage>0&&Boolean(footballSpec(form))&&playToolSource(action,itemId)==='180004'
-  const daily=!_rawDaily&&!dragging&&!shaking?dailyFrameSpec(stage===0?'seed':form,sleeping||action==='sleep'?'sleep':action):undefined
+  const daily=!_rawDaily&&!dragging&&!shaking&&action!=='sleep'?dailyFrameSpec(stage===0?'seed':form,action):undefined
   const uploaded=!sleeping&&!dragging&&!shaking&&!football?uploadedMotion(stage===0?'seed':form,action,itemId):undefined
   const lifeAction=!sleeping&&!dragging&&!shaking&&isPastime(action)?action:undefined
   const schoolAction=!sleeping&&!dragging&&!shaking&&isSchoolAction(action)?action:undefined
@@ -560,7 +577,7 @@ export default function RamVisual({ rawDaily: _rawDaily=false, color, companionI
   const sourceMouth=slumberEmitter(stage===0?'seed':form),sleepFit=bodyFrameRegistration(stage===0?'seed':form,'slumber')
   const mouth=[sourceMouth[0]*sleepFit.scaleX+sleepFit.x/CELL_WIDTH*100,sourceMouth[1]*sleepFit.scaleY+sleepFit.y/CELL_HEIGHT*100]
   const [failedKey, setFailedKey] = useState<string | null>(null)
-  const [finishedSleepEntry,setFinishedSleepEntry]=useState<string>()
+  const [failedSleep,setFailedSleep]=useState<{key:string;index:number}>()
   const fallback = failedKey === key
   const onBodyError=()=>{if((football||isEmotionClip(action)||needGesture(action))&&onActionEnd)onActionEnd(false);else setFailedKey(key)}
   const usesSourceFlight=!fallback&&(form==='senior'||form==='classic')&&hasFlightRig(form,activeAction)
@@ -583,7 +600,7 @@ export default function RamVisual({ rawDaily: _rawDaily=false, color, companionI
   if(explicitOfficial&&studyForm)return <span className={`ram-sprite ram-classic ram-official ram-study ${className}`} role="img"
     aria-label={`${petColorName(color)}拉姆 · ${explicitOfficial.name}`} data-stage={stage} data-growth-stage={actualStage}
     data-form={studyForm} data-color={color} data-action={action}>
-    <StudyPlayback key={`${companionId}:${bodyForm}:${color}`} shot={{id:eventKey,clip:explicitOfficial,form:studyFrames?bodyForm:studyForm,frames:studyFrames}}
+    <StudyPlayback loop={loopStudy} key={`${companionId}:${bodyForm}:${color}`} shot={{id:eventKey,clip:explicitOfficial,form:studyFrames?bodyForm:studyForm,frames:studyFrames}}
       bodyForm={bodyForm} color={color} paused={paused} sound={sound} gameSound={gameSound} volume={soundVolume}
       fallback={studyFallback===undefined?<RamVisual color={color} stage={stage} evolution={evolution} action="still" sound={false}/>:studyFallback}
       onPainted={onActionPainted} onEnd={onActionEnd}/>
@@ -599,19 +616,21 @@ export default function RamVisual({ rawDaily: _rawDaily=false, color, companionI
     <OfficialRamClip key={eventKey} clip={sourceClip} form={officialForm} bodyForm={ramForm(actualStage,actualEvolution)} color={color} action={action} finite playInReducedMotion={playInReducedMotion} paused={paused} sound={gameSound} volume={soundVolume} onEnd={onActionEnd} fallback={<RamVisual color={color} stage={stage} evolution={evolution} action="still" sound={false}/>}/>
   </span>
   const label = `${petColorName(color)}${['种子期', '初级', '中级', '高级', '神力'][stage]}拉姆，${stage === 0 ? '花盆可以拖动，' : ''}${lifeAction?PASTIME_LABELS[lifeAction]:itemMotion?.label ?? needGesture(activeAction)?.label ?? ACTION_NAMES[activeAction] ?? ACTION_NAMES.idle}`
-  const keepSleeping=resting||activeAction==='wake'
-  if(daily&&keepSleeping){
-    const sleepKey=`${companionId}:${bodyForm}:${actionId??0}`;
-    // The classroom SWF starts already asleep. Reverse the registered wake
-    // frames for closing the eyes, then hold the same canvas into the loop.
-    const entry=resting&&sleepIntro&&finishedSleepEntry!==sleepKey?dailyFrameSpec(bodyForm,'wake'):undefined;
-    return <span className="ram-sprite ram-classic ram-daily" role="img" aria-label={label} data-stage={stage} data-evolution={evolution}
-      data-action={activeAction} data-color={color} data-sleeping={resting?'true':'false'}
-      data-sleep-source={entry?'closing-eyes':resting?'adapted-loop':undefined} data-art-style="classic" data-daily-action={daily.id}>
-      <FrameClipPlayer key="rest" spec={entry??daily} form={bodyForm} color={color} sound={!entry&&sound} paused={paused}
-        loop={resting&&!entry} reverse={Boolean(entry)} retainPaint action={entry?undefined:daily.id}
-        playInReducedMotion={playInReducedMotion} onEnd={entry?completed=>{setFinishedSleepEntry(sleepKey);onActionEnd?.(completed)}:onActionEnd}
-        fallback={<RamVisual rawDaily color={color} companionId={companionId} stage={stage} evolution={evolution} action={entry?'still':'sleep'} sound={false}/>}/>
+  if(resting){
+    const sleepKey=JSON.stringify([companionId,bodyForm,color,actionId]);
+    const index=failedSleep?.key===sleepKey?failedSleep.index:0;
+    const sources=sleepSources(bodyForm);
+    const source=sources[index];
+    const still=<RamVisual color={color} stage={stage} evolution={evolution} action="still" sound={false}/>;
+    if(!source)return still;
+    const {clip,sourceForm}=source;
+    return <span className={`ram-sprite ram-classic ram-official action-sleep is-sleeping ${className}`} role="img" aria-label={label}
+      data-stage={stage} data-evolution={evolution} data-form={sourceForm} data-color={color} data-action="sleep"
+      data-sleeping="true" data-sleep-source="official-classroom">
+      <OfficialRamClip key={clip.id} clip={clip} form={sourceForm} bodyForm={bodyForm==='seed'?sourceForm:bodyForm}
+        color={color} action="sleep" paused={paused} sound={false} fallback={still}
+        onReady={()=>{if(sleepIntro)onActionEnd?.(true)}}
+        onError={()=>{if(index+1<sources.length)setFailedSleep({key:sleepKey,index:index+1})}}/>
     </span>;
   }
   if(daily)return <span className={`ram-sprite ram-classic ram-daily${reading?' ram-reading':''}`} role="img" aria-label={label} data-stage={stage} data-evolution={evolution} data-action={activeAction} data-life-action={lifeAction} data-color={color} data-art-style="classic" data-daily-action={daily.id}>
@@ -626,7 +645,7 @@ export default function RamVisual({ rawDaily: _rawDaily=false, color, companionI
     <span className="ram-proportion-layer"><span className="ram-flight-layer">
     {stage === 0 ? <><img className="seed-pot-original" src="./assets/original/seed/pot.png" alt="" draggable={false}/><span className="seed-body-original" style={{ transform: `${seedPeek}rotate(${resting ? 0 : tilt}deg)` }}><span className="ram-elastic-layer"><span className="ram-pose-layer">{activeAction==='dizzy'?<DizzyFrames form="seed" color={color} startedAt={clock.current.startedAt} onActionEnd={sourceEnd}/>:<SeedBody startedAt={clock.current.startedAt} color={color} fromColor={fromColor} sound={sound} action={activeAction} actionId={actionId} itemMotion={itemMotion} onActionEnd={sourceEnd}/>}</span></span></span></>
       : <span className="ram-artwork" style={{ transform: `translateY(${bottomPeek}%) rotate(${dragging&&stage<=2?Math.max(-3,Math.min(3,tilt)):tilt}deg) translateY(${dragging&&stage>=3 ? '-2px' : '0'})` }}><span className="ram-elastic-layer"><span className="ram-pose-layer">
-        {!fallback&&form==='classic'&&(Boolean(itemMotion)||['sleep','wake','mood-dozy'].includes(activeAction))?<ClassicGentleFrames color={color} fromColor={fromColor} action={activeAction} actionId={actionId} startedAt={clock.current.startedAt} itemMotion={itemMotion} sound={sound} onActionEnd={sourceEnd} onError={()=>setFailedKey(key)}/>:!fallback&&hasFlightRig(form,activeAction)?<OriginalFlightFrames rawDaily={_rawDaily} form={form} color={color} action={activeAction} actionId={actionId} startedAt={clock.current.startedAt} onActionEnd={sourceEnd} onError={onBodyError}/>:!fallback&&form==='classic'&&activeAction!=='play'&&activeAction!=='dizzy'&&!isEmotionClip(activeAction)?<ClassicSuperFrames color={color} action={activeAction} actionId={actionId} onActionEnd={sourceEnd} onError={()=>setFailedKey(key)}/>:fallback ? <img className="ram-original-static" src={`./assets/original/pets/${form}-${isCustomPetColor(color)?'red':color}-idle.png`} alt="" draggable={false}/> : activeAction==='dizzy'?<DizzyFrames form={form} color={color} startedAt={clock.current.startedAt} onActionEnd={sourceEnd} onError={()=>setFailedKey(key)}/>:isEmotionClip(activeAction)?<EmotionFrames form={form} color={color} action={activeAction} actionId={actionId} performanceClock={playClock} onActionEnd={sourceEnd} onError={onBodyError}/>:activeAction==='play'?<FootballFrames form={form} color={color} actionId={actionId} sound={sound} startedAt={clock.current.startedAt} performanceClock={playClock} playInReducedMotion={playInReducedMotion} onActionEnd={sourceEnd} onError={onBodyError}/>:<ClassicFrames gaze={gaze} startedAt={clock.current.startedAt} form={form} color={color} fromColor={fromColor} sound={sound} action={activeAction} actionId={actionId} itemMotion={itemMotion} onActionEnd={sourceEnd} onError={onBodyError}/>}
+        {!fallback&&form==='classic'&&(Boolean(itemMotion)||['sleep','wake','mood-dozy'].includes(activeAction))?<ClassicGentleFrames color={color} fromColor={fromColor} action={activeAction} actionId={actionId} startedAt={clock.current.startedAt} itemMotion={itemMotion} sound={sound} onActionEnd={sourceEnd} onError={()=>setFailedKey(key)}/>:!fallback&&hasFlightRig(form,activeAction)?<OriginalFlightFrames sound={sound} rawDaily={_rawDaily} form={form} color={color} action={activeAction} actionId={actionId} startedAt={clock.current.startedAt} onActionEnd={sourceEnd} onError={onBodyError}/>:!fallback&&form==='classic'&&activeAction!=='play'&&activeAction!=='dizzy'&&!isEmotionClip(activeAction)?<ClassicSuperFrames color={color} action={activeAction} actionId={actionId} onActionEnd={sourceEnd} onError={()=>setFailedKey(key)}/>:fallback ? <img className="ram-original-static" src={`./assets/original/pets/${form}-${isCustomPetColor(color)?'red':color}-idle.png`} alt="" draggable={false}/> : activeAction==='dizzy'?<DizzyFrames form={form} color={color} startedAt={clock.current.startedAt} onActionEnd={sourceEnd} onError={()=>setFailedKey(key)}/>:isEmotionClip(activeAction)?<EmotionFrames form={form} color={color} action={activeAction} actionId={actionId} performanceClock={playClock} onActionEnd={sourceEnd} onError={onBodyError}/>:activeAction==='play'?<FootballFrames form={form} color={color} actionId={actionId} sound={sound} startedAt={clock.current.startedAt} performanceClock={playClock} playInReducedMotion={playInReducedMotion} onActionEnd={sourceEnd} onError={onBodyError}/>:<ClassicFrames gaze={gaze} startedAt={clock.current.startedAt} form={form} color={color} fromColor={fromColor} sound={sound} action={activeAction} actionId={actionId} itemMotion={itemMotion} onActionEnd={sourceEnd} onError={onBodyError}/>}
       </span></span></span>}
     <SocialCue key={`${activeAction}:${actionId ?? 0}`} action={schoolAction?'idle':activeAction} originalFootball={stage>0&&activeAction==='play'}/>
     <NeedActionCue action={activeAction}/>

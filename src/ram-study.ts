@@ -7,6 +7,7 @@ import {prepareFrameAtlases} from './frame-atlases';
 import {uploadedMotion} from './uploaded-actions';
 import type {PetColor} from './pet-color';
 
+export const READING_ICON='./assets/generated/school/icons/language.png';
 const activities = ['read', 'write', 'draw'] as const;
 type OriginalStudyActivity = typeof activities[number];
 export type StudyActivity = 'read' | 'write';

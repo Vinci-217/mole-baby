@@ -24,9 +24,110 @@
 .settings-chat-provider>label{display:grid;grid-template-columns:84px minmax(0,1fr);align-items:center;gap:10px;font-size:14px}
 .settings-chat-provider input{width:100%;height:36px;min-width:0;padding:5px 9px;border:1px solid #dfccaa;border-radius:8px;background:#fffef9;color:inherit;font:inherit}
 .settings-chat-provider input:focus-visible{outline:2px solid #8f9c6d;outline-offset:1px}
-.settings-chat-key-link{justify-self:start;margin-inline-start:94px;color:#46634b;font-size:13px;text-underline-offset:3px}
+.room-preferences .settings-section-heading{gap:4px 8px;flex-wrap:wrap;margin-bottom:7px}
+.room-preferences .settings-section-heading h3{font-size:16px;color:#744c26}
+.settings-chat-key-link{
+ color:#80521d;font:inherit;font-size:13px;background:#fff4d1;border:1px solid #e7c07b;border-radius:10px;
+ padding:5px 10px;line-height:1.4;cursor:pointer;text-decoration:none;margin-left:auto
+}
+.settings-chat-key-link:hover{background:#ffe9ac}
+.settings-chat-key-link span{font-weight:bold}
+.room-preferences #preference-chat .settings-section{padding-block:11px}
+.room-preferences #preference-chat .settings-chat-provider{gap:7px}
+.room-preferences #preference-chat .settings-chat-provider input{height:32px}
+.room-preferences #preference-chat .settings-hint{margin:0}
 .settings-chat-provider p{margin:0;color:#785d42;font-size:13px;line-height:1.45;overflow-wrap:anywhere}
 .settings-chat-provider p[role=alert]{color:#a13932}
 .settings-chat-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .settings-chat-clear{margin-left:auto;color:#905847;font-size:13px;padding:6px 10px}
-@media(max-width:440px){.settings-chat-provider>label{grid-template-columns:1fr;gap:4px}.settings-chat-key-link{margin-inline-start:0}}
+@media(max-width:440px){.settings-chat-provider>label{grid-template-columns:1fr;gap:4px}.settings-chat-key-link{padding:5px 6px;font-size:12px}}
+
+.room-pages .settings-panel.room-preferences{
+ display:grid;grid-template-columns:142px minmax(0,1fr);align-items:start;gap:18px;
+ height:100%;grid-template-rows:minmax(0,1fr);padding:0;max-width:720px;margin:0 auto;border:0;background:transparent;
+}
+.room-preferences>nav{display:grid;gap:6px;padding:6px;background:#f8f2e6;border-radius:15px}
+.room-preferences>nav button{display:flex;align-items:center;gap:9px;text-align:left;padding:12px 9px;min-height:48px;color:#704d2b;border:1px solid transparent;border-radius:10px;font-size:14px;background:none}
+.room-preferences>nav button:hover{background:#fff9ed}
+.room-preferences>nav button[aria-pressed=true]{background:#ffe8af;box-shadow:inset 0 -2px #f4d295;border-color:#e7be70;font-weight:700}
+.room-preferences>nav img{width:26px;height:26px;object-fit:contain}
+.room-preferences>.preference-group:not([hidden]){display:flex;flex-direction:column;gap:12px;min-width:0;max-height:100%;overflow:auto;overscroll-behavior:contain;padding:0 4px 8px 0;scrollbar-width:thin}
+.room-preferences .preference-group>.settings-section,.room-preferences .android-settings{padding:15px 17px;background:#fffdf8;border-radius:15px;border:1px solid #eee0c8;flex:none}
+.room-preferences .settings-section>h3{font-size:16px;margin:0 0 9px;color:#744c26}
+.room-preferences .settings-row{min-height:44px;gap:10px;padding:7px 0}
+.room-preferences .settings-section>.settings-hint{margin:3px auto 6px}
+.room-preferences .settings-identity{gap:8px}
+.room-preferences .settings-identity label{font-size:13px}
+.room-preferences .settings-identity input{width:auto;min-width:0}
+.room-preferences .settings-identity button{flex:none}
+.room-preferences .save-manager>.settings-actions{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.room-preferences .save-manager>.settings-actions .game-button,.room-preferences .local-save-inspector>.game-button{
+ display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid #e6c993;border-radius:11px;background:#fff2d2;
+ box-shadow:inset 0 -2px #f9e4b8;width:100%;min-height:48px;padding:6px;color:#744921;font-size:14px;
+}
+.room-preferences .save-manager>.settings-actions .game-button::before,.room-preferences .local-save-inspector>.game-button::before{
+ content:"";display:block;width:23px;height:23px;background:center/contain no-repeat url('/assets/original/ui/icon-save.png')
+}
+.room-preferences .save-manager>.settings-actions .game-button:nth-child(2)::before{background-image:url('/assets/original/ui/icon-book.png')}
+.room-preferences .local-save-inspector>.game-button::before{background-image:url('/assets/original/ui/icon-clock.png')}
+.room-preferences .local-save-inspector>.game-button{margin-top:10px;background:#fcf7ed;box-shadow:none;min-height:40px}
+.room-preferences .settings-section[aria-label="送别"]{background:#fff9f6;border-color:#f0d7ce}
+.settings-farewell{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.settings-farewell p{margin:0;font-size:13px;line-height:1.6;color:#905f4a}
+.room-preferences .settings-farewell .plain-danger{border:1px solid #d39982;padding:7px 13px;background:#fff6f1;border-radius:9px;color:#a04527;margin:0}
+@media(max-width:590px){
+ .room-pages .settings-panel.room-preferences{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:9px}
+ .room-preferences>nav{grid-template-columns:repeat(5,minmax(0,1fr));padding:3px;gap:2px}
+ .room-preferences>nav button{flex-direction:column;gap:4px;font-size:clamp(10px,2.85vw,12px);padding:6px 0;justify-content:center;white-space:nowrap;letter-spacing:-.3px}
+ .room-preferences>nav img{width:22px;height:22px}
+ .room-preferences .preference-group>.settings-section{padding:12px 10px}
+ .room-preferences .settings-identity{gap:4px;flex-wrap:wrap}
+ .room-preferences .settings-identity label{flex-basis:100%}
+ .room-preferences .settings-row{flex-wrap:wrap;gap:6px}
+ .room-preferences .save-manager>.settings-actions .game-button{font-size:13px;gap:3px;padding:3px}
+ .room-preferences .settings-section input{max-width:100%}
+}
+
+.room-pages .settings-panel .stage-settings{padding:14px 16px;border:0;background:#fffaf0;border-radius:18px}
+.room-pages .settings-panel .stage-settings :is(.stage-choices,.stage-evolutions){
+ display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px
+}
+.room-pages .stage-settings .stage-choices button,.room-pages .stage-settings .stage-evolutions button{
+ min-width:0;min-height:0;gap:4px;padding:6px 0;border-width:1px
+}
+.room-pages .stage-settings .stage-portrait{width:clamp(35px,8vw,62px);max-width:100%}
+.room-pages .stage-settings .stage-evolutions .stage-portrait{width:clamp(32px,7vw,50px)}
+.room-pages .settings-panel .stage-settings .stage-evolutions{margin:8px 0 0;padding:8px 0 0}
+.room-pages .stage-settings .growth-progress{margin:14px 0;padding:12px 15px;background:#f5eddc}
+.room-pages .growth-progress progress{height:10px;margin:8px 0;appearance:none;border:0;border-radius:10px;overflow:hidden;background:#e4d8bd}
+.room-pages .growth-progress progress::-webkit-progress-bar{background:#e4d8bd}
+.room-pages .growth-progress progress::-webkit-progress-value{background:#8db45b;border-radius:10px}
+.room-pages .growth-progress p{margin:0;line-height:1.5}
+.room-pages .growth-toolbar{display:flex;align-items:center;justify-content:center;gap:14px}
+.room-pages .growth-toolbar .growth-mode-choices{margin:0;gap:8px}
+.room-pages .stage-settings .growth-toolbar button{flex-direction:row;align-items:center;padding:0 14px;min-height:42px;gap:6px;font-size:14px;border:1px solid #e6ce9d}
+.room-pages .growth-toolbar button[aria-pressed=true]{background:#ffedbc;border-color:#d39a36;font-weight:600}
+.room-pages .growth-toolbar button svg{width:20px;height:20px}
+@media(max-width:560px){
+ .room-pages .settings-panel .stage-settings{padding:12px 5px}
+ .room-pages .settings-panel .stage-settings :is(.stage-choices,.stage-evolutions){gap:3px}
+ .room-pages .stage-settings button b{font-size:11px}
+ .room-pages .stage-evolutions button b{max-width:4em;text-wrap:balance}
+ .room-pages .growth-toolbar,.room-pages .growth-toolbar .growth-mode-choices{gap:5px}
+ .room-pages .stage-settings .growth-toolbar button{padding:0 7px;gap:3px;font-size:12px}
+}
+
+.room-pages .growth-question{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin-top:12px;color:#80532c;font-size:14px}
+.room-pages .growth-question strong{display:block;font-size:12px;color:#a43c25}
+.room-pages .stage-settings .growth-question button{min-height:34px;padding:5px 14px;flex-direction:row;border:1px solid #d9bb89;background:#fffdf6}
+.room-pages .stage-settings .growth-question button:last-child{background:#ffda81;border-color:#d39530;font-weight:bold}
+.room-pages .stage-settings .growth-question button:hover{filter:brightness(.96)}
+.room-pages .stage-settings:has(.stage-evolutions) .stage-portrait{width:clamp(30px,6vw,45px)}
+.room-pages .stage-settings:has(.stage-evolutions) .growth-progress{margin:8px 0;padding:8px 12px}
+@media(max-width:480px){.room-pages .growth-question>span{width:100%;text-align:center}}
+
+@media(max-width:365px){
+ .room-pages .settings-panel .stage-settings:has(.stage-evolutions){padding-block:5px}
+ .room-pages .stage-settings:has(.stage-evolutions) .growth-question{margin-top:6px;gap:4px}
+ .room-pages .stage-settings:has(.stage-evolutions) .growth-toolbar button{min-height:36px}
+}

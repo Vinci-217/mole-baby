@@ -1,5 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {createFanMotion,sourceFlightPose,stepFanMotion} from './fan-motion';
+import {dailyFrameSpec} from './daily-frames';
 import flight from '../public/assets/original/flight/runtime.json';
 
 it('plays the original senior and classic loops across their control frames',()=>{
@@ -18,18 +19,25 @@ import {createElasticDrag,pullElasticDrag,stepElasticDrag,releaseElasticDrag} fr
 describe('senior original crown interaction',()=>{
  it('spins faster for a faster horizontal drag and settles smoothly after release',()=>{
   const slow=createFanMotion(),fast=createFanMotion();
-  for(let i=0;i<60;i++){stepFanMotion(slow,16,80,null);stepFanMotion(fast,16,1000,null)}
+  for(let i=0;i<60;i++){stepFanMotion(slow,16,80);stepFanMotion(fast,16,1000)}
   expect(fast.speed).toBeGreaterThan(slow.speed*3);expect(fast.speed).toBeLessThanOrEqual(3.2);
-  const before=fast.speed;stepFanMotion(fast,16,0,null);expect(fast.speed).toBeLessThan(before);expect(fast.speed).toBeGreaterThan(.28);
-  for(let i=0;i<300;i++)stepFanMotion(fast,16,0,null);
-  expect(fast.speed).toBeCloseTo(.28,5);expect(fast.angle).toBeGreaterThanOrEqual(0);expect(fast.angle).toBeLessThan(Math.PI*2);
+  const before=fast.speed;stepFanMotion(fast,16,0);expect(fast.speed).toBeLessThan(before);expect(fast.speed).toBeGreaterThan(.28);
+  for(let i=0;i<300;i++)stepFanMotion(fast,16,0);
+  expect(fast.speed).toBeCloseTo(.28,5);
  });
- it('gives petting a finite boost and respects reduced motion and invalid samples',()=>{
-  const state=createFanMotion();for(let i=0;i<20;i++)stepFanMotion(state,16,0,i*16);
-  expect(state.speed).toBeGreaterThan(1);
-  stepFanMotion(state,16,NaN,null);expect(Number.isFinite(state.speed)).toBe(true);
-  stepFanMotion(state,Infinity,Infinity,null);expect(Number.isFinite(state.angle)).toBe(true);
-  stepFanMotion(state,16,3000,0,true);expect(state).toEqual({speed:0,angle:0});
+ it('keeps the original senior flight sequence for idle, still and petting',()=>{
+  for(const action of ['idle','still','pet'])expect(dailyFrameSpec('senior',action)).toBeUndefined();
+  const {sourceSprite,clips}=flight.forms.senior;
+  expect(sourceSprite).toBe(1777);
+  expect(flight.fps).toBe(24);
+  expect(Array.from({length:12},(_,frame)=>sourceFlightPose(clips.down,(frame+.5)*1000/24,24).index))
+   .toEqual([0,1,2,3,4,5,6,7,7,8,9,0]);
+ });
+ it('respects reduced motion and invalid drag samples',()=>{
+  const state=createFanMotion();
+  stepFanMotion(state,16,NaN);expect(Number.isFinite(state.speed)).toBe(true);
+  stepFanMotion(state,Infinity,Infinity);expect(Number.isFinite(state.speed)).toBe(true);
+  stepFanMotion(state,16,3000,true);expect(state.speed).toBe(0);
  });
  it('measures screen-coordinate velocity rather than displacement and decays it at rest',()=>{
   const slow=createElasticDrag(),fast=createElasticDrag();

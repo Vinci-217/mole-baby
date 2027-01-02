@@ -1,0 +1,19 @@
+.classic-app.ramu-v6 .time-scene .cottage-top button.release-logo{display:flex;pointer-events:auto;cursor:pointer;padding:0;border:0;background:transparent;border-radius:50%;-webkit-app-region:no-drag}
+.release-logo:hover img,.release-logo:focus-visible img{filter:drop-shadow(0 0 5px #ffda66)}
+.release-dialog{font-family:"Microsoft YaHei","PingFang SC",sans-serif;box-sizing:border-box;margin:auto;padding:0;width:min(500px,94vw);max-width:none;max-height:90vh;border:2px solid #e6b05b;border-radius:21px;color:#704525;background:#fffdf7;box-shadow:0 16px 60px #3f210b55;overflow:hidden}
+.release-dialog[open]{display:flex;flex-direction:column}
+.release-dialog::backdrop{background:#39220d66}
+.release-dialog header{display:flex;align-items:center;gap:9px;padding:10px 16px;background:#fff1ce;border-bottom:1px solid #edd7ac}
+.release-dialog header img{width:36px}
+.release-dialog header h2{margin:0;font-size:18px}
+.release-dialog header b{background:#ffe0a1;border-radius:18px;padding:3px 9px;font-size:13px}
+.release-dialog header button{display:grid;place-items:center;background:#f4dfba;color:#906030;border:0;border-radius:50%;width:32px;height:32px;cursor:pointer;margin-left:auto}
+.release-dialog header button:hover{background:#ffce74}
+.release-dialog section{padding:16px 22px 22px;overflow-y:auto;overscroll-behavior:contain;text-align:left}
+.release-dialog h3{font-size:18px;margin:0 0 10px}
+.release-changes{margin:0;padding:0 0 0 18px;overflow-wrap:anywhere;line-height:1.7;font-size:14px;color:#77563a;list-style:disc}
+.release-changes li::marker{color:#d7902c}
+.release-changes li+li{margin-top:8px}
+.release-changes strong{color:#734019}
+.update-settings .release-changes{max-height:clamp(190px,36vh,340px);overflow:auto;margin-bottom:14px;padding-right:7px;scrollbar-color:#daa448 #feeed0;scrollbar-width:thin}
+@media(max-width:380px){.release-dialog header{padding:8px 10px;gap:6px}.release-dialog section{padding:12px 15px}}

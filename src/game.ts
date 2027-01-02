@@ -1,5 +1,6 @@
 import {normalizeRestaurant,type RestaurantState} from './restaurant';
 import { ITEMS, getItem } from './catalog';
+import {normalizeDiary,type RamDiary} from './ram-diary';
 import {normalizeNotes,normalizeStatHistory} from './pet-records';
 import type {PetNote,StatChange} from './pet-records';
 import {normalizeWardrobe} from './wardrobe';
@@ -12,7 +13,7 @@ import {gamePrizeChoices,grantGamePrize} from './game-prizes';
 import type {DailyCheckIn} from './daily-check-in';
 import {normalizeOuting} from './pet-pastimes';
 import type {PetOuting} from './pet-pastimes';
-import {normalizeEducation,normalizeActivity,settleActivity,cancelActivity} from './pet-school';
+import {normalizeEducation,normalizeActivity,settleActivity,cancelActivity,learned} from './pet-school';
 import type {Education,PetActivity} from './pet-school';
 import {normalizeRoom} from './room-furnishings';
 import {NEED_RATES,HEALTH_RECOVERY_PER_HOUR,HEALTH_LOSS_PER_HOUR,TIRED_ENERGY,STATUS_FIELDS} from './pet-status';
@@ -61,6 +62,7 @@ export interface GameState {
   /** Earned progress retained separately while a freely chosen appearance is fixed. */
   naturalGrowth?: number;
   notes?: PetNote[];
+  diary?: RamDiary;
   statHistory?: StatChange[];
   /** Set only by an explicit stage choice in settings. */
   growthLocked?: boolean;
@@ -73,7 +75,6 @@ export interface GameState {
   sleeping: boolean;
   /** Short grace period after the user wakes a tired pet; persisted across reloads. */
   awakeUntil?: number;
-  sleepUntil?: number;
   completedGames: number;
   lastRewardAt: number;
   checkIn?: DailyCheckIn;
@@ -121,7 +122,8 @@ export const GROWTH_MAX = STAGES[4].threshold;
 export const GAME_REWARD_COOLDOWN_MS = 10_000;
 const OFFLINE_CAP_MS = 24 * 60 * 60 * 1000;
 export const REST_ENERGY = 20;
-export const WAKE_ENERGY = 85;
+export const WAKE_ENERGY = 100;
+export const canStartSleep=(pet:Pick<GameState,'stats'>)=>pet.stats.energy<=90;
 export const WAKE_GRACE_MS = 15 * 60 * 1000;
 export const MAX_INVENTORY = 9_999;
 const MAX_COINS = 1_000_000_000;
@@ -285,7 +287,7 @@ function advanceStats(state: GameState, now: number, offline = false): GameState
 }
 
 function settleRest(state: GameState, now: number, keepAwake: boolean): GameState {
-  if(state.sleeping&&state.stats.energy>=WAKE_ENERGY&&now>=(state.sleepUntil??0))return {...state,sleeping:false};
+  if(state.sleeping&&state.stats.energy>=WAKE_ENERGY)return {...state,sleeping:false};
   if(!keepAwake&&!state.sleeping&&state.stats.energy<=REST_ENERGY&&now>=(state.awakeUntil??0))return {...cancelActivity(state),sleeping:true};
   return state;
 }
@@ -305,7 +307,7 @@ export function tick(state: GameState, now = Date.now(), mode: 'online'|'minigam
   let current=settleRest(settleActivity(cursor===state.lastTick?state:{...state,lastTick:cursor},cursor),cursor,keepAwake);
   while(cursor<now){
     const untilTransition=current.sleeping
-      ? Math.max((WAKE_ENERGY-current.stats.energy)/-NEED_RATES.asleep.energy*3_600_000,(current.sleepUntil??0)-cursor)
+      ? (WAKE_ENERGY-current.stats.energy)/-NEED_RATES.asleep.energy*3_600_000
       : keepAwake?Infinity:Math.max((current.stats.energy-REST_ENERGY)/NEED_RATES.awake.energy*3_600_000,(current.awakeUntil??0)-cursor);
     // Reward at the actual deadline, before a later nap or stat decay. This
     // keeps a bulk offline tick equivalent to many ordinary timer ticks.
@@ -340,8 +342,9 @@ export function care(state: GameState, action: Action, foodId?: string, now = Da
   const current = tick(state, now);
   if (action === 'sleep') {
     const waking=state.sleeping||current.sleeping;
+    if(!waking&&!canStartSleep(current))return {state:current,ok:false,message:'精力超过 90，暂时不需要睡觉。'};
     return {
-      state: { ...cancelActivity(current), sleeping: !waking, ...(waking?{awakeUntil:now+WAKE_GRACE_MS,sleepUntil:0}:{sleepUntil:now+60_000}) },
+      state: { ...cancelActivity(current), sleeping: !waking, ...(waking?{awakeUntil:now+WAKE_GRACE_MS}:{}) },
       message: waking ? '唔，我睡醒啦！今天也想跟你一起玩呀。' : '晚安呀，我呼呼睡一会儿，攒点精力再来陪你！',
       ok: true,
     };
@@ -359,6 +362,7 @@ export function care(state: GameState, action: Action, foodId?: string, now = Da
       || (action === 'drink' && category === 'drink') || (action === 'wash' && category === 'clean');
     if (!rightCategory) return { state: current, message: '这个要去背包里对应的照料分类用哦。', ok: false };
     if (getStage(current.growth) < item.minStage) return { state: current, message: `等我长到${STAGES[item.minStage].name}就能用${item.name}啦！先帮我收在背包里吧。`, ok: false };
+    if(item.id==='drawing-kit'&&!learned(current,'drawing'))return {state:current,ok:false,message:'去拉姆学院上完涂鸦课，就能画画啦！'};
     if (!item.freeToUse && !(current.inventory[item.id] > 0)) {
       const message=item.shopAvailable===false?`背包里还没有${item.name}。`:item.reusable?`先到小屋商店买下${item.name}，就能一起玩啦！`:`${item.name}用完啦，去商店用摩尔豆补充一些吧。`;
       return {state:current,message,ok:false};
@@ -381,7 +385,7 @@ export function care(state: GameState, action: Action, foodId?: string, now = Da
       stats[key] = clamp(stats[key] + (item[key] ?? 0));
     }
     return {
-      state: { ...current, stats,...(restorative?{sleeping:false,sleepUntil:0,awakeUntil:now+WAKE_GRACE_MS}:{}), inventory: item.reusable?current.inventory:{ ...current.inventory, [item.id]: current.inventory[item.id] - 1 } },
+      state: { ...current, stats,...(restorative?{sleeping:false,awakeUntil:now+WAKE_GRACE_MS}:{}), inventory: item.reusable?current.inventory:{ ...current.inventory, [item.id]: current.inventory[item.id] - 1 } },
       message: category === 'clean' ? `${item.name}的泡泡香香的，洗干净啦！`
         : category === 'drink' ? `咕嘟咕嘟，${item.name}真解渴！`
           : category === 'medicine' ? '喝过药水，身体舒服多啦。谢谢你照顾我！' : `啊呜！${item.name}真好吃，谢谢你。`,
@@ -525,6 +529,7 @@ export function normalizeSavedPet(value:unknown, now = Date.now(), manualStageSe
     if(Object.keys(inventory).filter(id=>customPotionColor(id)).length>MAX_CUSTOM_POTION_COLORS)return null;
     for (const item of ITEMS) inventory[item.id] ??= 0;
     const importedOuting=value.growth>=STAGES[1].threshold?normalizeOuting(value.outing,now,value.createdAt):undefined;
+    const diary=normalizeDiary(value.diary);
     const education=normalizeEducation(value.education,now),room=normalizeRoom(value.room),reading=normalizeReadingProgress(value.reading);
     const checkIn=normalizeCheckIn(value.checkIn,now),gameRewards=normalizeGameRewards(value.gameRewards,localDay(now));
     const restaurant=normalizeRestaurant(value.restaurant);
@@ -539,6 +544,7 @@ export function normalizeSavedPet(value:unknown, now = Date.now(), manualStageSe
       growth: value.growth,
       ...(isNumberIn(value.naturalGrowth,0,GROWTH_MAX)?{naturalGrowth:value.naturalGrowth}:{}),
       highestGrowth:Math.max(isNumberIn(value.naturalGrowth,0,GROWTH_MAX)?value.naturalGrowth:value.growth,isNumberIn(value.highestGrowth,0,GROWTH_MAX)?value.highestGrowth:0),
+      ...(diary?{diary}:{}),
       notes:normalizeNotes(value.notes),statHistory:normalizeStatHistory(value.statHistory),
       ...(typeof value.growthLocked==='boolean'?{growthLocked:value.growthLocked}:manualStageSelected?{growthLocked:true}:{}),
       ...(value.evolution ? { evolution: value.evolution as Evolution } : {}),
@@ -548,7 +554,6 @@ export function normalizeSavedPet(value:unknown, now = Date.now(), manualStageSe
       inventory,
       sleeping: value.sleeping,
       ...(isIntegerIn(value.awakeUntil,now+1,now+WAKE_GRACE_MS)?{awakeUntil:value.awakeUntil}:{}),
-      ...(isIntegerIn(value.sleepUntil,0,now+60_000)?{sleepUntil:value.sleepUntil}:{}),
       completedGames: value.completedGames,
       lastRewardAt: value.lastRewardAt,
       ...(checkIn?{checkIn}:{}),

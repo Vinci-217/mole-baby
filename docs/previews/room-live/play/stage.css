@@ -1,0 +1,49 @@
+*{box-sizing:border-box}
+:root{font-family:"Microsoft YaHei","PingFang SC",sans-serif;color:#69391f;background:#fff5d9}
+body{min-height:100vh;min-height:100dvh;margin:0;padding:12px 16px 18px;display:grid;place-items:center;
+  background:radial-gradient(#f7dfb0 1.25px,transparent 1.5px) 0 0/18px 18px,linear-gradient(#fff8e4,#fff0ca)}
+main{width:min(1080px,100%,max(520px,(100dvh - 194px)*1.8));container-type:inline-size}
+header,.tools,nav,h1,.hint,button,#result{display:flex;align-items:center}
+header{justify-content:space-between;margin-bottom:12px}
+h1{font-size:clamp(20px,3.4cqw,32px);margin:0;gap:9px;letter-spacing:.04em;text-shadow:0 2px #fff}
+h1 img{width:1.8em;filter:drop-shadow(0 2px #fff)}
+.tools{gap:8px}
+button{border:none;padding:0;font:inherit;font-weight:700;color:inherit;justify-content:center;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
+button:focus-visible,canvas:focus-visible{outline:3px solid #528a9b;outline-offset:3px}
+button:disabled{opacity:.5;cursor:default}
+button:hover:enabled{filter:brightness(1.04) saturate(1.1)}
+.tools button,nav button,#resume{
+  background:linear-gradient(#fffefa,#fff5d9);border:2px solid #bb7d3e;box-shadow:inset 0 2px #fff,0 3px #d5974a,0 4px #a86630;
+  transition:transform .14s}
+.tools button{width:clamp(30px,4.6cqw,40px);aspect-ratio:1;border-radius:50%}
+.tools svg{width:65%;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.tools #exit{background:linear-gradient(#ffac64,#f66f35);color:white;border-color:#ab522a;box-shadow:inset 0 2px #ffdd8e,0 3px #a85729}
+.stage{position:relative;border:3px solid #a55c26;box-shadow:0 0 0 4px #ffd570,0 1px 0 6px #b16a31,0 5px 0 5px #e49636,0 10px 9px #a070332b;
+  margin:18px 6px 0;overflow:hidden;border-radius:clamp(16px,3cqw,30px);background:#a5e4ed;isolation:isolate}
+#stage{display:block;width:100%;aspect-ratio:9/5;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none}
+#stage:focus-visible{outline-offset:-5px}
+#auto,#result{position:absolute;top:3.5%;height:clamp(25px,4.6cqw,40px);border-radius:30px;padding:0 1.75cqw;font-size:clamp(11px,1.95cqw,18px);
+  font-variant-numeric:tabular-nums;background:#fffef2ee;box-shadow:0 2px 0 #5080a24d;border:1.5px solid #fff;gap:.6em;font-weight:bold}
+#auto{left:2%;color:#34604e}
+#auto i{width:.65em;height:.65em;background:#6fc143;box-shadow:inset 0 -2px #519830;border-radius:50%}
+#auto[aria-pressed=false] i{background:#f99c42;box-shadow:inset 0 -2px #db6529}
+#result{right:2%;color:#8c490f;white-space:pre;pointer-events:none}
+#result:empty{display:none}
+.hint{justify-content:center;min-height:clamp(38px,6cqw,56px);padding-top:6px;color:#7b512b;font-size:clamp(12px,2cqw,17px);font-weight:600;letter-spacing:.025em}
+nav{gap:clamp(6px,1.6cqw,18px)}
+nav button{font-size:clamp(13px,2.5cqw,22px);min-height:clamp(50px,8.5cqw,78px);flex:1;gap:.55em;border-radius:clamp(13px,2.5cqw,23px)}
+nav button[aria-pressed=true],#resume{background:linear-gradient(#ffe98b,#ffc24e);box-shadow:inset 0 3px #fff5b5,0 3px #e39426,0 5px #a86129;border-color:#b56722}
+nav button[aria-pressed=true]{color:#73370d}
+nav button:hover{transform:translateY(-2px)}
+.tools button:active,nav button:active,#resume:active{transform:translateY(2px)}
+.icon{width:1.9em;height:1.9em;filter:drop-shadow(0 2px #fff)}
+#overlay{position:absolute;inset:0;display:flex;gap:18px;flex-direction:column;justify-content:center;align-items:center;z-index:1;background:#3154435e;backdrop-filter:blur(2px)}
+#overlay[hidden]{display:none}
+#overlay strong{font-size:clamp(20px,4cqw,36px);color:#fff;text-shadow:0 2px 3px #68442c}
+#resume{padding:.63em 1.65em;border-radius:24px;font-size:clamp(15px,2.4cqw,21px)}
+@media(max-width:520px){body{padding:12px}nav button{flex-direction:column;padding:6px;gap:3px}nav .icon{width:2.1em;height:2.1em}.stage{margin-top:15px}}
+@media(max-height:510px) and (min-width:521px){body{padding:6px 12px 10px}
+main{width:min(100%,max(360px,(100dvh - 118px)*1.8))}
+header{margin:0}h1{font-size:16px}.tools button{width:24px}.stage{margin-top:12px}
+nav button{min-height:32px;font-size:13px}.icon{width:1.56em;height:1.56em}
+.hint{min-height:28px;font-size:12px}}

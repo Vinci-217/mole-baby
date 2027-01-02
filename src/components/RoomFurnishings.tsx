@@ -12,6 +12,7 @@ import {READING_SHELF_ID,SHELF_PAGE_COUNT,normalizeShelfPage,shelfBooks,type Ram
 import {ReadingShelfArt,ReadingShelfSpines} from './ReadingShelf';
 import RoomSettings from './RoomSettings';
 import {furnitureArt,furnitureHit} from '../furniture-art';
+import {DIARY_ID} from '../ram-diary';
 import {isFurnitureEffect,isRamFurniture,roomFurnitureAction,roomFurnitureRemark,type RoomFurniturePlayback} from '../room-furniture-actions';
 import type {RamForm} from '../original-actions';
 import FrameClipPlayer from './FrameClipPlayer';
@@ -269,6 +270,12 @@ export function RoomFurnishingEditor({pet, media, onBuy, onPlace, onSaveLayout, 
 }) {
   const tabId = useId();
   const rail = useRef<HTMLDivElement>(null);
+  const returnToEnd = useRef(false);
+  const [hint,setHint] = useState<{name:string;x:number;y:number}|null>(null);
+  function showName(node:HTMLElement,name:string) {
+    const box=node.getBoundingClientRect();
+    setHint({name,x:clamp(box.x+box.width/2,84,innerWidth-84),y:box.top-8});
+  }
   const drag = useRef<WarehouseDrag | null>(null);
   const [preview, setPreview] = useState<{id: string; x: number; y: number} | null>(null);
   const [category, setCategory] = useState<DecorationTab>('all');
@@ -293,11 +300,16 @@ export function RoomFurnishingEditor({pet, media, onBuy, onPlace, onSaveLayout, 
     if(!showCatalogue)return [];
     const ownership={room,education};
     const certificates=COURSES.filter(course=>learned(ownership,course.id)).map(course=>furnitureById(`certificate-${course.id}`)!);
-    return [...FURNITURE,...certificates].filter(item=>
+    const results=[...FURNITURE,...certificates].filter(item=>
       (item.name.toLowerCase().includes(search)||item.sourceId?.includes(search))&&(
         category==='all'||category===item.surface||category==='owned'&&canOwn(ownership,item.id)||
         category==='ram'&&isRamFurniture(item.id)||category==='effects'&&isFurnitureEffect(item.id)||category==='garden'&&item.originalArea==='garden'
       ));
+    if(category==='ram'){
+      const index=results.findIndex(item=>item.id===DIARY_ID);
+      if(index>0)results.unshift(...results.splice(index,1));
+    }
+    return results;
   },[category,search,room,education,showCatalogue]);
   const pageCount = Math.max(1, Math.ceil(matches.length / FURNITURE_PAGE_SIZE));
   const activePage = Math.min(cataloguePage, pageCount - 1);
@@ -312,7 +324,9 @@ export function RoomFurnishingEditor({pet, media, onBuy, onPlace, onSaveLayout, 
   useLayoutEffect(() => {
     const list = rail.current;
     if (!list) return;
-    list.scrollLeft = 0;
+    list.scrollLeft = returnToEnd.current ? list.scrollWidth : 0;
+    returnToEnd.current=false;
+    setHint(null);
     const update = () => {
       const previous=list.scrollLeft>1,next=list.scrollLeft+list.clientWidth<list.scrollWidth-1;
       setScroll(current=>current.previous===previous&&current.next===next?current:{previous,next});
@@ -323,7 +337,7 @@ export function RoomFurnishingEditor({pet, media, onBuy, onPlace, onSaveLayout, 
       list.scrollLeft += event.deltaY * (event.deltaMode ? 24 : 1);
     };
     update();
-    const observer = new ResizeObserver(update);
+    const observer = new ResizeObserver(()=>{setHint(null);update();});
     observer.observe(list);
     list.addEventListener('scroll', update, {passive: true});
     list.addEventListener('wheel', wheel, {passive: false});
@@ -375,13 +389,31 @@ export function RoomFurnishingEditor({pet, media, onBuy, onPlace, onSaveLayout, 
 
   function scrollItems(direction: -1 | 1) {
     const list = rail.current;
-    if (list) list.scrollBy({left: direction * list.clientWidth * .8,
+    if (!list)return;
+    setHint(null);
+    if (direction<0 ? !scroll.previous : !scroll.next) {
+      returnToEnd.current = direction<0;
+      setCataloguePage(activePage + direction);
+      setPurchaseError(undefined);
+      return;
+    }
+    const step=list.children.length>1?list.children[1].getBoundingClientRect().left-list.children[0].getBoundingClientRect().left:list.clientWidth;
+    const count=Math.max(1,Math.round(list.clientWidth/step));
+    list.scrollBy({left:direction * count * step,
       behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
   }
 
   const toggleDock = () => setCollapsed(value => !value);
   const previewArt = preview && furnitureArt(preview.id);
   return <aside className={`room-decoration-dock${collapsed ? ' is-collapsed' : ''}`} aria-label="小屋布置工具">
+    {!collapsed&&showCatalogue && <div className="furnishing-lookup">
+      <input type="search" aria-label="查找家具" placeholder="查找家具"
+        value={query} onChange={event => { setQuery(event.target.value); setCataloguePage(0); setPurchaseError(undefined); }}/>
+      {pageCount > 1 && <select className="furnishing-page" aria-label="跳到家具页" value={activePage}
+        onChange={event => { setCataloguePage(Number(event.target.value)); setPurchaseError(undefined); }}>
+        {Array.from({length: pageCount}, (_, index) => <option key={index} value={index}>{index + 1}/{pageCount}</option>)}
+      </select>}
+    </div>}
     <div className="furnishing-dock-actions">
     <button type="button" className="furnishing-dock-toggle furnishing-clear" disabled={!placed.length} onClick={()=>setConfirmation({kind:'clear'})}>
       <Trash2 aria-hidden="true"/>清空小屋
@@ -415,14 +447,6 @@ export function RoomFurnishingEditor({pet, media, onBuy, onPlace, onSaveLayout, 
             aria-selected={category === tab.id} aria-controls={`${tabId}-panel`} tabIndex={category === tab.id ? 0 : -1}
             onClick={() => chooseCategory(tab.id)}>{tab.text}</button>)}
         </div>
-        {showCatalogue && <>
-          <input type="search" aria-label="查找家具" placeholder="查找家具"
-            value={query} onChange={event => { setQuery(event.target.value); setCataloguePage(0); setPurchaseError(undefined); }}/>
-          {pageCount > 1 && <select className="furnishing-page" aria-label="跳到家具页" value={activePage}
-            onChange={event => { setCataloguePage(Number(event.target.value)); setPurchaseError(undefined); }}>
-            {Array.from({length: pageCount}, (_, index) => <option key={index} value={index}>{index + 1}/{pageCount}</option>)}
-          </select>}
-        </>}
       </div>
       <div id={`${tabId}-panel`} role="tabpanel" aria-labelledby={`${tabId}-${category}`}>
         {category === 'scenery' ? <RoomSettings media={media}/> : category === 'layouts' ? <div className="furnishing-layouts">
@@ -441,26 +465,28 @@ export function RoomFurnishingEditor({pet, media, onBuy, onPlace, onSaveLayout, 
           {layoutFeedback&&<p className="furnishing-feedback" role="status">{layoutFeedback}</p>}
         </div> : <>
           {items.length > 0 ? <div className="furnishing-browse">
-            <button type="button" className="furnishing-scroll" aria-label="向左浏览家具" disabled={!scroll.previous}
-              onClick={() => scrollItems(-1)}>‹</button>
-            <div ref={rail} className="furnishing-catalogue" aria-label="家具仓库">
+            <button type="button" className="furnishing-scroll" aria-label="向左浏览家具" disabled={!scroll.previous&&activePage===0}
+              onClick={() => scrollItems(-1)}/>
+            <div ref={rail} className="furnishing-catalogue" aria-label="家具仓库" onScroll={()=>setHint(null)}>
               {items.map(item => {
                 const owned = canOwn(pet, item.id);
                 const locked=item.id===READING_SHELF_ID&&!bookShelfAvailable;
                 const draggable = !locked&&owned&&!full;
                 return <article key={item.id} className={item.dragOnly ? 'warehouse-drag-card' : undefined}
-                  data-furniture-item={item.id} data-can-drag={draggable}
+                  data-furniture-item={item.id} data-can-drag={draggable} aria-label={item.name}
+                  onPointerEnter={e=>showName(e.currentTarget,item.name)} onPointerLeave={()=>setHint(null)}
+                  onFocus={e=>showName(e.currentTarget,item.name)} onBlur={()=>setHint(null)}
                   onPointerDown={event => beginDrag(event, item.id)} onPointerMove={moveDrag}
                   onPointerUp={finishDrag} onPointerCancel={finishDrag} onLostPointerCapture={finishDrag}>
                   <div className="furnishing-tile-art">
                     {item.id === READING_SHELF_ID ? <div className="warehouse-reading-art"><ReadingShelfArt/></div>
                       : <img alt="" draggable={false} loading="lazy" decoding="async" src={furnitureImage(item.id)}/>}
                   </div>
-                  <strong title={item.name}>{item.name}</strong>
-                  {locked ? <button className="furnishing-item-action" type="button" onClick={onDownloadBooks}>下载图书素材</button>
+                  <strong>{item.name}</strong>
+                  {locked ? <button className="furnishing-item-action" type="button" onClick={onDownloadBooks} aria-label="下载图书素材">下载图书</button>
                   : item.dragOnly ? <span className="furnishing-drag-mark" role="img" aria-label="拖入小屋" title="拖入小屋"><Move aria-hidden="true"/></span> : <button
                     className="furnishing-item-action" type="button" aria-label={owned ? '放进小屋' : '购买'}
-                    title={owned ? '放进小屋' : pet.coins < item.price ? '摩尔豆不足' : `购买 · ${item.price} 摩尔豆`}
+                    aria-description={owned ? item.name : `${item.name} · ${item.price} 摩尔豆`}
                     disabled={owned ? full : pet.coins < item.price}
                     onClick={() => owned ? put(item.id) : setPurchaseError(onBuy(item.id))}>
                     {owned ? '放置' : <><img src="./assets/original/room-icons/mole-bean.png" alt="" draggable={false}/>{item.price.toLocaleString()}</>}
@@ -468,8 +494,8 @@ export function RoomFurnishingEditor({pet, media, onBuy, onPlace, onSaveLayout, 
                 </article>;
               })}
             </div>
-            <button type="button" className="furnishing-scroll" aria-label="向右浏览家具" disabled={!scroll.next}
-              onClick={() => scrollItems(1)}>›</button>
+            <button type="button" className="furnishing-scroll" aria-label="向右浏览家具" disabled={!scroll.next&&activePage===pageCount-1}
+              onClick={() => scrollItems(1)}/>
           </div> : <p className="furnishing-empty">{search ? '我还没找到这件家具呢，换个词试试看呀。' : '这里还是空空的，等你来布置呀！'}</p>}
           {full && <p className="furnishing-feedback" role="status">哎呀，小屋放满啦！收回一件，就能继续摆哦。</p>}
           {purchaseError && <p className="furnishing-feedback" role="alert">{purchaseError}</p>}
@@ -494,6 +520,8 @@ export function RoomFurnishingEditor({pet, media, onBuy, onPlace, onSaveLayout, 
       <p>{confirmation.kind==='clear'?'我会把摆出来的家具都收回仓库。建议先保存当前搭配，再清空哦。':
         confirmation.kind==='apply'?'换过去以后，家具摆放和风景都会变。建议先保存当前搭配，再切换呀。':'删掉后，我的搭配栏里就没有这一套啦。'}</p>
     </ConfirmDialog>}
+    {hint&&!preview&&!collapsed&&showCatalogue&&createPortal(<span className="warehouse-name" role="tooltip"
+      style={{left:hint.x,top:hint.y}}>{hint.name}</span>,document.body)}
     {preview && previewArt && createPortal(<div className="warehouse-drag-preview"
       style={{left: preview.x, top: preview.y, aspectRatio: previewArt.width / previewArt.height, width: Math.min(110, furniturePixelWidth(preview.id))}}>
       <FurnitureImage id={preview.id}/>

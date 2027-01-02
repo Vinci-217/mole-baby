@@ -87,14 +87,19 @@ async function main(){
   }
   await page.evaluate(()=>window.desktop.setPetMode(true));
   await expect(cached).toHaveAttribute('data-loaded','true',{timeout:10000});
-  // Reading remains deliberately stationary even though other finite actions
-  // can be interrupted. The same real pointer must not start a native drag.
+  // Moving the native window must preserve the reading session.
   const actions=await openActions(page);await actions.getByRole('button',{name:'开始计时',exact:true}).click();
   await expect(page.locator('.pet-focus-time')).toBeVisible();
   const b=await page.getByTestId('desktop-character').boundingBox(),w=await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].getBounds());
-  await movePointer(w.x+b.x+b.width*.5,w.y+b.y+b.height*.7,1);pointer('release');
-  assert.equal(await page.evaluate(async()=>Boolean((await window.desktop.getState()).dragPoint)),false);
-  assert(!(await page.locator('.companion-layout').getAttribute('class')).includes('is-pet-dragging'));
+  const readingDrag=movePointer(w.x+b.x+b.width*.5,w.y+b.y+b.height*.7,1);
+  await expect(page.locator('.companion-layout')).toHaveClass(/is-pet-dragging/);
+  await expect.poll(()=>page.evaluate(async()=>Boolean((await window.desktop.getState()).dragPoint))).toBe(true);
+  await expect(page.locator('.pet-focus-time')).toBeVisible();
+  await expect(page.getByTestId('desktop-character').locator('>.ram-sprite')).not.toHaveAttribute('data-action','drag');
+  await readingDrag;pointer('release');
+  await expect.poll(()=>page.evaluate(async()=>Boolean((await window.desktop.getState()).dragPoint))).toBe(false);
+  await expect(page.locator('.companion-layout')).not.toHaveClass(/is-pet-dragging/);
+  await expect(page.locator('.pet-focus-time')).toBeVisible();
   await (await openActions(page)).getByRole('button',{name:'取消计时',exact:true}).click();
   await page.evaluate(()=>window.desktop.flushSave());await page.reload();
   await expect(page.locator('.desktop-character .official-ram-clip')).toHaveAttribute('data-loaded','true',{timeout:45000});
@@ -102,7 +107,7 @@ async function main(){
   for(const key of Object.keys(identity))assert.deepEqual(after[key],identity[key],key+' survives reopening');
   assert.equal(after.wearing,'original-1200038');assert.equal(after.growth,840);assert.equal(after.evolution,'super');
   assert.deepEqual(errors,[]);assert.deepEqual(remote,[]);
-  fs.writeFileSync(path.join(out,'native-checks.json'),JSON.stringify({checkedAt:new Date().toISOString(),platform:'Linux Electron with real X11 pointer events',checks,viewSwitches,readingStationary:true,saveIdentityRetainedAfterReload:true,allAssetsOffline:true,localOriginalPreloadAllowed:true,externalScriptsBlocked:true,errors,remote},null,2)+'\n');
+  fs.writeFileSync(path.join(out,'native-checks.json'),JSON.stringify({checkedAt:new Date().toISOString(),platform:'Linux Electron with real X11 pointer events',checks,viewSwitches,readingDragPreserved:true,saveIdentityRetainedAfterReload:true,allAssetsOffline:true,localOriginalPreloadAllowed:true,externalScriptsBlocked:true,errors,remote},null,2)+'\n');
  }finally{try{pointer('release')}catch{}await app.close()}
 }
 main().catch(error=>{console.error(error);process.exitCode=1});

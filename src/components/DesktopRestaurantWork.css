@@ -11,8 +11,9 @@
 }
 .desktop-restaurant-work .desktop-work-view {
   position:relative; display:block; width:100%; padding:0; border:0;
-  background:none; cursor:pointer; translate:none;
+  background:none; cursor:grab; touch-action:none; user-select:none; translate:none;
 }
+.desktop-restaurant-work .desktop-work-view:active{cursor:grabbing}
 .desktop-work-view canvas { display:block; width:100%; height:auto; pointer-events:none; }
 .desktop-work-caption { display:flex; gap:4px; align-items:center; justify-content:center; min-height:30px; }
 .desktop-work-caption>span { font-size:10px; }

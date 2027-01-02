@@ -32,7 +32,7 @@ function checkedSums(directory,expected){
  for(const name of expected)assert.ok(entries.has(name),`Missing checked download: ${name}`);
  return entries;
 }
-function prepareUpdateMetadata(directory,version){
+function prepareUpdateMetadata(directory,version,releaseNotes){
  assert.match(version,/^\d+\.\d+\.\d+$/,'Stable release version required');
  // A valid manifest is not enough: every downloadable ZIP/installer must have
  // a checked checksum, including the portable archives outside updater feeds.
@@ -62,13 +62,15 @@ function prepareUpdateMetadata(directory,version){
  const arm=load('latest-mac-arm64.yml',[`mole-baby-${version}-mac-arm64.zip`,`mole-baby-${version}-mac-arm64.dmg`]);
  const intel=load('latest-mac-x64.yml',[`mole-baby-${version}-mac-x64.zip`,`mole-baby-${version}-mac-x64.dmg`]);
  const mac={...intel,files:[...arm.files,...intel.files]};
- fs.writeFileSync(path.join(directory,'latest-mac.yml'),YAML.stringify(mac));
- for(const name of ['latest.yml','legacy-x64.yml','legacy-ia32.yml','latest-mac.yml']){
+ const feeds={'latest.yml':windows,'legacy-x64.yml':legacy.x64,'legacy-ia32.yml':legacy.ia32,'latest-mac.yml':mac};
+ for(const [name,meta] of Object.entries(feeds)){
+  if(releaseNotes)meta.releaseNotes=releaseNotes;
+  fs.writeFileSync(path.join(directory,name),YAML.stringify(meta));
   sums.set(name,digest(path.join(directory,name),'sha256'));
  }
  fs.writeFileSync(path.join(directory,'SHA256SUMS.txt'),[...sums].map(([name,hash])=>`${hash}  ${name}`).join('\n')+'\n');
  console.log('PASS: ten checked downloads, seven blockmaps and isolated modern/legacy/Mac update channels match size and digests');
  return{windows,legacy,mac};
 }
-if(require.main===module)prepareUpdateMetadata(path.resolve(__dirname,'../release'),require('../package.json').version);
+if(require.main===module)prepareUpdateMetadata(path.resolve(__dirname,'../release'),require('../package.json').version,require('./release-copy.cjs').readReleaseCopy().text);
 module.exports={prepareUpdateMetadata,releaseDownloads,releaseBlockmaps};

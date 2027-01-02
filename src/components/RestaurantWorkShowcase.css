@@ -18,3 +18,5 @@
 .restaurant-work-dialog.is-working { max-width:max(min(100%,290px),min(var(--restaurant-work-width),var(--restaurant-work-share))); }
 .restaurant-work-header>.work-view-size { flex:none; }
 .restaurant-work-header .work-view-size-slider { top:calc(100% + 7px); bottom:auto; }
+.restaurant-work-dialog.is-working .restaurant-work-stage canvas{touch-action:none;cursor:grab;pointer-events:auto}
+.restaurant-work-dialog.is-working .restaurant-work-stage canvas:active{cursor:grabbing}

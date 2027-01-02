@@ -31,6 +31,7 @@ export interface RamProps {
   shaking?: boolean
   paused?:boolean
   rawDaily?:boolean
+  loopStudy?:boolean
   onActionPainted?: () => void
   onActionEnd?: (completed?:boolean) => void
 }

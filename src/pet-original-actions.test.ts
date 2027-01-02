@@ -35,7 +35,7 @@ describe('curated original interactions',()=>{
   const happiness:Record<string,number>={'180004':15,'180011':10,'180012':10,'180013':10,'180023':30,'drawing-kit':6};
   for(const item of ITEMS.filter(item=>item.reusable&&!item.careCategory)){
    const base=pet();
-   const before={...base,stats:{...base.stats,happiness:50},inventory:{...base.inventory,[item.id]:2}};
+   const before={...base,education:{lessons:{drawing:1},graduated:{drawing:now}},stats:{...base.stats,happiness:50},inventory:{...base.inventory,[item.id]:2}};
    for(const id of item.animationIds??[item.id]){
     const played=care(before,'use',id,now);
     expect(played.ok).toBe(true);
@@ -92,11 +92,13 @@ describe('curated original interactions',()=>{
   expect(new Set(drawing).size).toBe(4);
  });
  it('keeps free actions in the ordinary pool and requires ownership for all four purchased toys',()=>{
-  const plain=pet(),before=autonomousOriginalActions(plain),football=originalItemClip('180004','junior')!;
+  const novice=pet();
+  const plain={...novice,education:{lessons:{drawing:1},graduated:{drawing:now}}},before=autonomousOriginalActions(plain),football=originalItemClip('180004','junior')!;
   expect(before).not.toContain('ambient-'+football.id);
   for(const source of ['180023','180026','180097'])expect(before).not.toContain('ambient-'+originalItemClip(source,'junior')!.id);
   for(const source of ['180011','180012','180013','tuya1','tuya2','tuya3','tuya4'])expect(before).toContain('ambient-'+originalItemClip(source,'junior')!.id);
-  const owned={...plain,inventory:{...plain.inventory,'180004':1},education:{lessons:{magic:1},graduated:{magic:now}}};
+  for(const id of ['tuya1','tuya2','tuya3','tuya4'])expect(autonomousOriginalActions(novice)).not.toContain('ambient-'+originalItemClip(id,'junior')!.id);
+  const owned={...plain,inventory:{...plain.inventory,'180004':1},education:{lessons:{magic:1,drawing:1},graduated:{magic:now,drawing:now}}};
   const choices=autonomousOriginalActions(owned);expect(choices).toContain('ambient-'+football.id);
   expect(choices).toEqual(expect.arrayContaining(before));
   expect(choices).toHaveLength(before.length+1);

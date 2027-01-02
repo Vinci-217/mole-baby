@@ -33,18 +33,26 @@ describe('clear need requirements',()=>{
  });
 });
 describe('quick, continuous sleep',()=>{
- it('recovers ten points per minute online and wakes exactly at 85',()=>{
+ it('allows sleep at 90, blocks above 90 and permits manual waking at 95',()=>{
+  const at=(energy:number)=>({...fresh(),stats:{...fresh().stats,energy}});
+  for(const energy of [90.01,91,100])expect(care(at(energy),'sleep',undefined,NOW).ok).toBe(false);
+  const result=care(at(90),'sleep',undefined,NOW);expect(result.ok).toBe(true);
+  expect(tick(result.state,NOW+30000)).toMatchObject({sleeping:true,stats:{energy:95}});
+  expect(care(result.state,'sleep',undefined,NOW+30000).state.sleeping).toBe(false);
+  expect(tick(result.state,NOW+60000)).toMatchObject({sleeping:false,stats:{energy:100}});
+ });
+ it('recovers ten points per minute online and wakes exactly at 100',()=>{
   const asleep=care({...fresh(),stats:{...fresh().stats,energy:20}},'sleep',undefined,NOW).state;
   const minute=tick(asleep,NOW+60_000);expect(minute.stats.energy).toBe(30);expect(minute.sleeping).toBe(true);
   const secondMinute=tick(minute,NOW+120_000);expect(secondMinute.stats.energy).toBe(40);
-  const due=NOW+6.5*60_000;
+  const due=NOW+8*60_000;
   expect(tick(secondMinute,due-1).sleeping).toBe(true);
   const awake=tick(secondMinute,due);expect(awake.sleeping).toBe(false);expect(awake.stats.energy).toBe(WAKE_ENERGY);
   const once=tick(asleep,due);expect({...once,stats:awake.stats}).toEqual(awake);
   for(const key of Object.keys(awake.stats) as (keyof typeof awake.stats)[])expect(once.stats[key]).toBeCloseTo(awake.stats[key],5);
  });
- it('honors a manually requested one-minute nap even with full energy',()=>{
-  const asleep=care({...fresh(),stats:{...fresh().stats,energy:100}},'sleep',undefined,NOW).state;
+ it('keeps sleeping until the last millisecond below 100',()=>{
+  const asleep=care({...fresh(),stats:{...fresh().stats,energy:90}},'sleep',undefined,NOW).state;
   expect(tick(asleep,NOW+59_999).sleeping).toBe(true);
   expect(tick(asleep,NOW+60_000).sleeping).toBe(false);
  });

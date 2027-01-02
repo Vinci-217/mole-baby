@@ -1,3 +1,4 @@
+import {DIARY_ID} from './ram-diary';
 import archive from '../public/assets/original/furniture/archive-catalog.json';
 import {FURNITURE_PRICE} from './economy';
 import {READING_SHELF_ID} from './reading-progress';
@@ -6,6 +7,7 @@ import {MUSIC_BOX_ID,STANDARD_FURNITURE,standardFurnitureById,furnitureImage as 
 const archived:readonly FurnitureDefinition[]=archive.map(item=>({...item,
  surface:item.surface as FurnitureDefinition['surface'],
  originalArea:item.originalArea as FurnitureDefinition['originalArea'],price:FURNITURE_PRICE,
+ ...(item.id===DIARY_ID?{name:'拉姆日记',price:0}:{}),
 }));
 const archivedById=new Map(archived.map(item=>[item.id,item]));
 export const FURNITURE:readonly FurnitureDefinition[]=[...STANDARD_FURNITURE,...archived];

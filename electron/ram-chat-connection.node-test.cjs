@@ -48,7 +48,7 @@ test('storage without an OS key vault keeps keys only for the current app run',a
  assert.equal((await app.save({...draft,apiUrl:'http://127.0.0.1:8080/v1',apiKey:''})).ready,true);
 });
 
-test('DeepSeek uses JSON reply mode on the saved endpoint and retries incomplete replies once',async t=>{
+test('DeepSeek uses JSON reply mode on the saved endpoint and rejects incomplete replies without substitution',async t=>{
  const calls=[];
  const results=[
   {finish_reason:'stop',message:{content:'bibo～',reasoning_content:'不要把推理过程作为回复'}},
@@ -67,13 +67,16 @@ test('DeepSeek uses JSON reply mode on the saved endpoint and retries incomplete
  const restored=main();
  assert.equal((await restored.info()).hasKey,true);
  const conversation=[{role:'system',content:'输出 JSON，例如 {"text":"bibo～"}'},...messages];
+ await assert.rejects(restored.complete('bad-format',conversation),/没有返回完整/);
+ assert.equal(calls.length,1);
  assert.equal(await restored.complete('first',conversation),'{"text":"bibo～","reaction":"mood-content"}');
  assert.equal(calls.length,2);
  assert.equal(calls[0].url,apiUrl);
  assert.deepEqual(calls[0].body,{model:'deepseek-flash',messages:conversation,stream:false,
   thinking:{type:'disabled'},response_format:{type:'json_object'},max_tokens:512});
- assert.match(calls[1].body.messages[0].content,/保证 JSON 完整/);
- await assert.rejects(restored.complete('incomplete',conversation),/DeepSeek 没有返回完整/);
+ assert.deepEqual(calls[1],calls[0]);
+ await assert.rejects(restored.complete('incomplete',conversation),/没有返回完整/);
+ await assert.rejects(restored.complete('empty',conversation),/没有返回完整/);
  assert.equal(calls.length,4);
  assert.equal(await restored.test(),true);
  assert.equal(calls[4].body.response_format,undefined);
@@ -97,7 +100,7 @@ test('the DeepSeek search opt-in sends only the current question to search and g
  const app=main(),apiUrl='https://api.deepseek.com/v1/chat/completions';
  const turn=[{role:'system',content:'请按 JSON 回复'},...messages];
  await app.save({...draft,apiUrl,model:'deepseek-flash'});
- assert.equal((await app.complete('off',turn,'摩尔庄园')).searchUnavailable,true);
+ await assert.rejects(app.complete('off',turn,'摩尔庄园'),/未启用联网查询/);
  assert.equal(calls.length,1);
  await app.save({...draft,apiUrl,model:'deepseek-flash',webSearch:true,apiKey:''});
  const restored=main();
@@ -106,4 +109,20 @@ test('the DeepSeek search opt-in sends only the current question to search and g
  assert.deepEqual(calls[2],{url:'https://api.deepseek.com/v1/tools/search',body:{query:'摩尔庄园',count:5,need_content:false}});
  assert.deepEqual(reply,{content:'{"text":"我找到庄园档案了。"}',sources:[{title:'庄园的故事',url:'https://example.test/history'}]});
  assert.equal(calls.length,4);
+});
+
+test('search phrases alone never call a search tool, and failed searches do not become chat replies',async t=>{
+ const calls=[];
+ const {main}=fixture(t,{request:async url=>{
+  calls.push(url);
+  if(url.endsWith('/tools/search'))return {results:[]};
+  return {choices:[{message:{content:JSON.stringify({text:'本次模型回复',webSearch:calls.length===2})}}]};
+ }});
+ const app=main();
+ await app.save({...draft,apiUrl:'https://api.deepseek.com',webSearch:true});
+ const query='拉姆，帮我上网查一下';
+ assert.equal(JSON.parse(await app.complete('plain',messages,query)).text,'本次模型回复');
+ assert.equal(calls.length,1);
+ await assert.rejects(app.complete('search',messages,query),/联网查询未完成/);
+ assert.equal(calls.length,3);
 });

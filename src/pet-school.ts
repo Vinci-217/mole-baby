@@ -8,6 +8,7 @@ const COURSE_DEFINITIONS=[
  {id:'language',name:'语言课',skill:'说中文',minutes:3,lessons:1,requires:null,icon:'language'},
  {id:'english',name:'英文课',skill:'英文问候',minutes:3,lessons:1,requires:'language',icon:'english'},
  {id:'magic',name:'魔法入门课',skill:'魔术盒变身',minutes:3,lessons:1,requires:null,icon:'magic'},
+ {id:'drawing',name:'涂鸦课',skill:'彩色涂鸦',minutes:3,lessons:1,requires:null,icon:'drawing'},
  {id:'element-fire',name:'火系变身课',skill:'火系变身',minutes:3,lessons:1,requires:'magic',icon:'fire'},
  {id:'element-water',name:'水系变身课',skill:'水系变身',minutes:3,lessons:1,requires:'magic',icon:'water'},
  {id:'element-wood',name:'木系变身课',skill:'木系变身',minutes:3,lessons:1,requires:'magic',icon:'wood'},
@@ -18,7 +19,7 @@ const COURSE_DEFINITIONS=[
 ] as const
 export type CourseId=typeof COURSE_DEFINITIONS[number]['id']
 export const COURSES=COURSE_DEFINITIONS.map(course=>({...course,minStage:course.id.startsWith('element-')?4:1,legacy:['wind','fire','ice','meteor'].includes(course.id)}))
-export const courseIcon=(id:unknown)=>{const c=courseById(id);return c?.id.startsWith('element-')?`./assets/original/element-skills/icons/${c.icon}.png`:`./assets/generated/school/icons/${c?.icon??'language'}.png`}
+export const courseIcon=(id:unknown)=>{const c=courseById(id);return id==='drawing'?'./assets/original/uploaded-actions/junior-tuya1/poster.png':c?.id.startsWith('element-')?`./assets/original/element-skills/icons/${c.icon}.png`:`./assets/generated/school/icons/${c?.icon??'language'}.png`}
 export interface Education {lessons:Partial<Record<CourseId,number>>;graduated:Partial<Record<CourseId,number>>}
 export interface PetActivity {id:string;kind:'course'|'restaurant';course?:CourseId;startedAt:number;endsAt:number;continuous?:boolean;paidCoins?:number}
 export const JOB_MS=120_000,JOB_PAY=JOB_MS/1000*JOB_BEANS_PER_SECOND

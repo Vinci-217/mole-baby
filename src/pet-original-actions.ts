@@ -115,6 +115,7 @@ export function autonomousOriginalActions(pet:GameState):string[]{
   }
   for(const [id] of PLAY_TOOLS){
    const item=getItem(id);
+   if(item?.id==='drawing-kit'&&!learned(pet,'drawing'))continue;
    if(!item?.freeToUse&&!(item&&pet.inventory[item.id]>0))continue;
    const key='tool:'+id;
    if(choices.has(key))continue;

@@ -31,7 +31,12 @@ final class AndroidUpdates {
     void enabled(boolean enabled){host.store.prefs.edit().putBoolean("updates-enabled",enabled).apply();patch("enabled",enabled);}
     void policy(String policy){if(!policy.equals("auto")&&!policy.equals("full"))throw new IllegalArgumentException("无效的下载方式");if(working)throw new IllegalStateException("下载完成后再切换方式");host.store.prefs.edit().putString("updates-policy",policy).apply();patch("downloadPolicy",policy);}
     private void fail(Exception error){patch("status","error","message",error.getMessage()==null?"更新失败，当前版本与存档不受影响":error.getMessage());}
-    synchronized void check(){if(working)return;working=true;patch("status","checking","message","正在检查安卓预览更新…");
+    private static String releaseNotes(JSONObject next,String type){
+        if(!"apk".equals(type))return "更新小屋素材。";
+        Object notes=next.opt("releaseNotes");
+        return notes instanceof String&&((String)notes).length()<=3000?((String)notes).trim():"";
+    }
+    synchronized void check(){if(working)return;working=true;patch("status","checking","version",null,"releaseNotes",null,"message","正在检查安卓预览更新…");
         worker.execute(()->{try{
             JSONObject next=new JSONObject(new String(UpdateTransport.small(BuildConfig.UPDATE_FEED,256*1024),java.nio.charset.StandardCharsets.UTF_8));
             validateManifest(next,BuildConfig.APPLICATION_ID,Build.VERSION.SDK_INT);
@@ -39,7 +44,7 @@ final class AndroidUpdates {
             if(code>BuildConfig.VERSION_CODE){kind="apk";artifact=validateArtifact(next.getJSONObject("apk"));}
             else if(resources!=null&&code==BuildConfig.VERSION_CODE&&resources.getInt("minAppCode")<=BuildConfig.VERSION_CODE&&resources.getInt("maxAppCode")>=BuildConfig.VERSION_CODE&&host.resources.index!=null&&!resources.getString("revision").equals(host.resources.index.optString("revision"))){kind="resources";artifact=validateArtifact(resources);}
             else {patch("status","current","version",null,"checkedAt",System.currentTimeMillis(),"message","当前已是此安卓渠道的最新版本。");return;}
-            manifest=next;verified=null;patch("status","available","version",next.getString("versionName"),"checkedAt",System.currentTimeMillis(),"percent",0,"downloadMode",null,"transferredBytes",0,"reusedBytes",0,"fullSize",artifact.getLong("size"),"message",kind.equals("apk")?"有新版本，可以确认下载；将自动选择差量或完整下载。":"原版素材有更新，可以下载并在保存存档后切换。");
+            manifest=next;verified=null;patch("status","available","version",next.getString("versionName"),"releaseNotes",releaseNotes(next,kind),"checkedAt",System.currentTimeMillis(),"percent",0,"downloadMode",null,"transferredBytes",0,"reusedBytes",0,"fullSize",artifact.getLong("size"),"message",kind.equals("apk")?"有新版本，可以确认下载；将自动选择差量或完整下载。":"原版素材有更新，可以下载并在保存存档后切换。");
         }catch(Exception e){fail(e);}finally{working=false;if(state().optString("status").equals("available"))host.main.post(()->{if(enabled()&&wifiAuto()&&(host.activityVisible||host.service!=null))download(true);else announce(false);});}});
     }
     static void validateManifest(JSONObject next,String packageName,int api)throws Exception{
@@ -139,9 +144,11 @@ final class AndroidUpdates {
     private android.net.Network eligibleWifi(){android.net.ConnectivityManager manager=host.context.getSystemService(android.net.ConnectivityManager.class);android.net.Network current=manager.getActiveNetwork();android.net.NetworkCapabilities network=manager.getNetworkCapabilities(current);return network!=null&&network.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)&&network.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED)?current:null;}
     private boolean wifiAuto(){return host.store.prefs.getBoolean("updates-wifi",false)&&eligibleWifi()!=null;}
     private void announce(boolean ready){
-        if(host.activityVisible&&host.activity!=null&&!host.activity.isFinishing()&&!busy){new android.app.AlertDialog.Builder(host.activity).setTitle(ready?"拉姆更新准备好了":"发现拉姆新版本").setMessage(ready?"更新包已经校验。现在保存存档并开始更新吗？APK 安装仍需系统确认。":"可以自动选择差量或完整下载；你的拉姆和存档会保留。").setNegativeButton("稍后",null).setPositiveButton(ready?"确认更新":"下载更新",(d,w)->{try{if(ready)install();else download();}catch(Exception e){fail(e);}}).show();}
+        JSONObject snapshot=state();
+        String notes=snapshot.optString("releaseNotes","");
+        if(host.activityVisible&&host.activity!=null&&!host.activity.isFinishing()&&!busy){new android.app.AlertDialog.Builder(host.activity).setTitle((ready?"拉姆更新准备好了":"发现拉姆新版本")+" v"+snapshot.optString("version")).setMessage((notes.isEmpty()?"":notes+"\n\n")+(ready?"更新包已经校验。现在保存存档并开始更新吗？APK 安装仍需系统确认。":"可以自动选择差量或完整下载；你的拉姆和存档会保留。")).setNegativeButton("稍后",null).setPositiveButton(ready?"确认更新":"下载更新",(d,w)->{try{if(ready)install();else download();}catch(Exception e){fail(e);}}).show();}
         else if(host.permissions().optBoolean("notifications")){host.context.getSystemService(android.app.NotificationManager.class).notify(98,new androidx.core.app.NotificationCompat.Builder(host.context,Notifications.UPDATES).setSmallIcon(R.drawable.ramu_notification).setContentTitle(ready?"拉姆更新已下载":"发现拉姆新版本").setContentText("点这里回到小屋设置，查看更新。").setAutoCancel(true).setContentIntent(Notifications.home(host.context,"settings",98)).build());}
     }
-    void onResume(){if(!working&&verified==null){File ready=new File(directory,"ready.json");if(ready.isFile())worker.execute(()->{try{JSONObject cached=new JSONObject(SafeFiles.readText(ready));if(cached.getInt("owner")!=BuildConfig.VERSION_CODE)return;JSONObject next=cached.getJSONObject("manifest");validateManifest(next,BuildConfig.APPLICATION_ID,Build.VERSION.SDK_INT);String type=cached.getString("kind");JSONObject item=validateArtifact(next.getJSONObject(type.equals("apk")?"apk":"resources"));File file=SafeFiles.child(new File(directory,"verified"),cached.getString("file"));if(file.isFile()&&file.length()==item.getLong("size")&&item.getString("sha256").equals(SafeFiles.sha256(file))){manifest=next;kind=type;artifact=item;verified=file;patch("status","ready","version",next.getString("versionName"),"percent",100,"downloadMode","cached","message","已恢复上次校验完成的更新包。","automaticInstall",!type.equals("apk"));}}catch(Exception ignored){}});}}
+    void onResume(){if(!working&&verified==null){File ready=new File(directory,"ready.json");if(ready.isFile())worker.execute(()->{try{JSONObject cached=new JSONObject(SafeFiles.readText(ready));if(cached.getInt("owner")!=BuildConfig.VERSION_CODE)return;JSONObject next=cached.getJSONObject("manifest");validateManifest(next,BuildConfig.APPLICATION_ID,Build.VERSION.SDK_INT);String type=cached.getString("kind");JSONObject item=validateArtifact(next.getJSONObject(type.equals("apk")?"apk":"resources"));File file=SafeFiles.child(new File(directory,"verified"),cached.getString("file"));if(file.isFile()&&file.length()==item.getLong("size")&&item.getString("sha256").equals(SafeFiles.sha256(file))){manifest=next;kind=type;artifact=item;verified=file;patch("status","ready","version",next.getString("versionName"),"releaseNotes",releaseNotes(next,kind),"percent",100,"downloadMode","cached","message","已恢复上次校验完成的更新包。","automaticInstall",!type.equals("apk"));}}catch(Exception ignored){}});}}
     private void cleanup(File keep){File[] files=new File(directory,"verified").listFiles();if(files!=null)for(File file:files)if(!file.equals(keep))file.delete();}
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { GripHorizontal, Images, X } from 'lucide-react';
+import { Images, X } from 'lucide-react';
 import type { GameState } from '../game';
 import { restaurantWorkFrame, RESTAURANT_BACKGROUNDS, WORK_PHASE_LABELS, type WorkPhase } from '../restaurant-work';
 import {loadRestaurantImage as loadImage, loadRestaurantWorkers, paintRestaurantWorker, RESTAURANT_ASSET as ASSET, GUEST_COLORS} from '../restaurant-painter';
@@ -130,12 +130,11 @@ export default function RestaurantWorkShowcase({pet,onClose,onStart,onStop,scale
       <header className="restaurant-work-header">
         <img src="./assets/original/restaurant/dock.png" alt="" />
         <div><h1>拉姆餐厅</h1><p>{working?`${pet.name}正在餐厅打工`:'今天的餐厅静悄悄'}</p></div>
-        {working&&onScale&&<><button type="button" className="work-view-control work-view-move" aria-label="拖动打工画面"
-          title="拖动位置" {...handle}><GripHorizontal size={16} aria-hidden="true"/></button><WorkViewSize value={scale} onChange={onScale}/></>}
+        {working&&onScale&&<WorkViewSize value={scale} onChange={onScale}/>}
         <button className="restaurant-work-close" type="button" onClick={onClose} aria-label="离开餐厅"><X size={20} /></button>
       </header>
       <div className="restaurant-work-stage">
-        <canvas ref={canvas} width={960} height={560} role="img" aria-label={working?'拉姆取餐、端盘送餐，客人进店、用餐、离开的循环动画':'已打烊的空餐厅'} />
+        <canvas ref={canvas} {...(working?handle:{})} tabIndex={working?0:undefined} width={960} height={560} role="img" aria-label={working?'拉姆取餐、端盘送餐，客人进店、用餐、离开的循环动画':'已打烊的空餐厅'} />
         {!working&&!loading&&!error&&<div className="restaurant-closed" role="status"><img src="./assets/original/restaurant/dock.png" alt=""/><strong>餐厅已经打烊了</strong><span>拉姆去餐厅打工后，再来看看吧。</span></div>}
         {(loading || error) && <div className="restaurant-work-loading" role="status">{error ? '餐厅素材暂时未能加载，请退出后重试。' : working?'拉姆正在系好围裙…':'正在打开餐厅…'}</div>}
         <aside className="restaurant-work-controls" aria-label="餐厅背景控制">

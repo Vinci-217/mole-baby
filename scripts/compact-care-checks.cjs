@@ -13,7 +13,7 @@ async function verifyCompactCare(page,desktop){
  if(desktop){await page.evaluate(async()=>{await window.desktop.wander(false);await window.desktop.setEdgeHiding(false);await window.desktop.movePet(-500,-180)});}
  const base=await screenPet();await openActions(page);const tools=page.getByTestId('pet-actions');await expect(tools.getByRole('button')).toHaveCount(4);await expect(tools.getByRole('button',{name:'对话',exact:true})).toHaveCount(0);
  await tools.getByRole('button',{name:'状态',exact:true}).click();const panel=page.getByTestId('companion-panel'),pocket=panel.locator('.care-pocket');await expect(panel).toBeVisible();await expect(pocket.locator('.pocket-status progress')).toHaveCount(6);await require('./smoke-helpers.cjs').enterBackpack(page);await pocket.getByRole('tab',{name:'食物',exact:true}).click();
- const box=await panel.boundingBox();assert.ok(Math.abs(box.height-216)<1);assert.ok(box.height<base.height*2.05);await expect(pocket.locator('.pocket-slot')).toHaveCount(16);
+ const box=await panel.boundingBox();assert.ok(Math.abs(box.height-216)<1);assert.ok(box.height<base.height*2.05);await expect(pocket.locator('.pocket-slot')).toHaveCount(12);
  await expect(pocket.getByRole('tablist',{name:'物品分类',exact:true}).getByRole('tab')).toHaveText(['食物','饮品','清洁','药水','玩具']);
  await expect(panel.locator('.ram-sprite')).toHaveCount(0);
  for(const cell of await pocket.locator('.pocket-slot').all()){const b=await cell.boundingBox();assert.ok(Math.abs(b.width-b.height)<.5)}
@@ -45,7 +45,7 @@ async function verifyCompactCare(page,desktop){
  await expect(football).toHaveAttribute('data-form','super');
  await expect(character.locator('.ram-sprite').first()).toHaveAttribute('data-action','idle',{timeout:20000});
  await openActions(page);await tools.getByRole('button',{name:'开始计时',exact:true}).click();await expect(page.getByRole('timer')).toBeVisible();await tools.getByRole('button',{name:'取消计时',exact:true}).click();await expect(page.getByRole('timer')).toHaveCount(0);
- console.log('PASS: 216px compact care pocket, sixteen squares, single-click immediate food/drink/wash and direct play without desktop games or dialogue');
+ console.log('PASS: 216px compact care pocket, twelve squares, single-click immediate food/drink/wash and direct play without desktop games or dialogue');
  if(!desktop){const r=await character.boundingBox();await page.mouse.move(r.x+50,r.y+54);await page.mouse.down();await page.mouse.move(r.x+70,r.y+24,{steps:5});await page.mouse.up();const moved=await character.boundingBox();assert.ok(Math.abs(moved.x-r.x-20)<=2&&Math.abs(moved.y-r.y+30)<=2);}
  if(desktop){
   const start=await screenPet(),from={x:start.x+50,y:start.y+54};await dragNative(page,desktop,from,{x:from.x+45,y:from.y-90});let moved=await screenPet();assert.ok(Math.abs(moved.x-start.x-45)<=3&&Math.abs(moved.y-start.y+90)<=3,'native upward dragging follows the physical cursor');

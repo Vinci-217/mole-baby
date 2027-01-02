@@ -1,7 +1,8 @@
 import { getStage } from './game';
 import type { GameState } from './game';
 import type { CompanionMemory } from './companion-memory';
-import { companionFeeling } from './companion-feeling';
+import { gentleFollowUp } from './companion-harness';
+import {bubbleHistory} from './companion-activities';
 import { ITEMS } from './catalog';
 import {todaysTimers} from './companion-moments';
 import { companionSnoozeUntil, createInvitation } from './companion-invitation';
@@ -72,14 +73,21 @@ export function presenceCandidates(pet:GameState,memory:CompanionMemory,now=Date
  if(facts.some(f=>f.kind==='plan'&&f.status==='done'))add('memory-done','memory','你标记完成的那件事，我记着呢。为自己走过的这一步开心一下吧。');
  if(memory.events.some(e=>['feed','drink','wash','play'].includes(e.kind)&&e.at<=now&&now-e.at<7*86400000))add('memory-care','memory','你照顾我的那些小事，我记着呢。也想把一点温暖留给你。');
  const completed=todaysTimers(memory,now);
+ const bubbles=memory.petId===String(pet.createdAt)?bubbleHistory(memory.events,now):undefined;
+ if(bubbles&&bubbles.latest.activity.count>0&&now-bubbles.latest.at<2*86400000&&
+    !memory.facts.some(f=>['dislike','boundary'].includes(f.kind)&&/泡泡|游戏|别提|不要提/.test(f.value))){
+   const {count,gold,combo}=bubbles.latest.activity;
+   const line=bubbles.record?'咱俩上回抓了 '+count+' 个泡泡，比前一局多了 '+bubbles.change+' 个！':
+     combo>=3?'上回抓泡泡，你一点我就跳，连着顶了 '+combo+' 个呢。':
+     gold?'上回抓到的 '+gold+' 个金泡泡，顶起来像小太阳一样。':
+     '上回咱俩一起抓了 '+count+' 个泡泡。我还记得往上跳的感觉。';
+   add('memory-bubbles','memory',line);
+ }
  const adventure=memory.events.filter(e=>e.kind==='outing-return'&&e.at<=now&&now-e.at<2*86400000).at(-1);
  if(adventure)add('memory-latest-outing','memory',adventure.detail);
  const reading=memory.events.some(e=>e.kind==='self-read-alone'&&e.at<=now&&now-e.at<86400000);
  if(reading)add('memory-own-book','memory','刚才自己翻的那几页书，我还想再琢磨一下。你也按自己的节奏来呀。');
- if(completed.count)add('memory-timer-today','memory',`今天我们一起等完了${completed.count}段计时。我把这${completed.minutes}分钟的小约定记住啦。`);
- const lastUser=memory.messages.filter(m=>m.role==='user'&&m.at<=now&&now-m.at<2*60*MINUTE).at(-1);
- if(companionFeeling(lastUser?.content??'')==='low')add('feeling-tired','feeling','听你说最近不太轻松，不用急着把自己撑好。我陪着你，想说话时就叫我。');
- if(companionFeeling(lastUser?.content??'')==='bright')add('feeling-bright','feeling','你刚才分享的那件开心事，我还记着。bibo，替你开心。');
+ if(completed.count)add('memory-timer-today','memory',`今天我们一起专注了${completed.count}次。我把这${completed.minutes}分钟的小约定记住啦。`);
  const lastFood=memory.events.filter(e=>e.kind==='feed'&&e.at<=now&&now-e.at<7*86400000).at(-1);
  const sharedFood=lastFood&&ITEMS.find(item=>item.category==='food'&&lastFood.detail===`你用${item.name}照料了我。`);
  if(sharedFood)add('memory-food','memory',`你给我吃过的${sharedFood.name}，我记着呢。下次等肚子饿了再慢慢吃。`);
@@ -91,6 +99,10 @@ export function presenceCandidates(pet:GameState,memory:CompanionMemory,now=Date
 export function choosePresence(pet:GameState,memory:CompanionMemory,journal:PresenceJournal,now=Date.now(),manual=false,reading=false):PresenceLine|null{
  if(pet.sleeping||(!manual&&(wantsQuiet(memory)||companionSnoozeUntil(memory,now)>now)))return null;
  const recent=journal.history.filter(h=>h.at<=now&&now-h.at<3*86400000),last=recent.at(-1);
+ if(!manual&&!reading&&pet.stats.health>=35&&!recent.some(h=>h.id==='personal-plan'&&new Date(h.at).toDateString()===new Date(now).toDateString())){
+  const followUp=gentleFollowUp(memory,now);
+  if(followUp)return {id:'personal-plan',topic:'memory',text:followUp};
+ }
  const noLecture=memory.facts.some(f=>f.kind==='boundary'&&/不要.*(?:鸡汤|说教|大道理)/.test(f.value));
  const available:PresenceLine[]=reading?[...READING.map((text,i)=>({id:`study-${i}`,topic:'reading' as const,text})),...(!noLecture?CULTURE.map(v=>({id:`study-${v.id}`,topic:'culture' as const,text:v.text.replace('长出叶子','长大')})):[])]:presenceCandidates(pet,memory,now);
  // An invitation shares the existing cadence instead of adding another timer.

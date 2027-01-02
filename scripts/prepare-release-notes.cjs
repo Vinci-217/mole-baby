@@ -94,7 +94,8 @@ Windows 安装版确认安装后保存存档并更新重启；${verified ? 'Mac 
   return `${guide}\n\n---\n\n## 本次更新\n\n${notes}`;
 }
 function writeReleaseFiles(root,sourceSha){
-  const notes=prepareReleaseNotes(path.join(root,'release'),sourceSha,fs.readFileSync(path.join(root,'RELEASE_NOTES.md'),'utf8'),undefined,process.env.MOLE_BOOKS_ON_DEMAND==='1');
+  const copy=require('./release-copy.cjs').readReleaseCopy(root);
+  const notes=prepareReleaseNotes(path.join(root,'release'),sourceSha,copy.markdown,copy.version,process.env.MOLE_BOOKS_ON_DEMAND==='1');
   const guide=fs.readFileSync(path.join(root,'electron/Mac 打开说明.html'));
   fs.writeFileSync(path.join(root,'release/mole-baby-mac-help.html'),guide);
   const sums=path.join(root,'release/SHA256SUMS.txt');

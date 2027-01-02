@@ -89,6 +89,8 @@
 .social-book{left:var(--social-bookx,50%);top:var(--social-booky,90%);width:49%;line-height:0;perspective:120px}
 .social-book>img{display:block;width:100%}.social-book-page{position:absolute;left:50%;top:12%;width:43%;height:65%;transform:rotateY(var(--social-page,0deg));transform-origin:left center;opacity:var(--social-pageOpacity,0);transform-style:preserve-3d}.social-book-page>img{position:absolute;left:-25%;top:-12%;width:165%;height:125%;object-fit:fill;backface-visibility:visible}
 .ram-sprite:is(.action-pet,.action-play,.action-wake,.action-focus,.action-dizzy,.action-watch-butterfly,.action-look-around) .ram-pose-layer{transform:translate(var(--social-x,0%),var(--social-lift,0%)) rotate(var(--social-angle,0deg)) scale(var(--social-scaleX,1),var(--social-scaleY,1)) perspective(200px) rotateX(var(--social-readTilt,0deg))}
+/* Keep the original flying body intact. Only the hand and heart animate above it. */
+.ram-sprite.action-pet[data-stage="3"] .ram-pose-layer:has(> .ram-original-flight){transform:none}
 .ram-seed.is-sleeping .ram-pose-layer{animation:ram-seed-sleep 6.4s ease-in-out infinite}
 @keyframes ram-seed-sleep{0%,100%{transform:scale(1)}50%{transform:scale(1.004,.993)}}
 .social-ball-contact{position:absolute;left:calc(var(--social-bx,100%) - 10%);top:var(--social-by,75%);width:12%;height:12%;translate:-50% -50%;opacity:var(--social-contact,0);transform:scale(calc(.6 + var(--social-contact,0)*.4))}

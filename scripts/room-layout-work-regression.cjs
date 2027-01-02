@@ -103,7 +103,8 @@ async function workView(page) {
   await scale.press('Home');
   await expect.poll(async()=> (await view.boundingBox()).width).toBeLessThan(initial.width-30);
   await expect.poll(async()=> (await prefs(page)).workScale).toBe(.5);
-  const handle=exact(view,'button','拖动打工画面'),box=await handle.boundingBox();
+  await expect(exact(view,'button','拖动打工画面')).toHaveCount(0);
+  const box=await view.locator('canvas').boundingBox();
   const previous=await view.boundingBox();
   await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
   await page.mouse.down();
@@ -280,7 +281,10 @@ async function furniture(browser) {
     await seed(page,{room:{owned:placed.map(piece=>piece.id),placed}});
     await exact(page,'button','布置小屋').click();
     await exact(page,'tab','拉姆互动').click();
-    await expect(page.locator('.furnishing-catalogue article')).toHaveCount(originalActions.length+1);
+    const interactions=page.locator('.furnishing-catalogue article');
+    await expect(interactions).toHaveCount(originalActions.length+2); // Magic mirror and diary are interactive without a pet motion.
+    await expect(interactions.first()).toHaveAttribute('data-furniture-item','original-160410');
+    await expect(interactions.first()).toContainText('拉姆日记');
     await expect(page.locator('[data-furniture-item="original-160206"]')).toContainText('拉姆小秋千');
     await expect(page.locator('[data-furniture-item="original-1220143"]')).toHaveCount(0);
     await expect(page.locator('[data-furniture-item="original-1220317"]')).toHaveCount(0);

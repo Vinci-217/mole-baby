@@ -1,11 +1,12 @@
 import { COLORS } from './game';
 import type { GameState } from './game';
+import {keepActivityRecords,parseActivity,type ActivityData} from './companion-activities';
 
 export type ChatRole = 'user' | 'assistant';
 export type FactKind = 'nickname' | 'like' | 'dislike' | 'plan' | 'story' | 'boundary';
 export interface CompanionMessage { id: string; role: ChatRole; content: string; at: number }
 export interface CompanionFact { id: string; kind: FactKind; value: string; at: number; status?: 'active' | 'done' }
-export interface CompanionEvent { id: string; kind: string; detail: string; at: number }
+export interface CompanionEvent { id: string; kind: string; detail: string; at: number; activity?:ActivityData }
 export interface CompanionMemory {
   version: 1; petId: string; personality: string; facts: CompanionFact[];
   events: CompanionEvent[]; messages: CompanionMessage[];
@@ -41,8 +42,13 @@ export function parseMemory(raw: unknown, pet: GameState): CompanionMemory {
       const kind = v.kind as FactKind, value = clean(String(v.value), 160), at = v.at as number;
       return { id: uid(kind, value, at), kind, value, at, ...(kind === 'plan' && (v.status === 'active' || v.status === 'done') ? { status: v.status as 'active' | 'done' } : {}) };
     }).filter(v => v.value);
-    const events: CompanionEvent[] = arr(source.events).filter(v => validTime(v.at) && typeof v.kind === 'string' && typeof v.detail === 'string').slice(-MEMORY_LIMITS.events).map(v => ({ id: uid(clean(String(v.kind), 30), clean(String(v.detail), 160), v.at as number), kind: clean(String(v.kind), 30), detail: clean(String(v.detail), 160), at: v.at as number })).filter(v => v.detail);
-    // Conversation and API features are retired; never retain old transcripts.
+    const events: CompanionEvent[] = arr(source.events).filter(v => validTime(v.at) && typeof v.kind === 'string' && typeof v.detail === 'string')
+      .slice(-MEMORY_LIMITS.events).map(v=>{
+        const kind=clean(String(v.kind),30),detail=clean(String(v.detail),160),at=v.at as number;
+        const activity=parseActivity(kind,v.activity);
+        return {id:uid(kind,detail,at),kind,detail,at,...(activity?{activity}:{})};
+      }).filter(v=>v.detail);
+    // The chat journal owns conversations. Never re-import legacy transcripts here.
     const messages: CompanionMessage[] = [];
     return { ...fallback, personality: typeof source.personality === 'string' ? clean(source.personality, 80) || fallback.personality : fallback.personality, facts, events, messages };
   } catch { return fallback; }
@@ -53,22 +59,26 @@ export function loadMemory(pet: GameState): CompanionMemory {
 export function saveMemory(pet: GameState, memory: CompanionMemory): boolean {
   try { localStorage.setItem(memoryKey(pet), JSON.stringify(parseMemory(memory, pet))); return true; } catch { return false; }
 }
-export function recordEvent(memory: CompanionMemory, event: { kind: string; detail: string; at?: number }): CompanionMemory {
+export function recordEvent(memory: CompanionMemory, event: { kind: string; detail: string; at?: number; activity?:ActivityData }): CompanionMemory {
   const at = stamp(event.at ?? Date.now()), kind = clean(event.kind, 30), detail = clean(event.detail, 160);
   if (!kind || !detail) return memory;
   // Keep a day's first completed pastime; repeated idle performances should
   // not push the owner's meals and shared experiences out of the diary.
   if(kind.startsWith('self-')&&memory.events.some(e=>e.kind===kind&&dayKey(e.at)===dayKey(at)))return memory;
   const previous = memory.events.at(-1);
-  if (kind!=='focus-timer' && previous?.kind === kind && previous.detail === detail && at >= previous.at && at - previous.at < 60_000) return memory;
-  const events=[...memory.events,{id:uid(kind,detail,at),kind,detail,at}];
+  const activity=parseActivity(kind,event.activity);
+  const id=uid(kind,detail,at);
+  // Two completed 30-second rounds may have exactly the same result.
+  if(activity&&memory.events.some(e=>e.id===id))return memory;
+  if (!activity && kind!=='focus-timer' && previous?.kind === kind && previous.detail === detail && at >= previous.at && at - previous.at < 60_000) return memory;
+  const events=[...memory.events,{id,kind,detail,at,...(activity?{activity}:{})}];
   const automatic=events.filter(e=>/^(self-|outing-|check-in$)/.test(e.kind));
   const discarded=new Set(automatic.slice(0,Math.max(0,automatic.length-40)).map(e=>e.id));
-  return {...memory,events:events.filter(e=>!discarded.has(e.id)).slice(-MEMORY_LIMITS.events)};
+  return {...memory,events:keepActivityRecords(events.filter(e=>!discarded.has(e.id)),MEMORY_LIMITS.events,at)};
 }
-export function recordCare(memory: CompanionMemory, action: string, detail?: string, now = Date.now()): CompanionMemory {
+export function recordCare(memory: CompanionMemory, action: string, detail?: string, now = Date.now(), activity?:ActivityData): CompanionMemory {
   const labels: Record<string, string> = { pet: '你轻轻摸了摸我', feed: '你给我喂了食物', drink: '你给我倒了饮品', wash: '你帮我洗了澡', sleep: '你照顾了我的作息', play: '我们一起玩了一会儿', game: '我们一起完成了小游戏', buy: '你为我买了用品' };
-  return recordEvent(memory, { kind: action, detail: detail || labels[action] || '我们一起度过了一会儿', at: now });
+  return recordEvent(memory, { kind: action, detail: detail || labels[action] || '我们一起度过了一会儿', at: now, activity });
 }
 
 /** Summaries are derived from surviving records, so forgetting leaves no hidden summary. */
@@ -105,7 +115,7 @@ export function forgetFact(memory: CompanionMemory, id: string): CompanionMemory
 }
 export function forgetEvent(memory: CompanionMemory, id: string): CompanionMemory {
   const removed = memory.events.find(e => e.id === id); if (!removed) return memory;
-  return { ...memory, events: memory.events.filter(e => e.id !== id && e.detail !== removed.detail), facts: memory.facts.filter(f => !f.value.includes(removed.detail)), messages: [] };
+  return { ...memory, events: memory.events.filter(e => e.id !== id && (removed.activity || e.detail !== removed.detail)), facts: memory.facts.filter(f => !f.value.includes(removed.detail)), messages: [] };
 }
 export function editFact(memory: CompanionMemory, id: string, value: string): CompanionMemory {
   const previous = memory.facts.find(f => f.id === id), text = clean(value, 160); if (!previous || !text) return memory;

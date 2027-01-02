@@ -48,7 +48,12 @@ export default function RamChatSettings(){
   });
  }
  const changed=Boolean(draft.apiKey)||draft.apiUrl!==connection?.apiUrl||draft.model!==connection?.model||Boolean(draft.webSearch)!==connection?.webSearch;
- return <SettingsSection title="聊天 API">
+ return <SettingsSection title="聊天 API" action={<a className="settings-chat-key-link" href={sites.deepSeekApiKeys} target="_blank" rel="noopener noreferrer" onClick={event=>{
+    const open=window.desktop?.openDeepSeekApiKeys;
+    if(!open)return;
+    event.preventDefault();
+    void open().catch(()=>setFeedback({message:'暂时打不开 DeepSeek API Key 管理页，请稍后再试。',error:true}));
+   }}>管理 DeepSeek API Key <span aria-hidden="true">↗</span></a>}>
   <form className="settings-chat-provider" onSubmit={submit}>
    <label><span>API URL</span><input type="url" maxLength={500} required autoComplete="off" disabled={busy} value={draft.apiUrl}
     placeholder="https://服务商地址/v1" onChange={event=>field('apiUrl',event.target.value)}/></label>
@@ -58,13 +63,7 @@ export default function RamChatSettings(){
     placeholder={connection?.hasKey?'已保存，保持空白可继续使用':'填服务商的 Key'} onChange={event=>field('apiKey',event.target.value)}/></label>
    {supportsChatWebSearch(draft.apiUrl)&&<SettingsSwitch label="允许拉姆联网查询" checked={Boolean(draft.webSearch)}
      onChange={enabled=>field('webSearch',enabled)} disabled={busy}/>}
-   <a className="settings-chat-key-link" href={sites.deepSeekApiKeys} target="_blank" rel="noopener noreferrer" onClick={event=>{
-    const open=window.desktop?.openDeepSeekApiKeys;
-    if(!open)return;
-    event.preventDefault();
-    void open().catch(()=>setFeedback({message:'暂时打不开 DeepSeek API Key 管理页，请稍后再试。',error:true}));
-   }}>管理 DeepSeek API Key <span aria-hidden="true">↗</span></a>
-   <p>对话和少量小屋状态会发给所选服务商。{connection?.keyStorage==='session'?'此环境的 Key 仅在本次运行使用。':''}</p>
+   <p>聊天时会发送对话、相关记忆和小屋状态。日记留在本机。{connection?.keyStorage==='session'?'此处的 Key 仅本次有效。':''}</p>
    <div className="settings-chat-actions">
     <button type="submit" className="game-button small" disabled={busy||!draft.apiUrl.trim()||!draft.model.trim()}>保存设置</button>
     <button type="button" className="game-button small" disabled={busy||changed||!connection?.ready}

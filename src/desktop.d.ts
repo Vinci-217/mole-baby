@@ -7,8 +7,10 @@ declare global {
     downloadedBytes:number;
     totalBytes:number;
   }
-  interface UpdateState {downloadPolicy?:'auto'|'full';status:'disabled'|'idle'|'checking'|'available'|'downloading'|'ready'|'installing'|'current'|'error';currentVersion:string;version:string|null;percent:number;enabled:boolean;automaticInstall:boolean;checkedAt:number|null;message:string;downloadMode?:'differential'|'full'|'cached'|null;transferredBytes?:number;totalBytes?:number;fullSize?:number;reusedBytes?:number;fallbackReason?:string|null}
+  interface UpdateState {releaseNotes?:string|null;downloadPolicy?:'auto'|'full';status:'disabled'|'idle'|'checking'|'available'|'downloading'|'ready'|'installing'|'current'|'error';currentVersion:string;version:string|null;percent:number;enabled:boolean;automaticInstall:boolean;checkedAt:number|null;message:string;downloadMode?:'differential'|'full'|'cached'|null;transferredBytes?:number;totalBytes?:number;fullSize?:number;reusedBytes?:number;fallbackReason?:string|null}
+  type DesktopGameMode = 'walk'|'bubbles'|'butterfly';
   interface DesktopState {
+    desktopGame?:DesktopGameMode|null;
     petMode: boolean;
     petScale?:number;
     petResizing?:boolean;
@@ -102,6 +104,8 @@ declare global {
       adjustRoomSize:(dx:number,dy:number)=>Promise<boolean>;
       openManorSite:()=>Promise<void>;
       openDeepSeekApiKeys?:()=>Promise<void>;
+      startDesktopGame?:(mode:DesktopGameMode)=>Promise<{x:number;y:number}|null>;
+      endDesktopGame?:(position?:{x:number;y:number})=>Promise<void>;
       setCompanionPanel: (open: boolean, layout?: 'compact' | 'classic' | 'profile' | 'chat') => Promise<DesktopState>;
       setPetStatus:(status:{name:string;stage:number;sleeping:boolean;stats:Record<string,number>;activity?:'course'|'restaurant'|'outing'}|null)=>Promise<void>;
       setPetEffectBounds:(bounds:{x:number;y:number;width:number;height:number}|null)=>Promise<DesktopState>;

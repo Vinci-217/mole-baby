@@ -14,6 +14,15 @@ export const originalActionForms:Record<RamForm,readonly RamForm[]>={
  classic:['classic','senior','middle','junior'],super:['super','classic','senior','middle','junior'],
  water:['water','classic','senior','middle','junior'],wood:['wood','classic','senior','middle','junior'],fire:['fire','classic','senior','middle','junior'],
 }
+// Only lahmMovie holds the actor. classMovie and honerMovie also have a 0.swf.
+const sleepingActors=OFFICIAL_CLIPS.filter(c=>c.kind==='school'&&c.animated&&/\/lahmMovie\/pet\d+Movie\/0\.swf$/.test(c.path));
+export function sleepSources(form:RamForm){
+ const forms:readonly RamForm[]=form==='seed'?['junior']:originalActionForms[form];
+ return forms.flatMap(sourceForm=>{
+  const clip=originalClipForForms(sleepingActors,[sourceForm]);
+  return clip?[{clip,sourceForm}]:[];
+ });
+}
 export const isOfficialAction=(action:string)=>action.startsWith('official-')||/^ambient-[a-f0-9]{16}$/.test(action)
 const clipsById=new Map(OFFICIAL_CLIPS.map(clip=>[clip.id,clip]));
 export const officialClip=(id:string)=>clipsById.get(id)

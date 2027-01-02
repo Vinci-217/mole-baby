@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>桌面一起玩 · 三张设计稿</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fbf6e8;color:#583b23;font:15px/1.65 "Microsoft YaHei",sans-serif}
+main{max-width:880px;margin:auto;padding:clamp(14px,4vw,34px)}
+header,nav,button,.tools,.tile,.speech{display:flex;align-items:center}
+header{justify-content:space-between;margin-bottom:20px}
+h1,h2,p{margin:0}h1{font-size:clamp(20px,4vw,28px);letter-spacing:.04em}
+h1 img{width:1.4em;margin-right:.3em}header small{font-size:12px;color:#916d48}
+nav{gap:8px;margin-bottom:12px}
+button{flex:1;justify-content:center;font:inherit;font-weight:bold;color:#815931;gap:6px;background:#fffcf3;border:1px solid #ddc5a2;border-radius:14px;padding:9px 0;cursor:pointer}
+button[aria-pressed=true]{background:#ffdd84;color:#653409;border-color:#c7872b;box-shadow:inset 0 2px white,0 2px #bd7c27}
+button:hover{filter:brightness(.97)}
+button img,button svg{width:24px;height:24px}
+section{container-type:inline-size}
+.scene{position:relative;overflow:hidden;border-radius:24px;border:2px solid #956335;background:linear-gradient(#bbe6ed,#fffcd7 81%);box-shadow:0 3px #d7ad68,inset 0 0 0 4px #fff6d0;height:45cqw}
+.scene:before,.scene:after{content:'';position:absolute;left:-20%;bottom:-22%;height:56%;width:98%;background:#c6e58e;border-radius:50%;border-top:3px solid #e9ffbc}
+.scene:after{left:28%;bottom:-28%;height:74%;background:#a8d782}
+.scene>*{position:absolute;z-index:1}
+.pet{width:17%;left:13%;bottom:9%;filter:drop-shadow(0 1cqw .3cqw #567e6133)}
+.speech,.tools,.tile{border:1px solid #b48c5e;background:#fffdf3;font-size:2cqw;border-radius:1.6cqw;box-shadow:0 .38cqw #9861252b;padding:1cqw 1.7cqw}
+.tools{right:3%;top:6%;gap:1.2cqw;font-weight:bold}
+kbd{font:inherit;border-radius:.6cqw;background:#ffeecc;padding:0 .7cqw;border:1px solid #dbc19b}
+.speech{left:6%;bottom:52%}
+.speech:after{content:'';position:absolute;bottom:-.9cqw;left:45%;width:1.6cqw;height:1.6cqw;border:solid #b48c5e;border-width:0 1px 1px 0;background:#fffdf3;transform:rotate(45deg)}
+.tile{top:7%;left:4%;flex-direction:column;color:#744317;background:#ffefb6;padding:.3cqw 1.4cqw;font-size:1.7cqw}
+.tile svg{width:4cqw;height:4cqw}
+.path{width:57%;left:28%;top:39%}
+.pointer{width:4.5%;left:81%;top:55%;filter:drop-shadow(.3cqw .3cqw .3cqw #43563055)}
+.bubble{display:block;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 28% 25%,#fff 0 7%,transparent 9%),radial-gradient(circle at 60% 37%,#fff1 30%,#fff9 60%,#defbff 65%,#78c5da 85%);border:.3cqw solid white;box-shadow:inset -.5cqw -.8cqw 1cqw #feaff490,0 .5cqw .8cqw #3b72882e}
+.gold{background-color:#ffdc77;box-shadow:inset -.6cqw -.6cqw 1cqw #ecad33,0 0 2cqw #ffffdb;display:grid;place-items:center;font-size:6cqw;color:#ef9112}
+h2{font-size:20px;margin:22px 0 5px}
+p{color:#715436}
+.note{margin-top:12px;display:flex;align-items:center;gap:12px;border-top:1px dashed #d4bc90;padding-top:12px;color:#5d7140;font-size:14px}
+.note img{width:30px}
+@media(min-width:600px) and (max-height:710px){main{padding-block:14px}header{margin-bottom:10px}h2{margin-top:12px}.note{padding-top:8px;margin-top:8px}}
+@media(max-width:500px){button{font-size:13px}button img,button svg{width:18px;height:18px}.scene{border-radius:14px}header small{font-size:10px}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="walk" viewBox="0 0 32 32"><g fill="#90b955" stroke="#4d7429" stroke-width="1.6" transform="rotate(24 16 16)"><ellipse cx="9" cy="16" rx="4.5" ry="7"/><ellipse cx="22" cy="9" rx="4.5" ry="7"/><rect x="5.6" y="24" width="7" height="5" rx="2"/><rect x="18.5" y="17" width="7" height="5" rx="2"/></g></symbol>
+<symbol id="cursor" viewBox="0 0 30 38"><path fill="#fff" stroke="#53412b" stroke-width="2" stroke-linejoin="round" d="M3 2L26 23 16 23 21 34 15 36 10 25 3 32Z"/></symbol>
+</defs></svg>
+<main>
+<header><h1><img src="/assets/original/ui/sprout.png" alt="">桌面一起玩</h1><small>概念设计 · 仅供看图</small></header>
+<nav aria-label="切换设计稿">
+<button aria-pressed="true"><svg><use href="#walk"/></svg>点点走</button>
+<button aria-pressed="false"><i class="bubble" style="width:23px;background-color:#bbecfa"></i>接泡泡</button>
+<button aria-pressed="false"><img src="/assets/original/items/180004.png" alt="">默契传球</button>
+</nav>
+<section>
+<div class="scene">
+<div class="tile"><svg><use href="#walk"/></svg>点点走</div>
+<div class="tools">点点走　 <kbd>Esc</kbd> 退出</div>
+<div class="speech">点一下，我就走过去！</div>
+<img class="pet" src="/assets/original/pets/middle-pink-idle.png" alt="拉姆">
+<svg class="path" viewBox="0 0 400 140"><path fill="none" d="M15 125 C160 154 159 14 335 51" stroke="#fffdec" stroke-width="7" stroke-linecap="round" stroke-dasharray="1 17"/><g stroke="#fff7de" stroke-width="4" fill="#ed7e35"><ellipse cx="352" cy="53" rx="31" ry="12" fill="#fff6"/><path d="M352 51 Q310 5 352 4 Q394 5 352 51Z"/><circle cx="352" cy="21" r="5"/></g></svg>
+<svg class="pointer" viewBox="0 0 30 38"><use href="#cursor"/></svg>
+</div>
+<h2>把最后一格留给「点点走」</h2>
+<p>放在「一起玩耍 → 活动」第三行最右边。开启后左键点桌面空白处，拉姆沿脚印走过去。再点一次就换目标，按 Esc 或点退出结束。平时的拖动手势照旧。</p>
+<div class="note"><img src="/assets/original/ui/icon-book.png" alt="">走到屏幕边上，拉姆可能在日记里写下「今天你带我去看了桌面尽头的风景。」</div>
+</section>
+<section hidden>
+<div class="scene" style="background:linear-gradient(#b6defa,#effff4)">
+<div class="tools">还剩 18 秒　 ✦ 120　 ×</div>
+<div class="speech">这颗金色的，交给我！</div>
+<img class="pet" src="/assets/original/pets/middle-pink-idle.png" alt="拉姆">
+<i class="bubble" style="left:39%;top:12%;width:9%"></i><i class="bubble" style="left:74%;top:62%;width:12%"></i><i class="bubble" style="left:32%;top:60%;width:6%"></i><i class="bubble" style="left:84%;top:28%;width:7%"></i><i class="bubble gold" style="left:53%;top:33%;width:15%">★</i>
+<svg class="pointer" style="left:64%;top:56%" viewBox="0 0 30 38"><use href="#cursor"/></svg>
+</div>
+<h2>你点泡泡，拉姆接星星</h2>
+<p>从「一起玩耍 → 游戏」打开一扇小窗。30 秒内点击上浮的泡泡，连续三次接住星星就出现一颗金泡泡。点破它，拉姆会开心地扑过去接住那颗大星星。</p>
+<div class="note"><img src="/assets/original/ui/icon-book.png" alt="">只记第一次接住金星，或你们打破纪录的那一局。没接到也不扣心情。</div>
+</section>
+<section hidden>
+<div class="scene">
+<div class="tools">连续传球　 06　 ×</div>
+<div class="speech">等球进圈，再踢给我！</div>
+<img class="pet" src="/assets/original/pets/middle-pink-idle.png" alt="拉姆">
+<svg class="path" style="top:36%" viewBox="0 0 400 140"><path d="M15 100 Q170 -70 350 99" fill="none" stroke="white" stroke-width="6" stroke-dasharray="3 13" stroke-linecap="round"/><circle cx="350" cy="93" r="42" fill="#ffe26e99" stroke="#fff" stroke-width="6"/></svg>
+<img src="/assets/original/items/180004.png" alt="足球" style="left:60%;top:37%;width:10%;filter:drop-shadow(0 2cqw 1cqw #47714240)">
+<svg class="pointer" style="left:79%;top:67%" viewBox="0 0 30 38"><use href="#cursor"/></svg>
+</div>
+<h2>把「一起玩球」变成双人配合</h2>
+<p>保留原来的自由玩球，多一个「默契传球」选项。球落进黄圈时点一下，拉姆把球顶回来。连续接住五次，下一球就换个弧度，失手后可以马上再来。</p>
+<div class="note"><img src="/assets/original/ui/icon-book.png" alt="">下次拿出足球时，拉姆会想起你们的纪录。「上回传了六次，今天能到七次吗？」</div>
+</section>
+</main>
+<script>
+const tabs=document.querySelectorAll('nav button'),ideas=document.querySelectorAll('section');
+tabs.forEach((button,index)=>button.onclick=()=>tabs.forEach((tab,i)=>{
+  tab.setAttribute('aria-pressed',String(i===index));ideas[i].hidden=i!==index;
+}));
+</script>
+</body></html>

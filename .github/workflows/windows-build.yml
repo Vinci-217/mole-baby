@@ -2,6 +2,11 @@ name: Desktop build
 
 on:
   workflow_dispatch:
+    inputs:
+      notes_confirmation:
+        description: '核对本版更新说明后，手动输入 npm run release -- --notes 显示的确认码'
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -22,6 +27,10 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+      - name: Verify reviewed release notes
+        env:
+          RAMU_NOTES_CONFIRMATION: ${{ inputs.notes_confirmation }}
+        run: node scripts/release-copy.cjs --verify
       - name: Build and verify the shared book data
         run: |
           npm ci

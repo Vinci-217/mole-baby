@@ -115,3 +115,15 @@ test('publication rejects a missing or malformed index and generation checks the
  fs.appendFileSync(path.join(f.dir,releaseDownloads(f.version)[0]),'tamper');
  await assert.rejects(prepareUpdateBlockmaps(f.dir,f.version),/unchecked installer/);
 });
+
+test('all desktop feeds carry the exact reviewed lines before checksum generation',t=>{
+ const {dir,version}=fixture(t);
+ const copy='小屋新消息。\n第二条。测试符号 : # "和" '+ '说明'.repeat(55);
+ prepareUpdateMetadata(dir,version,copy);
+ const sums=fs.readFileSync(path.join(dir,'SHA256SUMS.txt'),'utf8');
+ for(const name of ['latest.yml','legacy-x64.yml','legacy-ia32.yml','latest-mac.yml']){
+  const raw=fs.readFileSync(path.join(dir,name),'utf8');
+  assert.equal(require('electron-updater/out/providers/Provider').parseUpdateInfo(raw,name,new URL('https://example.org/'+name)).releaseNotes,copy);
+  assert.ok(sums.includes(crypto.createHash('sha256').update(raw).digest('hex')+'  '+name));
+ }
+});

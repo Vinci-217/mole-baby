@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>拉姆的草地游乐场 · 动画预览</title>
+  <link rel="stylesheet" href="./play/stage.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1><img src="/assets/original/ram-diary/mood-3.webp" alt="">一起玩耍</h1>
+    <div class="tools">
+      <button id="restart" aria-label="重新开始" title="重新开始"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8.5 8.5 0 1 1 1.4 7"/></svg></button>
+      <button id="pause" aria-label="暂停" title="暂停"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg></button>
+      <button id="exit" title="回到桌面（Esc）" aria-label="回到桌面"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+  </header>
+  <section class="stage" aria-label="草地游乐场">
+    <canvas id="stage" width="1800" height="1000" tabindex="0" aria-label="点点走" aria-describedby="guide"></canvas>
+    <button id="auto" aria-pressed="true" title="切换自动演示和手动玩耍"><i></i><span>自动演示</span></button>
+    <output id="result"></output>
+    <div id="overlay" hidden>
+      <strong></strong>
+      <button id="resume">继续</button>
+    </div>
+  </section>
+  <div class="hint"><span id="guide"></span></div>
+  <nav aria-label="选择玩法">
+    <button data-mode="walk" aria-pressed="true">
+      <svg class="icon" viewBox="0 0 44 44"><g fill="#90d454" stroke="#477629" stroke-width="2" transform="rotate(22 22 22)"><ellipse cx="13" cy="21" rx="7" ry="9.5"/><ellipse cx="31" cy="12" rx="7" ry="9.5"/><rect x="8" y="33" width="10" height="6" rx="3"/><rect x="26" y="24" width="10" height="6" rx="3"/></g></svg>点点走
+    </button>
+    <button data-mode="bubbles" aria-pressed="false"><canvas width="104" height="104" class="icon" aria-hidden="true"></canvas>接泡泡</button>
+    <button data-mode="pass" aria-pressed="false"><canvas width="104" height="104" class="icon" aria-hidden="true"></canvas>默契传球</button>
+  </nav>
+</main>
+<script type="module" src="./play/controller.ts"></script>
+</body>
+</html>

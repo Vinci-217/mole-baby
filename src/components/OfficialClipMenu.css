@@ -3,6 +3,30 @@
 .companion-panel .official-clip-menu{flex-shrink:0;margin:4px 0;border-top:0}.companion-panel .official-clip-grid{max-height:174px}
 .original-menu-heading{display:flex;align-items:flex-start;gap:5px}.original-menu-heading>nav{flex:1;min-width:0}.original-menu-heading>.original-stop{flex:none;font:inherit;font-size:11px;border:1px solid #e6d5b9;border-radius:7px;background:#fffdf8;padding:4px 7px;color:inherit}.official-clip-menu nav button[aria-selected=true]{background:#f6dfaa;border-color:#d9b87c}.original-activity-panel{max-height:260px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}.companion-panel .original-activity-panel{max-height:144px}.companion-layout .original-activity-panel .desktop-play{padding-top:0;min-height:0}
 /* Keep the title and tabs fixed; each category scrolls inside the small window. */
-.companion-layout .panel-play{overflow:hidden}.companion-panel .official-clip-menu{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden;margin:0;padding:5px 0}.companion-panel .original-menu-heading{flex:none}.companion-panel .original-activity-panel,.companion-panel .official-clip-grid{flex:1;min-height:0;max-height:none;scrollbar-width:thin}
+.companion-layout .panel-play{overflow:hidden}.companion-panel .official-clip-menu{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden;margin:0;padding:5px 0}.companion-panel .original-menu-heading{flex:none}.companion-panel .original-activity-panel,.companion-panel .official-clip-grid{flex:1;min-height:0;max-height:none;scrollbar-width:none;overflow:hidden}
 .leaf-shortcuts{display:flex;justify-content:center;gap:8px;padding:2px 0 6px}
 .leaf-shortcuts button{min-height:30px;white-space:nowrap}
+.companion-layout .panel-play .official-clip-menu{padding:4px 0 7px}
+.panel-play .original-menu-heading nav{padding-bottom:5px}
+.panel-play .original-menu-heading nav button{line-height:14px;padding:3px 9px}
+.panel-play .original-activity-panel .desktop-play,.panel-play .official-clip-grid{
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:calc((100% - 8px) / 3);gap:4px!important;padding:0;align-content:start
+}
+.panel-play .original-activity-panel .desktop-play{height:100%}
+.companion-layout .panel-play :is(.desktop-play,.official-clip-grid)>button{
+ grid-column:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;height:auto;
+ line-height:12px;font-size:10px;padding:1px 0!important;gap:3px!important;white-space:nowrap
+}
+.companion-layout .panel-play :is(.desktop-play,.official-clip-grid)>button>:is(img,svg){height:25px!important;width:25px!important;object-fit:contain;flex:none}
+.panel-play .official-clip-grid .needs-lesson{opacity:.45}
+.panel-play .official-clip-grid .needs-lesson:enabled:is(:hover,:focus-visible){opacity:.75;border-color:#ce9437}
+
+.panel-play .original-menu-heading nav{overflow:hidden}
+.panel-play .original-menu-heading .magic-turn{display:grid;place-items:center;flex:none;width:22px;height:22px;padding:0;border:1px solid #e6d5b9;border-radius:7px;background:#fff8e8;color:#905b20}
+.panel-play .original-menu-heading:has(.original-stop) nav button{padding-inline:5px}
+.companion-layout .panel-play button:enabled:active{translate:none;filter:brightness(.94)}
+.panel-play .official-clip-grid[data-category=magic]{overflow-y:auto;scroll-snap-type:y mandatory}
+.panel-play .official-clip-grid::-webkit-scrollbar{display:none}
+.panel-play [data-category=magic]>button:nth-child(12n+1){scroll-snap-align:start}
+/* Keep the last, incomplete spread aligned with the first. */
+.panel-play [data-category=magic]::after{content:'';grid-row:6;grid-column:1;pointer-events:none}

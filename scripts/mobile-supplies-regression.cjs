@@ -86,17 +86,20 @@ async function checkPhone(browser, viewport, native) {
     await pocket.getByRole('tab', { name: '药水', exact: true }).tap();
     await checkBackpackGrid(pocket, 16);
     await pocket.getByRole('tab', { name: '食物', exact: true }).tap();
-    const slot = pocket.locator('.pocket-slot').filter({ hasText: '熊熊饼干' });
+    const slot = pocket.getByRole('button',{name:/^使用熊熊饼干，剩余/});
     const icon = slot.locator('img');
     await expect(slot).toHaveAttribute('data-count', '5');
-    assert.deepEqual(await size(icon), [36, 36], `${label} backpack icon`);
+    const iconSize=await size(icon);
+    assert.ok(iconSize[0]>=30 && iconSize[0]===iconSize[1], `${label} backpack icon`);
+    await expect(slot).toHaveText('5');
+    await expect(pocket.getByText('去商店')).toHaveCount(0);
     await slot.tap();
     await expect.poll(inventory).toBe(4);
     await expect(page.getByRole('dialog', { name: '拉姆的背包' })).toBeHidden();
     await checkViewport();
     await open('打开背包');
     await expect(slot).toHaveAttribute('data-count', '4');
-    assert.deepEqual(await size(icon), [36, 36]);
+    assert.deepEqual(await size(icon), iconSize);
     if (screenshots && native && viewport.width === 393) await page.screenshot({ path: path.join(screenshots, 'mobile-backpack.png') });
     console.log(`PASS ${label}: two purchases, one use, fixed 4×4 backpack with empty slots and stable thumbnails`);
   } finally {

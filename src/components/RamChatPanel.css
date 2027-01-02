@@ -66,7 +66,6 @@
 }
 .ram-chat-line.is-player p { background:var(--chat-leaf); border-radius:11px 4px 11px 11px; }
 .ram-chat-empty { margin:10px 2px; color:#655140; }
-.ram-chat-prompts { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
 .ram-chat-sources { margin:0; padding-inline-start:1.2em; font-size:12px; overflow:auto; text-align:start; }
 .ram-chat-sources li { overflow-wrap:anywhere; }
 .ram-chat-send { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; }
@@ -175,3 +174,52 @@
   .ram-chat button { padding-inline:8px; }
   .ram-chat:not(.ram-chat-desktop) .ram-chat-send input { font-size:16px; }
 }
+
+.room-pages .ram-chat{min-height:290px}
+.room-pages .ram-chat-identity{padding:5px 10px;gap:8px;background:#faf4e7;border-color:#eee1ca}
+.room-pages .ram-chat-identity h3{color:#684324;font-size:17px}
+.room-pages .ram-chat-identity p{font-size:12px;color:#856744}
+.chat-options{display:flex;align-items:center;gap:12px}
+.chat-options .ram-chat-desktop-setting{font-size:13px;gap:6px}
+.chat-options button.settings-slide-switch{width:86px;min-height:32px;font-size:11px;padding:2px}
+.room-pages .chat-options button.ram-chat-quiet{font-size:13px;min-height:32px}
+.room-pages .chat-options button.ram-chat-quiet[aria-pressed=true]{background:#e0edcb;border-color:#aac27b;color:#426128}
+.room-pages .ram-chat-log{display:flex;flex-direction:column;min-height:118px;padding:12px 16px;background:#fffdf8}
+.room-pages .ram-chat-log>li{flex:none}
+.room-pages .ram-chat-empty{display:flex;flex-direction:column;align-items:center;text-align:center;margin:auto;padding:8px;color:#896843;gap:6px;line-height:1.65;font-size:13px}
+.room-pages .ram-chat-log{container-type:inline-size}
+.room-pages .ram-chat-empty{width:100%;padding-inline:0}
+.room-pages .ram-chat-empty p{margin:0;max-width:none;text-align:center}
+.room-pages .ram-chat-empty .language-notice{font-size:clamp(10px,3.05cqw,13px);text-wrap:balance}
+.language-notice>span+span{display:none}
+@container(max-width:320px){
+ .language-notice>span:first-child{display:none}
+ .language-notice>span+span{display:inline;font-size:clamp(10px,4.7cqw,13px)}
+}
+.room-pages .ram-chat-empty .ram-chat-connect{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;margin:0;padding:0;background:none;border:0}
+.room-pages .ram-chat-empty button{margin:0;color:#825026;background:#ffedbf;border-color:#e5c283}
+.room-composer{display:flex;gap:7px;align-items:center}
+.room-composer .ram-chat-send{flex:1;min-width:0}
+.room-composer button.chat-notes-button{display:grid;place-items:center;flex:none;width:42px;height:42px;padding:3px;background:#fff7e5;border-radius:10px}
+.chat-notes-button img{width:32px;height:32px;object-fit:contain}
+.room-pages dialog.ram-chat-memories{width:min(420px,92vw);max-height:74vh;padding:0;border:1px solid #dfbf88;border-radius:17px;color:#76502d;background:#fffaf0;box-shadow:0 12px 40px #50341130;margin:auto}
+.room-pages dialog.ram-chat-memories::backdrop{background:#492b1559}
+.ram-chat-memories>div{padding:15px 18px 22px}
+.ram-chat-memories header{display:flex;justify-content:space-between;align-items:center;font-size:18px}
+.ram-chat-memories h4{margin:16px 0 0;color:#975b1b;font-size:14px}
+.ram-chat-memories li>span{flex:1 1 140px}
+.ram-chat-memories li{flex-wrap:wrap;border-top:1px solid #efdfc2;padding:9px 0}
+@media(max-width:570px){
+ .room-pages .ram-chat-identity{grid-template-columns:40px minmax(0,1fr);gap:5px;padding:5px}
+ .chat-options{grid-column:1/-1;justify-content:space-between;gap:4px}
+ .room-pages .chat-options button.ram-chat-quiet{padding-inline:6px;font-size:12px}
+ .chat-options .ram-chat-desktop-setting{font-size:12px;gap:4px}
+ .room-pages .ram-chat-log{padding:6px}
+ .room-pages .ram-chat-empty{font-size:12px}
+}
+
+.ram-nickname{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px}
+.ram-nickname input{width:100%;min-width:0;padding:6px 8px;border:1px solid #d9bf91;border-radius:8px;color:#654321;background:#fffcf6;font:inherit}
+.ram-chat .ram-nickname button[type=submit]{background:#e0edcb;border-color:#aac27b;color:#426128}
+.ram-chat .ram-nickname button[type=button]{background:none;border-color:transparent;color:#825026}
+.ram-nickname small{grid-column:1/-1;color:#973712}

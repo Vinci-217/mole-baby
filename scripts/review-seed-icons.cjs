@@ -22,7 +22,7 @@ async function checkIcons(p){
   assert.ok((await image.getAttribute('src')).includes(icons[i]));
   assert.equal(await tab.getAttribute('title'),null,'Labels stay inside the existing window');
   assert.equal(await pocket.locator('.pocket-slot[data-item-id]').count(),1,'Each category still displays its owned item');
-  assert.equal(await pocket.locator('.pocket-slot').count(),16,'The backpack retains all sixteen slots');
+  assert.equal(await pocket.locator('.pocket-slot').count(),await p.locator('.pocket-compact').count()?12:16,'The backpack page size matches its display mode');
  }
  const last=pocket.getByRole('tab',{name:'药水',exact:true});await last.focus();await p.keyboard.press('Home');
  await expect(pocket.getByRole('tab',{name:'食物',exact:true})).toBeFocused();

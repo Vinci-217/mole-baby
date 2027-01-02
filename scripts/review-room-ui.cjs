@@ -24,7 +24,15 @@ async function placeBoard(p){
 async function pocketLayout(p,compact){
  const pocket=p.locator('.care-inventory');await expect(pocket).toBeVisible();
  const layout=await pocket.evaluate(e=>({items:e.querySelector('.pocket-items').getBoundingClientRect().toJSON(),tabs:[...e.querySelectorAll('[role=tab]')].map(b=>b.getBoundingClientRect().toJSON()),footer:e.querySelector('.pocket-pages').getBoundingClientRect().toJSON(),panel:e.getBoundingClientRect().toJSON()}));
- for(let i=0;i<4;i++){assert.ok(layout.tabs[i].x>=layout.items.right-1,'Tabs stay on the right');assert.equal(Math.round(layout.tabs[i].height),compact?24:38,'Category buttons use the desktop or room height');if(i)assert.ok(layout.tabs[i].y>layout.tabs[i-1].y);}
+ const horizontal=!compact&&p.viewportSize().width<=500;
+ assert.equal(layout.tabs.length,5);
+ for(const [i,tab] of layout.tabs.entries()){
+  if(horizontal)assert.ok(tab.bottom<=layout.items.top,'Phone tabs stay above the grid');
+  else assert.ok(tab.x>=layout.items.right-1,'Tabs stay on the right');
+  if(compact)assert.equal(Math.round(tab.height),24);
+  else assert.ok(tab.height>=44,'Room categories have full touch targets');
+  if(i)assert.ok(horizontal?tab.x>=layout.tabs[i-1].right-1:tab.y>=layout.tabs[i-1].bottom-1);
+ }
  const slot=await pocket.locator('.pocket-slot').first().boundingBox();assert.ok(Math.abs(slot.width-slot.height)<1,'Slots are square');
  assert.ok(layout.footer.bottom<=layout.panel.bottom+1,'Footer fits');await p.screenshot({path:path.join(out,`${compact?'desktop':'room'}-backpack-${p.viewportSize().width}.png`)});
 }

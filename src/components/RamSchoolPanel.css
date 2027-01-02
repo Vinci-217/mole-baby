@@ -6,3 +6,50 @@
 .school-scene-status{left:auto;right:24px;top:112px;bottom:auto;translate:none;width:270px;white-space:normal;padding:10px 12px}.school-scene-status .school-activity{margin:0;padding:0;background:none;gap:8px}.school-scene-status .school-activity>img{width:30px;height:30px}.school-scene-status .activity-countdown{font-size:13px}
 .school-desktop-status{top:36px;left:12px;right:12px;font-size:10px;line-height:1.3}.school-desktop-status .activity-countdown{gap:2px 4px}.school-desktop-status progress{height:5px}.school-desktop-status strong{max-width:80px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .scene-pet:has([data-action^="school-"])>.scene-pet-name{visibility:hidden}
+
+.room-pages .school-panel>header{padding:2px 4px 12px;gap:10px}
+.room-pages .school-panel>header img{width:42px;height:42px}
+.room-pages .school-panel h3{font-size:17px;margin:0 0 3px}
+.room-pages .school-panel p{font-size:12px;line-height:1.45;margin:0}
+.room-pages .school-course-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.room-pages .school-course-grid article{display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px 6px;min-width:0;border-radius:13px}
+.room-pages .school-course-grid article>img{width:45px;height:45px}
+.room-pages .school-course-grid h4{font-size:16px;margin:0}
+.room-pages .school-course-grid p{min-height:0}
+.room-pages .school-course-grid .lesson-dots{display:none}
+.room-pages .school-course-grid .game-button{margin-top:auto;font-size:13px;padding:5px 13px}
+.room-pages .school-note{margin:10px 0;text-align:center}
+.room-pages .element-skill-list{margin:3px 0 0;width:100%}
+.course-abc,.course-language{display:flex;align-items:center;justify-content:center;height:45px;flex:none}
+.course-abc i,.course-language{font:bold 19px/1 "Microsoft YaHei",sans-serif;color:white;text-shadow:0 1px #67471888}
+.course-abc i{display:grid;place-items:center;width:25px;height:28px;border-radius:6px;background:#ec8464;border:2px solid #914d32;transform:rotate(-10deg);box-shadow:inset 0 2px #ffffff70,0 2px #874620}
+.course-abc i:nth-child(2){background:#5eafd9;border-color:#33698b;transform:translateY(-5px);z-index:1}
+.course-abc i:last-child{background:#8ab954;border-color:#547733;transform:rotate(10deg)}
+.course-language{position:relative;height:37px;width:49px;margin:3px 0 5px;border-radius:14px;background:#ed9953;border:2px solid #995123;box-shadow:inset 0 3px #ffd792,0 2px #a96129}
+.course-language::after{content:'';position:absolute;bottom:-6px;left:10px;width:9px;height:9px;background:inherit;transform:rotate(45deg);border:solid #995123;border-width:0 2px 2px 0}
+@media(max-width:540px){.room-pages .school-course-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.room-pages .school-panel>header h3{display:none}}
+.companion-layout .companion-panel.panel-school{padding:0 8px 6px}
+.panel-school>header{display:flex;align-items:center;justify-content:space-between;min-height:31px;padding:0 2px;background:none;border-bottom:1px solid #ebd7ad}
+.panel-school>header strong{font-size:13px}
+.panel-school .school-panel{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#d2ae6c transparent;min-height:0;padding-top:6px}
+.panel-school .school-course-grid{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:52px;gap:4px}
+.panel-school .school-course-grid article{position:relative;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:2px;padding:3px 0;min-width:0;min-height:52px;border-radius:9px}
+.panel-school .school-course-grid strong{font-size:10px;white-space:nowrap;line-height:13px;color:#724214;margin:0}
+.panel-school .school-course-grid img{width:26px;height:26px}
+.panel-school .course-abc,.panel-school .course-language{height:26px;margin:0}
+.panel-school .course-abc i{width:14px;height:17px;font-size:11px;border-width:1px;border-radius:4px}
+.panel-school .course-abc i:nth-child(2){transform:translateY(-2px)}
+.panel-school .course-language{height:21px;width:28px;margin:1px 0 4px;border-radius:7px;font-size:12px;border-width:1px}
+.panel-school .course-language:after{width:4px;height:4px;bottom:-3px;left:6px;border-width:0 1px 1px 0}
+.panel-school .school-course-grid article:has(.quick-course){padding:0;min-height:38px}
+.panel-school .quick-course{display:flex;flex-direction:column;gap:3px;justify-content:center;align-items:center;padding:2px 0;width:100%;flex:1;color:inherit;background:none;border:none}
+.panel-school article:has(>button:enabled){cursor:pointer}
+.panel-school article:has(>button:enabled:hover),.panel-school article:focus-within{background:#ffedbd;border-color:#e3a13f}
+.panel-school article:has(>button:disabled){background:#f8f5ef;border-color:#e5dbca}
+.panel-school .quick-course:disabled{opacity:.58}
+.panel-school .school-activity{padding:5px;gap:4px;margin-bottom:5px;font-size:11px}
+.panel-school .school-activity>:is(img,.course-abc,.course-language){display:none}
+.panel-school .school-activity>div{min-width:0;gap:2px}
+.panel-school .school-activity button{font-size:11px;white-space:nowrap;padding:3px}
+.panel-school .quick-course .course-abc i{font-size:9px;width:11px;height:14px}
+.panel-school .quick-course-back{font-size:12px;padding:3px 5px;margin-bottom:5px;color:#854f25;background:#fff4ce;border:1px solid #e6c892;border-radius:6px}

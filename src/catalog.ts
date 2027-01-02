@@ -97,6 +97,8 @@ export const COLOR_POTIONS = ([['red','红色'],['yellow','黄色'],['blue','蓝
 }));
 ITEMS.push(...COLOR_POTIONS);
 for(const item of ITEMS){if(!item.reusable)item.price=carePrice(item);item.localPrice=item.originalPrice===0||item.price!==item.originalPrice;}
+// The generic food category badge is not an individual product portrait.
+export function hasItemPortrait(item:PetItem){return item.image!=='./assets/original/ui/icon-food.png'}
 export const SHOP_ITEMS=ITEMS.filter(item=>item.shopAvailable!==false);
 
 /** Accept a source numeric ID at API boundaries, return the stable save ID. */

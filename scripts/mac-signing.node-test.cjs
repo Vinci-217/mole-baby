@@ -110,7 +110,8 @@ test('release notes can claim Apple trust only with matching verified receipts f
 
 test('release includes a standalone Mac guide with an idempotent matching checksum',t=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'mole-guide-release-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));fs.mkdirSync(path.join(root,'release'));fs.mkdirSync(path.join(root,'electron'));
- const guide=fs.readFileSync(path.join(__dirname,'../electron/Mac 打开说明.html'));fs.writeFileSync(path.join(root,'electron/Mac 打开说明.html'),guide);fs.writeFileSync(path.join(root,'RELEASE_NOTES.md'),'new release');
+ const guide=fs.readFileSync(path.join(__dirname,'../electron/Mac 打开说明.html'));fs.writeFileSync(path.join(root,'electron/Mac 打开说明.html'),guide);fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({version:'1.2.3'}));
+ fs.writeFileSync(path.join(root,'RELEASE_NOTES.md'),'# v1.2.3\n- new release\n\n# v1.2.2\n- previous release');
  for(const arch of ['arm64','x64'])fs.writeFileSync(path.join(root,`release/macos-trust-${arch}.json`),JSON.stringify({architecture:arch,sourceSha:'source',mode:'local'}));
  fs.writeFileSync(path.join(root,'release/SHA256SUMS.txt'),'original  original.zip\n');writeReleaseFiles(root,'source');writeReleaseFiles(root,'source');
  assert.deepEqual(fs.readFileSync(path.join(root,'release/mole-baby-mac-help.html')),guide);const lines=fs.readFileSync(path.join(root,'release/SHA256SUMS.txt'),'utf8').trim().split('\n');assert.equal(lines.length,2);
