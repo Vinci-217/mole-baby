@@ -37,7 +37,7 @@ async function verifyOriginalRoom(page,desktop){
   await enterHome(page);const dock=page.getByRole('navigation',{name:'小屋功能',exact:true});
   await expect(dock.getByRole('button')).toHaveCount(11);
   await expect(dock.getByRole('button',{name:'和拉姆聊天',exact:true})).toBeVisible();
-  const icons=await dock.locator('img').evaluateAll(items=>items.map(i=>i.getAttribute('src')));assert.equal(new Set(icons).size,11);await screenshot('room');
+  const icons=await dock.locator('.room-nav-icon').evaluateAll(items=>items.map(i=>i.querySelector('img')?.src??(getComputedStyle(i).backgroundImage+getComputedStyle(i).backgroundPosition)));assert.equal(icons.length,11);assert.equal(new Set(icons).size,11);await screenshot('room');
   const tools=page.getByRole('navigation',{name:'小屋工具',exact:true});
   const decor=tools.getByRole('button',{name:'布置小屋',exact:true});
   const petSize=tools.getByRole('button',{name:'调整小屋拉姆大小',exact:true});
@@ -58,14 +58,20 @@ async function verifyOriginalRoom(page,desktop){
   }
   await expect(page.locator('.cottage-scene')).toBeVisible();
   await roomTab(page,'设置');await expect(page.getByRole('region',{name:'当前成长阶段',exact:true})).toHaveCount(0);
-  await roomTab(page,'成长');const growth=page.getByRole('region',{name:'当前成长阶段',exact:true});await expect(growth.getByRole('group',{name:'选择当前阶段',exact:true}).getByRole('button')).toHaveCount(5);await expect(growth.getByRole('button',{name:'自动成长',exact:true})).toBeVisible();await expect(growth.getByRole('button',{name:'固定形态',exact:true})).toContainText('手动固定形态');await expect.poll(()=>growth.locator('.stage-choices canvas:not(.ram-wear)').evaluateAll(items=>({count:items.length,painted:items.filter(n=>n.dataset.loaded==='true'&&n.getContext('2d').getImageData(0,0,n.width,n.height).data.some((v,i)=>i%4===3&&v>0)).length})),{timeout:25000}).toEqual({count:5,painted:5});await screenshot('growth');
-  await roomTab(page,'回忆');const diary=page.getByRole('region',{name:'照料回忆',exact:true}),timers=page.getByRole('region',{name:'计时记录',exact:true});assert.ok((await diary.boundingBox()).y<(await timers.boundingBox()).y);await expect(timers).toContainText('实际专注8分钟');
-  for(const region of [diary,timers]){await region.locator('summary').click();await expect(region.locator('details')).not.toHaveAttribute('open','');}
-  await page.waitForTimeout(1100);for(const region of [diary,timers])await expect(region.locator('details')).not.toHaveAttribute('open','');await screenshot('memories-collapsed');
-  await diary.locator('summary').focus();await page.keyboard.press('Enter');await expect(diary.locator('details')).toHaveAttribute('open','');await expect(timers.locator('details')).not.toHaveAttribute('open','');await timers.locator('summary').click();await screenshot('memories');
+  await roomTab(page,'成长');const growth=page.getByRole('region',{name:'当前成长阶段',exact:true});await expect(growth.getByRole('group',{name:'选择当前阶段',exact:true}).getByRole('button')).toHaveCount(5);await expect(growth.getByRole('button',{name:'自动成长',exact:true})).toBeVisible();await expect(growth.getByRole('button',{name:'固定形态',exact:true})).toContainText('固定形态');await expect.poll(()=>growth.locator('.stage-choices canvas:not(.ram-wear)').evaluateAll(items=>({count:items.length,painted:items.filter(n=>n.dataset.loaded==='true'&&n.getContext('2d').getImageData(0,0,n.width,n.height).data.some((v,i)=>i%4===3&&v>0)).length})),{timeout:25000}).toEqual({count:5,painted:5});await screenshot('growth');
+  await roomTab(page,'回忆');
+  const diary=page.getByRole('region',{name:'照料回忆',exact:true}),timers=page.getByRole('region',{name:'计时记录',exact:true});
+  const navigation=page.getByRole('navigation',{name:'回忆分类'});
+  const days=navigation.getByRole('button',{name:/^我们的小日子/}),timerTab=navigation.getByRole('button',{name:/^计时记录/});
+  await expect(diary).toBeVisible();await expect(timers).toHaveCount(0);
+  assert.ok((await days.boundingBox()).x<(await timerTab.boundingBox()).x);
+  await timerTab.click();await expect(timers).toContainText('实际专注8分钟');await expect(diary).toHaveCount(0);
+  await days.press('Enter');await expect(days).toHaveAttribute('aria-pressed','true');await expect(diary).toBeVisible();
+  await expect(timers).toHaveCount(0);await screenshot('memories-days');
+  await timerTab.press('Enter');await expect(timerTab).toHaveAttribute('aria-pressed','true');await expect(timers).toBeVisible();await screenshot('memories');
   if(!desktop){await page.setViewportSize({width:1000,height:720});await screenshot('memories-small');await toDesktop(page);await enterHome(page);await screenshot('room-small');const bounds=await page.locator('.scene-top-actions').evaluate(el=>{const r=el.getBoundingClientRect();return{left:r.left,right:r.right,width:innerWidth}});assert.ok(bounds.left>=0&&bounds.right<=bounds.width+1);await page.setViewportSize({width:1180,height:820})}
-  fs.writeFileSync(path.join(out,`${label}-checks.json`),JSON.stringify({version:require('../package.json').version,native:Boolean(desktop),pettingSpeed:petting,slowDragSpeed:slow,fastDragSpeed:fast,distinctIcons:icons.length,growthLocation:'成长',diaryBeforeTimers:true,independentDisclosure:true,officialLink:'https://mole.61.com/'},null,2)+'\n');
-  console.log('PASS original room: eleven distinct icons including Ram chat, trusted official link, growth-only forms, independent ordered memory folding, original sleep icon, eight-blade rotor with pet boost'+(!desktop?' and proportional drag speed':''));
+  fs.writeFileSync(path.join(out,`${label}-checks.json`),JSON.stringify({version:require('../package.json').version,native:Boolean(desktop),pettingSourceFrame:petting,slowDragSpeed:slow,fastDragSpeed:fast,distinctIcons:icons.length,growthLocation:'成长',diaryBeforeTimers:true,keyboardNavigation:true,officialLink:'https://mole.61.com/'},null,2)+'\n');
+  console.log('PASS original room: eleven distinct icons including Ram chat, trusted official link, growth-only forms, keyboard-accessible memory categories, original sleep icon, eight-blade original flight sequence during petting'+(!desktop?' and proportional drag speed':''));
  }finally{
   if(restoreExternal)await desktop.evaluate(({shell})=>{shell.openExternal=globalThis.__originalOpenExternal;delete globalThis.__originalOpenExternal;delete globalThis.__manorLinks});
   await page.evaluate(values=>{localStorage.clear();for(const[k,v]of Object.entries(values))localStorage.setItem(k,v)},snapshot);

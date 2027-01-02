@@ -29,7 +29,7 @@ export function GameIcon({mode}:{mode:DesktopGameMode}){
 export function DesktopGameActivities({disabled,onBegin}:{disabled:boolean;onBegin:(mode:DesktopGameMode)=>Promise<boolean>}){
   const [busy,setBusy]=useState(false)
   return <>{(Object.keys(games) as DesktopGameMode[]).map(mode=>
-    <button key={mode} aria-label={games[mode].name} title={games[mode].hint} disabled={disabled||busy}
+    <button key={mode} aria-label={games[mode].name} aria-description={games[mode].hint} disabled={disabled||busy}
       onClick={async()=>{setBusy(true);try{await onBegin(mode)}finally{setBusy(false)}}}>
       <GameIcon mode={mode}/>{games[mode].name}
     </button>)}</>

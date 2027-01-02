@@ -32,7 +32,7 @@ async function swipeDock(page){
   await expect.poll(()=>dock.evaluate(node=>node.scrollLeft)).toBeGreaterThan(previous);
  }
  await expect.poll(onScreen).toBe(true);
- await settings.tap();await expect(page.getByRole('region',{name:'安卓陪伴设置',exact:true})).toBeVisible();
+ await settings.tap();await page.getByRole('button',{name:'资源与帮助',exact:true}).tap();await expect(page.getByRole('region',{name:'安卓陪伴设置',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'关闭面板',exact:true}).tap();
 }
 async function fitLandscapeSpeech(page,label){
@@ -72,7 +72,8 @@ async function scenario(viewport,label){
  await expect.poll(()=>page.evaluate(()=>{const audio=document.querySelector('audio[data-ramu-bgm]');return Boolean(audio&&!audio.paused&&audio.readyState>=2)}),{timeout:15000}).toBe(true);
  await artwork(page);
  if(viewport.width<=700||viewport.height<=600){
-  const strip=page.locator('.scene-top-scroll'),back=page.getByRole('button',{name:'悬浮陪伴',exact:true});
+  await expect(page.locator('.scene-top-scroll')).toHaveCount(2);
+  const strip=page.locator('.room-actions-frame'),back=page.getByRole('button',{name:'悬浮陪伴',exact:true});
   const before=await back.boundingBox(),first=await strip.locator('button').first().boundingBox();
   assert.ok(before.x>=0&&before.x+before.width<=viewport.width,'The return action stays inside the viewport');
   assert.equal(await strip.locator('.desktop-return-action').count(),0,'The return action is outside the scrolling actions');
@@ -86,7 +87,7 @@ async function scenario(viewport,label){
   }
  }
  await page.screenshot({path:path.join(output,`${label}-house.png`)});await fitLandscapeSpeech(page,label);await swipeDock(page);
- await panel(page,'进入商店');await expect(page.locator('.book-product')).toHaveCount(9);const selected=await page.locator('.book-item-detail').getAttribute('data-selected-item');const prior=await save(page);await page.locator('.book-buy').click();await expect.poll(async()=>(await save(page)).inventory[selected]).toBe((prior.inventory[selected]||0)+1);await fit(page);await artwork(page);await page.screenshot({path:path.join(output,`${label}-shop.png`)});
+ await panel(page,'进入商店');await expect(page.locator('.book-product')).toHaveCount(16);const selected=await page.locator('.book-item-detail').getAttribute('data-selected-item');const prior=await save(page);await page.locator('.book-buy').click();await expect.poll(async()=>(await save(page)).inventory[selected]).toBe((prior.inventory[selected]||0)+1);await fit(page);await artwork(page);await page.screenshot({path:path.join(output,`${label}-shop.png`)});
  await panel(page,'打开背包');
  const slot=page.locator(`.pocket-slot[data-item-id="${selected}"]`),before=await save(page);
  await expect(slot).toHaveAttribute('data-count',String(before.inventory[selected]));
@@ -97,7 +98,7 @@ async function scenario(viewport,label){
  await slot.tap();
  await expect.poll(async()=>(await save(page)).inventory[selected]).toBe(before.inventory[selected]-1);
  await fit(page);
- await panel(page,'陪伴设置');await expect(page.getByRole('region',{name:'安卓陪伴设置',exact:true})).toBeVisible();await page.getByRole('button',{name:'设置悬浮窗权限',exact:true}).click();await expect.poll(async()=>page.evaluate(()=>window.__androidTest.permissions.overlay)).toBe(true);
+ await panel(page,'陪伴设置');await page.getByRole('button',{name:'资源与帮助',exact:true}).click();await expect(page.getByRole('region',{name:'安卓陪伴设置',exact:true})).toBeVisible();await page.getByRole('button',{name:'设置悬浮窗权限',exact:true}).click();await expect.poll(async()=>page.evaluate(()=>window.__androidTest.permissions.overlay)).toBe(true);
  const wifi=page.getByRole('switch',{name:'Wi-Fi 下自动下载更新',exact:true});
  await expect(wifi).toHaveAttribute('aria-checked','false');
  await wifi.scrollIntoViewIfNeeded();
@@ -109,7 +110,7 @@ async function scenario(viewport,label){
  await panel(page,'成长手册');await expect(page.getByRole('button',{name:'切换到初级拉姆',exact:true})).toBeEnabled();
  // Restore through the public import flow. Directly rewriting localStorage
  // behind the live renderer is correctly superseded by its pagehide snapshot.
- const unlockedBackup={...await save(page),highestGrowth:60};await panel(page,'陪伴设置');
+ const unlockedBackup={...await save(page),highestGrowth:60};await panel(page,'陪伴设置');await page.getByRole('button',{name:'存档管理',exact:true}).click();
  await page.locator('.game-panel input[type=file][accept="application/json,.json"]').setInputFiles({name:'android-unlocked-backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(unlockedBackup))});
  await expect.poll(async()=>(await save(page)).highestGrowth).toBeGreaterThanOrEqual(60);await page.reload();
  await panel(page,'成长手册');await page.getByRole('button',{name:'固定形态',exact:true}).click();await page.getByRole('button',{name:'切换到初级拉姆',exact:true}).click();await page.getByRole('button',{name:'确认切换',exact:true}).click();await expect.poll(async()=>(await save(page)).growthLocked).toBe(true);
@@ -117,7 +118,7 @@ async function scenario(viewport,label){
  await panel(page,'进入拉姆学院');const language=page.locator('.school-course-grid article').filter({has:page.getByRole('heading',{name:'语言课',exact:true})});await expect(language.getByRole('button',{name:'上这一课',exact:true})).toBeEnabled({timeout:25000});await language.getByRole('button',{name:'上这一课',exact:true}).click();await expect.poll(async()=>(await save(page)).activity?.course).toBe('language');let activity=(await save(page)).activity;assert.equal(activity.endsAt-activity.startedAt,180000);await expect(page.getByRole('progressbar',{name:'语言课进度',exact:true})).toHaveAttribute('max','180000');
  await page.clock.setFixedTime(new Date(activity.endsAt+1000));await page.evaluate(()=>window.__androidTest.emit('resume',{}));await expect.poll(async()=>(await save(page)).education?.graduated?.language).toBeTruthy();const learned=await save(page);await page.evaluate(()=>window.__androidTest.emit('resume',{}));await expect.poll(async()=>(await save(page)).education.graduated.language).toBe(learned.education.graduated.language);await fit(page);await artwork(page);await page.screenshot({path:path.join(output,`${label}-school.png`)});
  await panel(page,'游乐时光');await page.getByRole('button',{name:'开始寻宝',exact:true}).click();await expect(page.locator('.treasure-dialog')).toBeVisible();await fit(page);await page.evaluate(()=>window.__androidTest.emit('back',{}));await expect(page.locator('.treasure-dialog')).toHaveCount(0);
- await panel(page,'陪伴设置');await page.getByRole('button',{name:'开始计时',exact:true}).click();await expect.poll(()=>page.evaluate(()=>localStorage.getItem('ramu-android-focus-v1'))).not.toBeNull();const timer=await page.evaluate(()=>JSON.parse(localStorage.getItem('ramu-android-focus-v1')));await page.reload();await expect(page.locator('.room-dock')).toBeVisible();await panel(page,'陪伴设置');await expect(page.getByRole('button',{name:'取消计时',exact:true})).toBeVisible();assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('ramu-android-focus-v1')).deadline),timer.deadline);await page.getByRole('button',{name:'取消计时',exact:true}).click();await expect.poll(()=>page.evaluate(()=>localStorage.getItem('ramu-android-focus-v1'))).toBeNull();
+ await panel(page,'陪伴设置');await page.getByRole('button',{name:'音效与计时',exact:true}).click();await page.getByRole('button',{name:'开始计时',exact:true}).click();await expect.poll(()=>page.evaluate(()=>localStorage.getItem('ramu-android-focus-v1'))).not.toBeNull();const timer=await page.evaluate(()=>JSON.parse(localStorage.getItem('ramu-android-focus-v1')));await page.reload();await expect(page.locator('.room-dock')).toBeVisible();await panel(page,'陪伴设置');await page.getByRole('button',{name:'音效与计时',exact:true}).click();await expect(page.getByRole('button',{name:'取消计时',exact:true})).toBeVisible();assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('ramu-android-focus-v1')).deadline),timer.deadline);await page.getByRole('button',{name:'取消计时',exact:true}).click();await expect.poll(()=>page.evaluate(()=>localStorage.getItem('ramu-android-focus-v1'))).toBeNull();
  const startFocus=page.getByRole('button',{name:'开始计时',exact:true}),cancelFocus=page.getByRole('button',{name:'取消计时',exact:true});
  await page.evaluate(()=>{
   const persist=window.MoleAndroid.persist;
@@ -137,11 +138,11 @@ async function scenario(viewport,label){
  // The Android house permits saving/installing while idle; the desktop's
  // "in the house" busy restriction must not strand updates in settings.
  await expect.poll(()=>page.evaluate(()=>window.__androidTest.calls.filter(c=>c.method==='updatesBusy').at(-1)?.args.busy)).toBe(false);
- await page.getByRole('button',{name:'设置悬浮窗权限',exact:true}).click();await page.getByRole('button',{name:'关闭面板',exact:true}).click();await page.getByRole('button',{name:'悬浮陪伴',exact:true}).click();await expect(page.getByTestId('desktop-character')).toBeVisible();await page.setViewportSize({width:160,height:240});
+ await page.getByRole('button',{name:'资源与帮助',exact:true}).click();await page.getByRole('button',{name:'设置悬浮窗权限',exact:true}).click();await page.getByRole('button',{name:'关闭面板',exact:true}).click();await page.getByRole('button',{name:'悬浮陪伴',exact:true}).click();await expect(page.getByTestId('desktop-character')).toBeVisible();await page.setViewportSize({width:160,height:240});
  // Android long-press emits contextmenu; it must not open the desktop's right-click backpack.
  await page.getByTestId('desktop-character').dispatchEvent('contextmenu',{button:2,pointerType:'touch'});
  await expect(page.getByTestId('companion-panel')).toHaveCount(0);
- await page.getByTestId('desktop-character').tap();await expect(page.getByTestId('pet-actions')).toBeVisible();await page.getByRole('button',{name:'状态',exact:true}).click();await page.setViewportSize({width:340,height:600});await expect(page.getByTestId('companion-panel')).toBeVisible();await page.getByRole('button',{name:'打开背包',exact:true}).click();await expect(page.locator('.pocket-slot')).toHaveCount(16);await artwork(page);await page.screenshot({path:path.join(output,`${label}-floating-bag.png`)});await fit(page);await page.getByRole('button',{name:'关闭小窗',exact:true}).click();await page.getByTestId('desktop-character').tap();await page.getByRole('button',{name:'进入小屋',exact:true}).click();await page.setViewportSize(viewport);await expect(page.locator('.room-dock')).toBeVisible();
+ await page.getByTestId('desktop-character').tap();await expect(page.getByTestId('pet-actions')).toBeVisible();await page.getByRole('button',{name:'状态',exact:true}).click();await page.setViewportSize({width:340,height:600});await expect(page.getByTestId('companion-panel')).toBeVisible();await page.getByRole('button',{name:'打开背包',exact:true}).click();await expect(page.locator('.pocket-slot')).toHaveCount(12);await artwork(page);await page.screenshot({path:path.join(output,`${label}-floating-bag.png`)});await fit(page);await page.getByRole('button',{name:'关闭小窗',exact:true}).click();await page.getByTestId('desktop-character').tap();await page.getByRole('button',{name:'进入小屋',exact:true}).click();await page.setViewportSize(viewport);await expect(page.locator('.room-dock')).toBeVisible();
  assert.deepEqual(errors,[]);console.log(`PASS ${label}: adoption, mobile layouts, shop/use, native save rollback, course deadline/settlement, back, timer restore and overlay bridge`);await page.close();
 }
 (async()=>{fs.mkdirSync(output,{recursive:true});for(let i=0;i<100;i++){try{if((await fetch(origin)).ok)break}catch{}await new Promise(r=>setTimeout(r,100));}browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',headless:true});await scenario({width:393,height:852},'phone');await scenario({width:360,height:640},'phone-small');await scenario({width:852,height:393},'phone-landscape');await scenario({width:1280,height:800},'tablet');})().catch(error=>{console.error(error);process.exitCode=1;}).finally(async()=>{await browser?.close();server?.kill();});

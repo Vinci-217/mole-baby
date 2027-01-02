@@ -45,7 +45,7 @@ async function verifySchoolSpells(page){
   await roomTab(page,'学院');await expect(course('火系变身课')).toBeVisible();
   await page.clock.pauseAt(new Date(await page.evaluate(()=>Date.now())+1000));
   for(const [name,id] of [['火系变身课','element-fire'],['水系变身课','element-water'],['木系变身课','element-wood']]){
-   await roomTab(page,'学院');await course(name).getByRole('button',{name:'上这一课',exact:true}).click();await expect(room.getByRole('timer')).toHaveText('3:00');console.log('School spells: completing '+name);
+   await roomTab(page,'学院');await course(name).getByRole('button',{name:'学习'+name.slice(0,-1),exact:true}).click();await expect(room.getByRole('timer')).toHaveText('3:00');console.log('School spells: completing '+name);
    await page.clock.fastForward(180150);
    await expect.poll(async()=>(await save()).education.lessons[id]).toBe(1);await expect(room.getByRole('timer')).toHaveCount(0);console.log('School spells: completed '+name);
   }

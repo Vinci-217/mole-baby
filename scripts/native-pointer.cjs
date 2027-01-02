@@ -8,7 +8,7 @@ async function warpPointer(desktop,point){
   if(!windowsBinary){
    const dir=fs.mkdtempSync(path.join(os.tmpdir(),'mole-pointer-')),source=path.join(dir,'warp.cs'),target=path.join(dir,'warp.exe');
    const framework=path.join(process.env.WINDIR||'C:\\Windows','Microsoft.NET','Framework64','v4.0.30319','csc.exe');
-   fs.writeFileSync(source,'using System.Runtime.InteropServices; public class MouseWarp { [DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y); public static int Main(string[] a) { int x,y; if(a.Length!=2 || !int.TryParse(a[0],out x) || !int.TryParse(a[1],out y)) return 2; return SetCursorPos(x,y)?0:1; } }');
+   fs.writeFileSync(source,'using System.Runtime.InteropServices; public class MouseWarp { [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y); public static int Main(string[] a) { SetProcessDPIAware(); int x,y; if(a.Length!=2 || !int.TryParse(a[0],out x) || !int.TryParse(a[1],out y)) return 2; return SetCursorPos(x,y)?0:1; } }');
    execFileSync(framework,['/nologo','/target:winexe','/out:'+target,source],{stdio:'pipe',timeout:60000,windowsHide:true});windowsBinary=target;
   }
   // Compile once; repeatedly starting PowerShell + C# compilation for every

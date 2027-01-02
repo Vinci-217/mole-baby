@@ -87,10 +87,10 @@ async function verifySpellCare(page,desktop){
   }
   await fixture(22);await enterHome(page);await roomTab(page,'学院');
   const language=page.locator('.school-course-grid article').filter({has:page.getByRole('heading',{name:'语言课',exact:true})});
-  await expect(language).toContainText('30 点');await expect(language).toContainText('当前');
+  await expect(language).toHaveAttribute('title',/当前.*22 点.*30 点/);
   await expect(language.getByRole('button',{name:'上这一课',exact:true})).toBeDisabled();
   await roomTab(page,'游戏');await expect(page.getByRole('region',{name:'餐厅打工',exact:true})).toHaveCount(0);
-  await expect(page.getByRole('region',{name:'拉姆的小日常'})).toContainText('30 点');
+  await expect(page.getByRole('region',{name:'拉姆的小日常'})).toHaveCount(0);
   await toDesktop(page);let actions=await openActions(page);await actions.getByRole('button',{name:'玩耍',exact:true}).click();
   await page.getByTestId('companion-panel').getByRole('button',{name:'去餐厅打工',exact:true}).click();
   await expect(page.locator('.compact-toast')).toContainText('23 点');assert.equal((await save()).activity,undefined,'insufficient energy cannot start restaurant work');
@@ -98,14 +98,16 @@ async function verifySpellCare(page,desktop){
   const before=(await save()).stats.energy;await page.clock.fastForward(60000);
   assert.ok(Math.abs((await save()).stats.energy-before-10)<.01,'sleep recovers ten points per minute');
   if(desktop)await expect.poll(()=>page.evaluate(async()=>(await window.desktop.getState()).trayTooltip)).toMatch(/睡觉中[\s\S]*精力 32/);
-  // This fixture now starts at 22 energy. After the first minute it has 32;
-  // allow another 5.5 minutes to reach the unchanged automatic wake threshold.
+  // A nap persists across reloads and only ends at full energy.
   await page.reload();
   await page.getByTestId('desktop-character').waitFor();
   assert.equal((await save()).sleeping,true,'reopening during a nap preserves sleep');
-  await page.clock.fastForward(330100);
+  await page.clock.fastForward(360000);
+  await expect.poll(async()=>(await save()).stats.energy).toBeGreaterThan(90);
+  assert.equal((await save()).sleeping,true);
+  await page.clock.fastForward(48500);
   await expect.poll(async()=>(await save()).sleeping).toBe(false);
-  assert.ok((await save()).stats.energy>=84.9);
+  assert.ok((await save()).stats.energy>=99.9);
   if(desktop){
    await page.evaluate(()=>window.desktop.hideToTray());await page.clock.fastForward(15000);
    await expect.poll(()=>page.evaluate(async()=>(await window.desktop.getState()).trayTooltip)).toMatch(/陪伴中[\s\S]*精力/);

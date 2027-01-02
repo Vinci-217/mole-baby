@@ -23,7 +23,24 @@ async function verifyElasticCare(page,desktop){
   await openPocket('食物');await pocket.locator('[data-item-id=biscuit]').click();await expect.poll(async()=>(await save()).inventory.biscuit).toBe(3);await expect(feedback).toHaveCount(0);await expect(feedback).toContainText('饱食',{timeout:6500});
   await openPocket('饮品');await pocket.locator('[data-item-id=juice]').click();await expect(ram.locator('.care-drink-bottle')).toBeVisible();await expect(ram.locator('[data-care-routine=drink]')).toHaveAttribute('data-item-id','juice');await expect(feedback).toHaveCount(0);await expect(feedback).toContainText('水分',{timeout:5500});
   await openPocket('清洁');await pocket.locator('[data-item-id="180003"]').click();await expect(ram.locator('.care-clean-foam')).toBeVisible();await expect(feedback).toContainText('清洁',{timeout:5000});
-  await openActions(page);await page.getByRole('button',{name:'玩耍',exact:true}).click();await panel.getByRole('button',{name:'和蝴蝶玩',exact:true}).click();const net=ram.locator('.social-butterfly-net');if(await net.count()){await expect(net).toBeVisible();await expect(ram.locator('.social-butterfly')).toBeVisible();const angle=()=>ram.evaluate(n=>n.style.getPropertyValue('--net-angle'));const first=await angle();await expect.poll(angle,{timeout:3000}).not.toBe(first)}else{await expect(ram.first()).toHaveAttribute('data-daily-action','watch-butterfly');await expect(ram.locator('canvas[data-sheet="daily"]')).toHaveAttribute('data-loaded','true',{timeout:15000});const frame=()=>ram.locator('canvas[data-sheet="daily"]').getAttribute('data-source-frame');const first=await frame();await expect.poll(frame,{timeout:3000}).not.toBe(first)}await panel.getByRole('button',{name:'关闭小窗',exact:true}).click();
+  await openActions(page);await page.getByRole('button',{name:'玩耍',exact:true}).click();
+  const butterfly=panel.getByRole('button',{name:'和蝴蝶玩',exact:true});
+  if(await page.evaluate(()=>Boolean(window.desktop?.startDesktopGame))){
+   await expect(butterfly).toBeDisabled(); // Seeds cannot chase a butterfly yet.
+   await panel.getByRole('button',{name:'关闭小窗',exact:true}).click();
+   await page.evaluate(()=>{const key='ramu-house-save-v1',p=JSON.parse(localStorage.getItem(key));p.growth=180;p.lastTick=Date.now();localStorage.setItem(key,JSON.stringify(p))});
+   await require('./smoke-storage.cjs').reloadStoredFixture(page);
+   await (await openActions(page)).getByRole('button',{name:'玩耍',exact:true}).click();
+   await butterfly.click();
+   const layer=page.locator('[data-desktop-game=butterfly] .desktop-game-layer');
+   await expect(layer).toBeVisible();
+   await expect(layer.locator('.desktop-game-hud')).toHaveCount(0);
+   await expect(layer).toHaveAttribute('data-net','swing');
+   await expect(layer).toHaveAttribute('data-phase','perched',{timeout:9000});
+   await expect(layer).toHaveCount(0,{timeout:10000});
+  }else{
+   await butterfly.click();const net=ram.locator('.social-butterfly-net');if(await net.count()){await expect(net).toBeVisible();await expect(ram.locator('.social-butterfly')).toBeVisible();const angle=()=>ram.evaluate(n=>n.style.getPropertyValue('--net-angle'));const first=await angle();await expect.poll(angle,{timeout:3000}).not.toBe(first)}else{await expect(ram.first()).toHaveAttribute('data-daily-action','watch-butterfly');await expect(ram.locator('canvas[data-sheet="daily"]')).toHaveAttribute('data-loaded','true',{timeout:15000});const frame=()=>ram.locator('canvas[data-sheet="daily"]').getAttribute('data-source-frame');const first=await frame();await expect.poll(frame,{timeout:3000}).not.toBe(first)}await panel.getByRole('button',{name:'关闭小窗',exact:true}).click();
+  }
   if(desktop){
    const b=await desktop.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].getBounds());await warpPointer(desktop,{x:b.x+70,y:b.y+120});await page.evaluate(async()=>{await window.desktop.preparePetDrag();await window.desktop.startPetDrag()});const p=await page.evaluate(async()=>(await window.desktop.getState()).dragPoint);assert.ok(p&&Number.isFinite(p.at));await warpPointer(desktop,{x:b.x+120,y:b.y+120});const q=await page.evaluate(async()=>(await window.desktop.getState()).dragPoint);assert.ok(q.x>p.x+40);await page.evaluate(()=>window.desktop.endPetDrag());assert.equal(await page.evaluate(async()=>(await window.desktop.getState()).dragPoint),undefined);
   }else{

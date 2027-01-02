@@ -313,9 +313,9 @@ export default function DesktopCompanion(p: Props) {
       {toolsVisible && <><div className={`compact-hover-bridge${p.chatEnabled?' with-chat':''}`} onPointerEnter={revealTools}/><nav className={`pet-actions${p.chatEnabled?' with-chat':''}`} data-testid="pet-actions" aria-label="拉姆快捷操作" onPointerEnter={revealTools}>
                 <button aria-label="状态" onClick={() => show('status')}><Icon path={icons.status}/></button>
         <button aria-label="玩耍" onClick={() => show('play')}><Icon path={icons.play}/></button>
-        <button className={`timer-tool ${p.timerRunning?'running':''}`} aria-label={bookLabel} title={p.reminders&&!p.timerRunning?'读书并开始专注计时':bookLabel} aria-pressed={p.timerRunning||(!p.reminders&&reading)} onClick={p.onFocus}><Icon path={icons.timer}/></button>
+        <button className={`timer-tool ${p.timerRunning?'running':''}`} aria-label={bookLabel} aria-description={p.reminders&&!p.timerRunning?'读书并开始专注计时':bookLabel} aria-pressed={p.timerRunning||(!p.reminders&&reading)} onClick={p.onFocus}><Icon path={icons.timer}/></button>
 
-        {p.chatEnabled&&<button className="chat-tool" aria-label="聊天" title="聊天" aria-haspopup="dialog"
+        {p.chatEnabled&&<button className="chat-tool" aria-label="聊天" aria-haspopup="dialog"
           onClick={()=>{nativeChatAnchor.hold();show('chat');}}><Icon path={icons.chat}/></button>}
         <button aria-label="进入小屋" onClick={p.onHome}><Icon path={icons.home}/></button>
       </nav></>}
@@ -336,7 +336,7 @@ export default function DesktopCompanion(p: Props) {
         <button disabled={p.moodBusy} onClick={p.onMood}><Icon path="ui/icon-happy"/>回应心情</button>
         <button disabled={p.pet.sleeping||p.moodBusy||p.stage===0} onClick={()=>p.onCare('use','180004')}><Icon path="items/180004"/>一起玩球</button>
         <button disabled={p.moodBusy||p.stage===0||p.pet.sleeping||Boolean(p.pet.outing)} onClick={p.onOuting}><svg className="outing-icon" aria-hidden="true" viewBox="0 0 32 32" fill="none"><path d="M6 26c1-5 5-7 9-9s8-4 10-10" stroke="#a77d45" strokeWidth="2" strokeLinecap="round" strokeDasharray="2 3"/><path d="M18 7c0-4 7-4 7 0 0 3-3.5 7-3.5 7S18 10 18 7Z" fill="#df7648" stroke="#9d5431" strokeWidth="1.3"/><circle cx="21.5" cy="6.5" r="1.4" fill="#fff5d9"/><path d="M3 26c0-4 3-7 5-7s3 4 1 6-6 3-6 1Z" fill="#b6c973" stroke="#7c9347" strokeWidth="1.3"/></svg>出门逛逛</button>
-        <button disabled={!p.pet.sleeping&&(p.moodBusy||!canStartSleep(p.pet))} title={!p.pet.sleeping&&!canStartSleep(p.pet)?'精力超过 90，暂时不需要睡觉':undefined} onClick={()=>p.onCare('sleep')}><Icon path="ui/status-sleep"/>{p.pet.sleeping?'轻轻叫醒':'睡一会儿'}</button>
+        <button disabled={!p.pet.sleeping&&(p.moodBusy||!canStartSleep(p.pet))} aria-description={!p.pet.sleeping&&!canStartSleep(p.pet)?'精力超过 90，暂时不需要睡觉':undefined} onClick={()=>p.onCare('sleep')}><Icon path="ui/status-sleep"/>{p.pet.sleeping?'轻轻叫醒':'睡一会儿'}</button>
         {(!p.native||Boolean(window.desktop?.openSizeEditor))&&<button aria-label="放大缩小" disabled={reading} onClick={beginResize}><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 3H3v6m12 12h6v-6M3 3l7 7m11 11-7-7"/></svg>调整大小</button>}
         <button aria-label={working?'结束餐厅打工':'去餐厅打工'} disabled={!working&&(p.moodBusy||p.stage===0)} onClick={working?p.onStopWork:p.onWork}><img alt="" src="./assets/generated/school/icons/restaurant.png"/>{working?'结束打工':'餐厅打工'}</button>
         <button onClick={p.onViewRestaurant}><img alt="" src="./assets/original/restaurant/dock.png"/>进入餐厅</button>

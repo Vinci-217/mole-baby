@@ -611,6 +611,9 @@ export default function App({startInRoom=false}:{startInRoom?:boolean}={}) {
     if(id==='drawing')return doCare('use','tuya1')!==false;
     pastimeRun.current=null;clearTimeout(timers.current.animation);
     void openPanel(null);animate(`skill-${id}`);
+    // The desktop magic button now uses the school action. Keep the existing
+    // memory only when the trick finishes, just like an autonomous spell.
+    if(id==='magic')pastimeRun.current={petId:saved.createdAt,kind:'spell'};
     if(announce)speak(id==='english'?'Good morning! Have a lovely day!':id==='language'?'我学会说话啦！今天也想和你一起慢慢长大。':`看我新学会的${courseById(id)!.skill}！`);
     return true;
   }
